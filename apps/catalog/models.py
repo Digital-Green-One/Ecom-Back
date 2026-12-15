@@ -2,7 +2,8 @@
 
 from decimal import Decimal
 
-from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.kernel.models import VersionedModel
@@ -55,7 +56,9 @@ class FabricType(VersionedModel):
 class TaxRate(VersionedModel):
     name = models.CharField(max_length=100)
     percent = models.DecimalField(
-        max_digits=5, decimal_places=2, validators=[MinValueValidator(Decimal("0"))]
+        max_digits=5,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
     )
     is_active = models.BooleanField(default=True)
     valid_from = models.DateField()
@@ -64,9 +67,19 @@ class TaxRate(VersionedModel):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(percent__gte=0), name="catalog_taxrate_percent_gte_0"
+                condition=models.Q(percent__gte=0, percent__lte=100),
+                name="catalog_taxrate_percent_0_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(valid_to__isnull=True)
+                | models.Q(valid_to__gte=models.F("valid_from")),
+                name="catalog_taxrate_valid_window",
             ),
         ]
+
+    def clean(self) -> None:
+        if self.valid_to is not None and self.valid_from and self.valid_to < self.valid_from:
+            raise ValidationError({"valid_to": "valid_to must not be before valid_from."})
 
     def __str__(self) -> str:
         return f"{self.name} ({self.percent}%)"

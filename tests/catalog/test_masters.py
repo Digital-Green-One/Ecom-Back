@@ -4,10 +4,12 @@ from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 
 from apps.audit.models import AuditLog, EntityRevision
 from apps.catalog import masters, selectors
 from apps.catalog.models import Brand, Category, FabricType, Style, TaxRate
+from apps.kernel.errors import ApiError
 from apps.kernel.models import StaleVersion
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
@@ -72,7 +74,7 @@ def test_same_named_brands_get_suffixed_slugs():
 
 def test_slug_collision_retries_when_unique_slug_is_stale():
     masters.create_master(Brand, {"name": "Acme"}, entity_type="brand")
-    with mock.patch.object(masters, "unique_slug", return_value="acme"):
+    with mock.patch.object(masters, "unique_slug", side_effect=["acme", "acme-2"]):
         again = masters.create_master(Brand, {"name": "Acme"}, entity_type="brand")
     assert again.slug == "acme-2"
     assert Brand.objects.count() == 2
@@ -141,3 +143,76 @@ def test_list_active_excludes_deactivated():
     masters.create_master(Brand, {"name": "B"}, entity_type="brand")
     masters.deactivate_master(a, 1, entity_type="brand")
     assert [b.name for b in selectors.list_active(Brand)] == ["B"]
+
+
+@pytest.mark.parametrize(("model", "entity"), [(Style, "style"), (FabricType, "fabric_type")])
+def test_non_slug_unique_race_is_reraised_not_retried(model, entity):
+    # the name conflict slips past full_clean, so the IntegrityError comes from the INSERT
+    masters.create_master(model, {"name": "Slug Tee"}, entity_type=entity)
+    calls = []
+    real = masters.unique_slug
+
+    def spy(m, base):
+        calls.append(base)
+        return real(m, base)
+
+    with (
+        mock.patch.object(model, "full_clean"),
+        mock.patch.object(masters, "unique_slug", side_effect=spy),
+        pytest.raises(IntegrityError),
+    ):
+        masters.create_master(model, {"name": "Slug Tee"}, entity_type=entity)
+    assert len(calls) == 1  # no retry
+    assert model.objects.count() == 1
+
+
+def test_genuine_slug_race_retries_and_succeeds():
+    # racer takes the slug between our guess and our insert
+    guesses = iter(["acme", "acme-2"])
+
+    def racing(model, base):
+        slug = next(guesses)
+        if slug == "acme":
+            Brand.objects.create(name="Racer", slug="acme")
+        return slug
+
+    with mock.patch.object(masters, "unique_slug", side_effect=racing):
+        brand = masters.create_master(Brand, {"name": "Acme"}, entity_type="brand")
+    assert brand.slug == "acme-2"
+
+
+def test_slug_exhausted_is_a_409_api_error():
+    masters.create_master(Brand, {"name": "Acme"}, entity_type="brand")
+    with mock.patch.object(masters, "unique_slug", return_value="acme"):
+        with pytest.raises(ApiError) as exc:
+            masters.create_master(Brand, {"name": "Acme"}, entity_type="brand")
+    assert (exc.value.code, exc.value.status) == ("SLUG_CONFLICT", 409)
+
+
+@pytest.mark.parametrize("percent", [Decimal("100.01"), Decimal("-0.01")])
+def test_tax_rate_percent_out_of_range_rejected(percent):
+    with pytest.raises(ValidationError):
+        masters.create_master(
+            TaxRate,
+            {"name": "x", "percent": percent, "valid_from": date(2026, 1, 1)},
+            entity_type="tax_rate",
+        )
+
+
+def test_tax_rate_percent_100_ok_and_inverted_window_rejected():
+    masters.create_master(
+        TaxRate,
+        {"name": "x", "percent": Decimal("100"), "valid_from": date(2026, 1, 1)},
+        entity_type="tax_rate",
+    )
+    with pytest.raises(ValidationError):
+        masters.create_master(
+            TaxRate,
+            {
+                "name": "y",
+                "percent": Decimal("5"),
+                "valid_from": date(2026, 2, 1),
+                "valid_to": date(2026, 1, 1),
+            },
+            entity_type="tax_rate",
+        )

@@ -41,3 +41,19 @@ def test_category_parent_protected():
 
     with pytest.raises(ProtectedError):
         root.delete()
+
+
+@pytest.mark.parametrize("percent", [Decimal("100.01"), Decimal("-0.01")])
+def test_tax_rate_percent_range_db(percent):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        TaxRate.objects.create(name="n", percent=percent, valid_from=date(2026, 1, 1))
+
+
+def test_tax_rate_window_db():
+    with pytest.raises(IntegrityError), transaction.atomic():
+        TaxRate.objects.create(
+            name="n", percent=1, valid_from=date(2026, 2, 1), valid_to=date(2026, 1, 1)
+        )
+    TaxRate.objects.create(
+        name="ok", percent=100, valid_from=date(2026, 1, 1), valid_to=date(2026, 1, 1)
+    )

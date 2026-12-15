@@ -9,14 +9,18 @@ from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 
 from apps.audit import contracts as audit
+from apps.kernel.errors import ApiError
 from apps.kernel.models import VersionedModel
 
 MAX_SLUG_ATTEMPTS = 5
 CATEGORY_DEPTH_MESSAGE = "Categories allow at most 2 levels (a root and its children)."
 
 
-class SlugExhausted(Exception):
+class SlugExhausted(ApiError):
     """No free slug was found within `MAX_SLUG_ATTEMPTS` attempts."""
+
+    def __init__(self, detail: str = "") -> None:
+        super().__init__("SLUG_CONFLICT", 409, detail)
 
 
 def _base_slug(model: type[VersionedModel], name: str) -> str:
@@ -55,31 +59,32 @@ def _validate(obj: VersionedModel) -> None:
         _validate_category(obj)
 
 
-def _is_slug_conflict(exc: IntegrityError) -> bool:
-    return "slug" in str(exc).lower()
-
-
 def create_master(model: type[VersionedModel], data: dict, *, entity_type: str) -> VersionedModel:
     has_slug = any(f.name == "slug" for f in model._meta.fields)
     with transaction.atomic():
         obj = model(**data)
-        if has_slug and not obj.slug:
-            obj.slug = unique_slug(model, _base_slug(model, obj.name))
+        base = ""
+        if has_slug:
+            base = _base_slug(model, obj.name)
+            if not obj.slug:
+                obj.slug = unique_slug(model, base)
         _validate(obj)
-        first_slug = getattr(obj, "slug", "")
         for attempt in range(1, MAX_SLUG_ATTEMPTS + 1):
             if has_slug and attempt > 1:
-                obj.slug = f"{first_slug}-{attempt}"
+                obj.slug = unique_slug(
+                    model, base
+                )  # recomputed from the base: suffixes never stack
             try:
                 with transaction.atomic():  # savepoint: a failed insert must not poison the txn
                     obj.save(force_insert=True)
-            except IntegrityError as exc:
-                if not has_slug or not _is_slug_conflict(exc):
+            except IntegrityError:
+                # DB-agnostic classification: it is a slug race only if that slug is now taken
+                if not has_slug or not model.objects.filter(slug=obj.slug).exists():
                     raise
                 continue
             break
         else:
-            raise SlugExhausted(f"no free slug for {first_slug!r} after {MAX_SLUG_ATTEMPTS} tries")
+            raise SlugExhausted(f"no free slug for {base!r} after {MAX_SLUG_ATTEMPTS} tries")
         after = _snapshot(obj)
         audit.record(f"catalog.{entity_type}.created", entity_type, str(obj.pk), after=after)
         audit.snapshot_revision(entity_type, str(obj.pk), obj.version, after)
