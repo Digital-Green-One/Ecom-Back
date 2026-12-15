@@ -8,11 +8,12 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.kernel import tasks
-from apps.kernel.events import EventEnvelope, clear_subscribers, subscribe
+from apps.kernel.events import EventEnvelope, clear_subscribers, subscribe, subscribers_for
 from apps.kernel.outbox import (
     InboxEvent,
     NotInTransaction,
     OutboxEvent,
+    _claim_next,
     publish_event,
     relay_pending,
 )
@@ -132,7 +133,9 @@ def test_redelivery_is_idempotent():
     event = publish()
     relay_pending()
 
-    OutboxEvent.objects.filter(pk=event.pk).update(status="pending", published_at=None)
+    OutboxEvent.objects.filter(pk=event.pk).update(
+        status="pending", published_at=None, next_attempt_at=timezone.now()
+    )
     relay_pending()
 
     assert len(a.calls) == 1
@@ -227,6 +230,117 @@ def test_duplicate_subscription_is_rejected():
     register("consumer_a", Recorder())
     with pytest.raises(ValueError):
         register("consumer_a", Recorder())
+
+
+def test_resubscribe_same_function_is_idempotent():
+    def make():
+        def handler(event):
+            pass
+
+        return handler
+
+    first, second = make(), make()  # same __module__ and __qualname__, distinct objects
+    register("consumer_a", first)
+    register("consumer_a", second)  # replaces silently
+    assert [h for _, h in subscribers_for(EVENT, 1)] == [second]
+
+    def other(event):
+        pass
+
+    with pytest.raises(ValueError):
+        register("consumer_a", other)
+
+
+def test_each_event_is_its_own_transaction():
+    seen = []
+
+    def handler(event):
+        seen.append(event.payload["i"])
+        if event.payload["i"] == 2:
+            raise RuntimeError("boom")
+
+    register("consumer_a", handler)
+    events = [publish({"i": i}) for i in (1, 2, 3)]
+    for offset, event in enumerate(events):
+        OutboxEvent.objects.filter(pk=event.pk).update(
+            occurred_at=timezone.now() - timedelta(hours=3 - offset)
+        )
+
+    assert relay_pending() == 2
+
+    assert seen == [1, 2, 3]
+    one, two, three = (OutboxEvent.objects.get(pk=e.pk) for e in events)
+    assert one.status == "published" and three.status == "published"
+    assert two.status == "pending" and two.attempts == 1
+
+
+def test_worker_death_is_counted():
+    event = publish()
+    t0 = timezone.now()
+
+    claimed = _claim_next(t0, max_attempts=3)  # the worker dies: never processed
+    assert claimed.pk == event.pk
+    event.refresh_from_db()
+    assert event.attempts == 1
+    assert event.next_attempt_at == t0 + timedelta(seconds=2)
+    assert _claim_next(t0 + timedelta(seconds=1), max_attempts=3) is None  # not due yet
+
+    now = event.next_attempt_at
+    for expected in (2, 3):
+        assert _claim_next(now, max_attempts=3) is not None
+        event.refresh_from_db()
+        assert event.attempts == expected and event.status == "pending"
+        now = event.next_attempt_at
+
+    # attempts would exceed max_attempts: dead, not handed out
+    assert _claim_next(now, max_attempts=3) is None
+    event.refresh_from_db()
+    assert event.status == "dead"
+    assert event.attempts == 4
+
+
+def test_failing_handler_writes_roll_back():
+    def handler(event):
+        OutboxEvent.objects.create(
+            aggregate_type="side",
+            aggregate_id=uuid.uuid4(),
+            type="side.effect",
+            version=1,
+            payload={},
+        )
+        raise RuntimeError("boom")
+
+    register("consumer_a", handler)
+    publish()
+
+    assert relay_pending() == 0
+
+    assert not OutboxEvent.objects.filter(type="side.effect").exists()
+    assert InboxEvent.objects.count() == 0
+
+
+def test_ordering_tiebreak():
+    order = []
+    register("consumer_a", lambda e: order.append(e.id))
+    when = timezone.now() - timedelta(hours=1)
+    events = [publish({"i": i}) for i in range(4)]
+    OutboxEvent.objects.update(occurred_at=when)
+
+    assert relay_pending() == 4
+
+    assert order == sorted(e.id for e in events)
+
+
+def test_relay_failure_logged_with_traceback(caplog):
+    register("consumer_a", Recorder(fail=True))
+    publish()
+
+    with caplog.at_level(logging.WARNING, logger="apps.kernel.outbox"):
+        relay_pending()
+
+    records = [r for r in caplog.records if r.name == "apps.kernel.outbox"]
+    assert records
+    assert all(r.exc_info for r in records)
 
 
 @pytest.mark.postgres

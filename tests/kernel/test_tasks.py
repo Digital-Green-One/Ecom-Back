@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from celery.signals import before_task_publish, task_postrun, task_prerun
 from django.db import transaction
+from django.utils import timezone
 
 from apps.kernel.context import get_context, reset_context, set_context
 from apps.kernel.events import (
@@ -40,7 +41,9 @@ def _publish(event_type="widget.created") -> OutboxEvent:
 
 def _make_pending_again(event: OutboxEvent) -> None:
     """Eager mode already relayed the event on commit; undo that so the test relays it itself."""
-    OutboxEvent.objects.filter(pk=event.pk).update(status="pending", published_at=None)
+    OutboxEvent.objects.filter(pk=event.pk).update(
+        status="pending", published_at=None, next_attempt_at=timezone.now()
+    )
     InboxEvent.objects.filter(event_id=event.pk).delete()
 
 
@@ -71,6 +74,11 @@ def test_relay_outbox_is_a_celery_task_on_the_critical_queue():
     assert relay_outbox.name == "kernel.relay_outbox"
     assert app.amqp.router.route({}, "kernel.relay_outbox")["queue"].name == "critical"
     assert "kernel.relay_outbox" in app.tasks
+
+
+def test_relay_task_has_time_limits():
+    assert relay_outbox.soft_time_limit == 240
+    assert relay_outbox.time_limit == 300
 
 
 def test_beat_schedule_runs_the_outbox_relay_every_five_seconds_on_critical():

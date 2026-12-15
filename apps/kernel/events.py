@@ -26,12 +26,22 @@ Handler = Callable[[EventEnvelope], None]
 _subscribers: dict[tuple[str, int], dict[str, Handler]] = {}
 
 
+def _identity(handler: Handler) -> tuple[str, str] | None:
+    """(module, qualname) of a function; None for callables without them (never equal)."""
+    module = getattr(handler, "__module__", None)
+    qualname = getattr(handler, "__qualname__", None)
+    return (module, qualname) if module and qualname else None
+
+
 def subscribe(event_type: str, version: int, consumer: str) -> Callable[[Handler], Handler]:
     """Register `handler(event)` as `consumer` for `event_type` at `version`."""
 
     def decorator(handler: Handler) -> Handler:
         consumers = _subscribers.setdefault((event_type, version), {})
-        if consumer in consumers:
+        existing = consumers.get(consumer)
+        if existing is not None and (
+            _identity(existing) is None or _identity(existing) != _identity(handler)
+        ):
             raise ValueError(f"consumer {consumer!r} already subscribed to {event_type} v{version}")
         consumers[consumer] = handler
         return handler

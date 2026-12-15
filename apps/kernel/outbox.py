@@ -101,34 +101,66 @@ def _kick_relay() -> None:
 def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | None = None) -> int:
     """Deliver due pending events to their subscribers; returns the number published.
 
-    An event is published only when every subscriber succeeded. Otherwise it stays pending with
-    exponential backoff (`2**attempts` seconds) or becomes dead once `max_attempts` is reached.
+    Each event is claimed in its own short transaction (which already counts the attempt and
+    pushes `next_attempt_at` out by `2**attempts` seconds) and processed in another, so one
+    failing event never rolls back its neighbours and a worker that dies mid-event is retried
+    with backoff and eventually marked dead. An event is published only when every subscriber
+    succeeded; otherwise it stays pending, or becomes dead once `attempts >= max_attempts`.
     Subscribers that already succeeded are skipped on retry via their inbox row.
     """
     now = now or timezone.now()
     published = 0
-    with transaction.atomic():
-        due = list(
-            OutboxEvent.objects.select_for_update(skip_locked=True)
-            .filter(status=PENDING, next_attempt_at__lte=now)
-            .order_by("occurred_at")[:batch_size]
-        )
-        for event in due:
-            errors = _deliver(event)
-            if not errors:
-                event.status = PUBLISHED
-                event.published_at = now
-                published += 1
-            else:
-                event.attempts += 1
-                event.last_error = "\n".join(errors)
-                if event.attempts >= max_attempts:
-                    event.status = DEAD
-                else:
-                    delay = timedelta(seconds=BACKOFF_BASE_SECONDS**event.attempts)
-                    event.next_attempt_at = now + delay
-            event.save()
+    for _ in range(batch_size):
+        event = _claim_next(now, max_attempts)
+        if event is None:
+            break
+        errors = _process(event)
+        if not errors:
+            OutboxEvent.objects.filter(pk=event.pk).update(
+                status=PUBLISHED, published_at=now, last_error=""
+            )
+            published += 1
+        else:
+            status = DEAD if event.attempts >= max_attempts else PENDING
+            OutboxEvent.objects.filter(pk=event.pk).update(
+                status=status, last_error="\n".join(errors)
+            )
     return published
+
+
+def _claim_next(now: datetime, max_attempts: int) -> OutboxEvent | None:
+    """Claim the oldest due pending event in its own short transaction, or return None.
+
+    The attempt is counted and the backoff applied before any handler runs, so an event whose
+    worker dies is retried later and, after enough claims, marked dead. An event whose new
+    attempt count would exceed `max_attempts` is marked dead and skipped.
+    """
+    while True:
+        with transaction.atomic():
+            event = (
+                OutboxEvent.objects.select_for_update(skip_locked=True)
+                .filter(status=PENDING, next_attempt_at__lte=now)
+                .order_by("occurred_at", "id")
+                .first()
+            )
+            if event is None:
+                return None
+            event.attempts += 1
+            if event.attempts > max_attempts:
+                event.status = DEAD
+            else:
+                event.next_attempt_at = now + timedelta(
+                    seconds=BACKOFF_BASE_SECONDS**event.attempts
+                )
+            event.save(update_fields=["attempts", "status", "next_attempt_at"])
+        if event.status == PENDING:
+            return event
+
+
+def _process(event: OutboxEvent) -> list[str]:
+    """Run the event's subscribers in their own transaction; return one error per failure."""
+    with transaction.atomic():
+        return _deliver(event)
 
 
 def _deliver(event: OutboxEvent) -> list[str]:
@@ -147,12 +179,12 @@ def _deliver(event: OutboxEvent) -> list[str]:
         if InboxEvent.objects.filter(consumer=consumer, event_id=event.id).exists():
             continue
         try:
-            with (
-                transaction.atomic()
-            ):  # savepoint: a failure undoes the inbox row and handler writes
+            with transaction.atomic():  # savepoint: a failure undoes inbox row and handler writes
                 InboxEvent.objects.create(consumer=consumer, event_id=event.id)
                 handler(envelope)
         except Exception as exc:
-            logger.warning("consumer %s failed on event %s: %r", consumer, event.id, exc)
+            logger.warning(
+                "consumer %s failed on event %s: %r", consumer, event.id, exc, exc_info=True
+            )
             errors.append(f"{consumer}: {exc!r}")
     return errors

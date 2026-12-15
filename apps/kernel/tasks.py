@@ -6,7 +6,7 @@ from apps.kernel.events import autodiscover_handlers
 from apps.kernel.outbox import relay_pending
 
 
-@shared_task(name="kernel.relay_outbox", ignore_result=True)
+@shared_task(name="kernel.relay_outbox", ignore_result=True, soft_time_limit=240, time_limit=300)
 def relay_outbox() -> int:
     """Deliver due outbox events; returns how many were published.
 
