@@ -141,11 +141,17 @@ make worker     # Celery, queues critical + default
 make beat       # Celery beat (outbox relay schedule)
 ```
 
-Run the `postgres`-marked tests (incl. `tests/test_db_roles.py`, which logs in as `app` using
-`TEST_APP_ROLE_PASSWORD`, which you must export: `export TEST_APP_ROLE_PASSWORD=app-dev-only` for the compose stack; it skips only when that variable is unset, and FAILS if it is set but login or the audit table fails):
-migrate as `migrator` as above, then
-`DATABASE_URL=postgres://postgres:postgres-dev-only@127.0.0.1:55433/retail uv run pytest`
-(the role test connects as `app` to that same host, port and database).
+Run the role test (`tests/test_db_roles.py`) on this compose stack. It logs in as `app` using
+`TEST_APP_ROLE_PASSWORD`, so the database must already be migrated as `migrator` (above):
+
+```sh
+export TEST_APP_ROLE_PASSWORD=app-dev-only
+DATABASE_URL=postgres://postgres:postgres-dev-only@127.0.0.1:55433/retail uv run pytest
+```
+
+The role test connects as `app` to that same host, port and database. It skips only when the
+variable is unset, and FAILS if it is set but the login or the audit table fails. For the full
+suite on a throwaway Postgres without the role test, see "Checks and tests".
 
 ## Checks and tests
 
@@ -156,9 +162,12 @@ make fmt        # auto-fix style       make imports  # import-linter only
 make openapi    # regenerate docs/openapi.json after changing the API (then: cd ../frontend && pnpm gen:api)
 ```
 
-- Tests marked `postgres` are skipped on SQLite. To run them, point at a Postgres you can create
-  tables in (it needs a role named `app` for the audit-grant test; the compose Postgres above has one):
-  `DATABASE_URL=postgres://user:pass@127.0.0.1:55433/retail_test uv run pytest`.
+- Tests marked `postgres` are skipped on SQLite. To run the full suite on a throwaway Postgres
+  (any server where your user can create databases; pytest makes its own `test_*` database and
+  migrates it), leave `TEST_APP_ROLE_PASSWORD` unset so the role test skips:
+  `DATABASE_URL=postgres://user:pass@127.0.0.1:55432/retail_test uv run pytest`. (The `app` role
+  is optional there: the audit migration only revokes its grants if it exists.) The role test
+  needs the compose stack and `TEST_APP_ROLE_PASSWORD`; see "Docker".
 - `docs/openapi.json` is committed; a test fails if it is stale (run `make openapi`).
 
 ## Layout

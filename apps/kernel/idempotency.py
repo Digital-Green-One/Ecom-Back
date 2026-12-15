@@ -100,7 +100,8 @@ def run_idempotent(
 
     The claim commits on its own; `fn` then runs inside `transaction.atomic()` together with the
     `completed` update, so a failing completion rolls the domain write back. On any exception the
-    unfinished claim is deleted (best effort: a failing delete is logged, never replaces the original error).
+    unfinished claim is deleted (best effort: a failing delete is logged, never replaces the
+    original error); a claim already `completed` is kept, e.g. when an on_commit hook raises.
 
     Never call this inside an outer `atomic()`: the claim would not commit before `fn` runs, so
     concurrent requests could not see it and a rollback would be invisible to the claim.

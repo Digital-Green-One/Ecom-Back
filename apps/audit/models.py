@@ -1,7 +1,8 @@
 """Append-only tables: a database trigger (see migration 0002) rejects UPDATE/DELETE/TRUNCATE.
 
-These models deliberately do not extend `kernel.models.BaseModel`: the `created_at`/`updated_at`
-pair is meaningless for rows that can never change, so each row carries a single `at` instead.
+These models deliberately do not extend `apps.kernel.models.BaseModel`: the
+`created_at`/`updated_at` pair is meaningless for rows that can never change, so each row
+carries a single `at` instead.
 """
 
 import uuid
