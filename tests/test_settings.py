@@ -50,11 +50,12 @@ def _boot_prod(env_extra, code="from django.conf import settings; settings.SECRE
 
 
 REDIS = "redis://redis.invalid:6379/0"  # never a real host: no test may reach a real Redis
-PROD_ENV = {"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1"}
+JWT_KEY = "prod-jwt-signing-key-for-tests"
+PROD_ENV = {"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY}
 
 
 def test_prod_boot_fails_without_redis_url():
-    r = _boot_prod({"TRUSTED_PROXY_COUNT": "1"})
+    r = _boot_prod({"TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY})
     assert r.returncode != 0
     assert "ImproperlyConfigured" in r.stderr and "REDIS_URL" in r.stderr
 
@@ -129,13 +130,13 @@ def test_manage_py_keeps_its_dev_default():
 
 
 def test_prod_requires_trusted_proxy_count_without_a_default():
-    r = _boot_prod({"REDIS_URL": REDIS})
+    r = _boot_prod({"REDIS_URL": REDIS, "JWT_SIGNING_KEY": JWT_KEY})
     assert r.returncode != 0
     assert "ImproperlyConfigured" in r.stderr and "TRUSTED_PROXY_COUNT" in r.stderr
 
 
 def test_prod_rejects_a_non_integer_trusted_proxy_count():
-    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "many"})
+    r = _boot_prod({**PROD_ENV, "TRUSTED_PROXY_COUNT": "many"})
     assert r.returncode != 0 and "many" in r.stderr
 
 
@@ -144,14 +145,14 @@ def test_prod_uses_the_builtin_redis_cache_on_redis_url():
         "from django.conf import settings as s; "
         "c = s.CACHES['default']; print(c['BACKEND'], c['LOCATION'], s.TRUSTED_PROXY_COUNT)"
     )
-    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "2"}, code)
+    r = _boot_prod({**PROD_ENV, "TRUSTED_PROXY_COUNT": "2"}, code)
     assert r.returncode == 0, r.stderr
     assert r.stdout.split() == ["django.core.cache.backends.redis.RedisCache", REDIS, "2"]
 
 
 def test_prod_proxy_count_zero_is_allowed_but_must_be_explicit():
     code = "from django.conf import settings as s; print(s.TRUSTED_PROXY_COUNT)"
-    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "0"}, code)
+    r = _boot_prod({**PROD_ENV, "TRUSTED_PROXY_COUNT": "0"}, code)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "0"
 
@@ -210,3 +211,37 @@ def test_prod_keeps_hsts_and_secure_cookies_even_without_the_redirect():
     r = _boot_prod({**PROD_ENV, "DJANGO_SECURE_SSL_REDIRECT": "false"}, code)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "False 31536000 True True None"
+
+
+# --- Task 10: JWT signing key is separate from SECRET_KEY -------------------------------------
+
+
+def test_signing_key_is_separate_from_secret_key(settings):
+    assert settings.SIMPLE_JWT["SIGNING_KEY"]
+    assert settings.SIMPLE_JWT["SIGNING_KEY"] != settings.SECRET_KEY
+
+
+def test_prod_refuses_to_boot_without_jwt_signing_key():
+    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1"})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and "JWT_SIGNING_KEY" in r.stderr
+
+
+def test_prod_uses_jwt_signing_key_from_env():
+    code = (
+        "from django.conf import settings as s; "
+        "print(s.SIMPLE_JWT['SIGNING_KEY'], s.SIMPLE_JWT['SIGNING_KEY'] != s.SECRET_KEY)"
+    )
+    r = _boot_prod(PROD_ENV, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == [JWT_KEY, "True"]
+
+
+def test_dev_derives_a_distinct_signing_key_without_new_env():
+    code = (
+        "from django.conf import settings as s; "
+        "print(s.SIMPLE_JWT['SIGNING_KEY'] != s.SECRET_KEY, len(s.SIMPLE_JWT['SIGNING_KEY']))"
+    )
+    r = _clean_run(code, DEV_PINS)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["True", "64"]

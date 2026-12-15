@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from django.db import transaction
+from django.db.models import Min
 from django.utils import timezone
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken
@@ -27,6 +28,8 @@ from apps.kernel.errors import ApiError
 
 GRACE_SECONDS = 10
 REFRESH_LIFETIME = timedelta(days=30)
+# Absolute cap on a session: rotation extends a family only until its first token is this old.
+FAMILY_MAX_LIFETIME = timedelta(days=90)
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,13 @@ def revoke_family(family_id: UUID) -> None:
     )
 
 
+def revoke_all_for_user(user_id: UUID) -> int:
+    """End every still-live refresh token of the user (all sessions); returns rows updated."""
+    return RefreshToken.objects.filter(user_id=user_id, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+
+
 def _find(token_hash: str) -> RefreshToken | None:
     return RefreshToken.objects.select_related("user").filter(token_hash=token_hash).first()
 
@@ -89,6 +99,13 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
     now = now or timezone.now()
     token = _find(RefreshToken.hash(raw_refresh))
     if token is None or token.revoked_at is not None or token.expires_at <= now:
+        raise _invalid()
+
+    started = RefreshToken.objects.filter(family_id=token.family_id).aggregate(
+        first=Min("created_at")
+    )["first"]
+    if started is not None and now - started > FAMILY_MAX_LIFETIME:
+        revoke_family(token.family_id)
         raise _invalid()
 
     if token.rotated_at is not None:

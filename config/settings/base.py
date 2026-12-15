@@ -1,5 +1,7 @@
 """Base settings. Secrets have no defaults: boot fails without DJANGO_SECRET_KEY."""
 
+import hashlib
+import hmac
 from datetime import timedelta
 from pathlib import Path
 
@@ -74,6 +76,10 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 5.0,
         "options": {"queue": "critical"},
     },
+    "purge-refresh-tokens": {
+        "task": "identity.purge_refresh_tokens",
+        "schedule": 86400.0,  # daily, default queue
+    },
 }
 
 AUTH_USER_MODEL = "identity.User"
@@ -113,11 +119,16 @@ REST_FRAMEWORK = {
     },
 }
 
+# Access tokens are signed with a key distinct from SECRET_KEY. dev/test derive it (HMAC-SHA256 of
+# SECRET_KEY with a constant message) so they need no new variable; prod REQUIRES JWT_SIGNING_KEY
+# (see prod.py).
+JWT_SIGNING_KEY = hmac.new(SECRET_KEY.encode(), b"jwt-signing-key", hashlib.sha256).hexdigest()
+
 # Access tokens only: refresh tokens are our own rotating, hashed-at-rest rows (identity.tokens).
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
     "ALGORITHM": "HS256",
-    "SIGNING_KEY": SECRET_KEY,
+    "SIGNING_KEY": JWT_SIGNING_KEY,
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",

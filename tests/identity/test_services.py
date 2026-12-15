@@ -258,3 +258,82 @@ def test_assign_staff_role_normalises_store_id_strings():
     scope = services.assign_staff_role(user, "cashier", [str(store).upper()])
 
     assert scope.store_ids == [str(store)]
+
+
+# --- change_password / suspend_user (Task 10) -------------------------------------------------
+
+
+def _live_tokens(user):
+    from apps.identity.models import RefreshToken
+
+    return RefreshToken.objects.filter(user=user, revoked_at__isnull=True).count()
+
+
+def test_change_password_sets_hash_revokes_sessions_and_audits():
+    from apps.audit.models import AuditLog
+    from apps.identity import tokens
+
+    user = services.register_customer("01712345678", PASSWORD)
+    tokens.issue_tokens(user)
+    tokens.issue_tokens(user)
+
+    services.change_password(user, "another-long-passphrase")
+
+    user.refresh_from_db()
+    assert user.check_password("another-long-passphrase")
+    assert not user.check_password(PASSWORD)
+    assert user.password.startswith("argon2")
+    assert _live_tokens(user) == 0
+    row = AuditLog.objects.get(action="identity.password_changed")
+    assert row.entity_id == str(user.id)
+    assert "passphrase" not in json.dumps(row.after or {}) and user.password not in json.dumps(
+        row.after or {}
+    )
+
+
+def test_change_password_rejects_weak_password_and_changes_nothing():
+    from apps.audit.models import AuditLog
+    from apps.identity import tokens
+
+    user = services.register_customer("01712345678", PASSWORD)
+    tokens.issue_tokens(user)
+
+    with pytest.raises(ValidationError):
+        services.change_password(user, "123")
+
+    user.refresh_from_db()
+    assert user.check_password(PASSWORD)
+    assert _live_tokens(user) == 1
+    assert not AuditLog.objects.filter(action="identity.password_changed").exists()
+
+
+def test_suspend_user_suspends_revokes_sessions_and_audits():
+    from apps.audit.models import AuditLog
+    from apps.identity import tokens
+
+    user = services.register_customer("01712345678", PASSWORD)
+    tokens.issue_tokens(user)
+    tokens.issue_tokens(user)
+
+    services.suspend_user(user)
+
+    user.refresh_from_db()
+    assert user.status == "suspended" and user.is_active is False
+    assert _live_tokens(user) == 0
+    assert AuditLog.objects.filter(
+        action="identity.user_suspended", entity_id=str(user.id)
+    ).exists()
+
+
+def test_contracts_expose_change_password_and_suspend_user():
+    from apps.identity import contracts, tokens
+
+    user = services.register_customer("01712345678", PASSWORD)
+    tokens.issue_tokens(user)
+    contracts.change_password(user.id, "another-long-passphrase")
+    user.refresh_from_db()
+    assert user.check_password("another-long-passphrase")
+    contracts.suspend_user(user.id)
+    user.refresh_from_db()
+    assert user.status == "suspended"
+    assert _live_tokens(user) == 0

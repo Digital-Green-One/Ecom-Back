@@ -367,7 +367,7 @@ def test_me_for_staff_lists_sorted_roles_and_string_store_ids(api, user):
 def test_access_token_carries_roles_but_me_rereads_them(api, user):
     services.assign_staff_role(user, "manager", [uuid.uuid4()])
     pair = _login(api)
-    claims = jwt.decode(pair["access"], settings.SECRET_KEY, algorithms=["HS256"])
+    claims = jwt.decode(pair["access"], settings.SIMPLE_JWT["SIGNING_KEY"], algorithms=["HS256"])
     assert claims["roles"] == ["manager"]
     assert api.get(ME, **_bearer(pair["access"])).json()["roles"] == ["manager"]
 
@@ -376,9 +376,9 @@ def test_access_token_carries_roles_but_me_rereads_them(api, user):
     body = api.get(ME, **_bearer(pair["access"])).json()
     assert body["roles"] == []
     assert body["store_ids"] == []
-    assert jwt.decode(pair["access"], settings.SECRET_KEY, algorithms=["HS256"])["roles"] == [
-        "manager"
-    ]
+    assert jwt.decode(pair["access"], settings.SIMPLE_JWT["SIGNING_KEY"], algorithms=["HS256"])[
+        "roles"
+    ] == ["manager"]
 
 
 def test_me_sees_a_newly_granted_role_without_a_new_token(api, user):
@@ -750,3 +750,29 @@ def test_oversize_body_is_413_payload_too_large(api):
     body = b'{"mobile":"' + b"1" * (3 * 1024 * 1024 + 1) + b'"}'
     response = api.post(LOGIN, body, content_type="application/json")
     _assert_problem(response, 413, "PAYLOAD_TOO_LARGE")
+
+
+# --- JWT signing key hardening (Task 10) ------------------------------------------------------
+
+
+def _b64(data: dict) -> str:
+    import base64
+    import json
+
+    return base64.urlsafe_b64encode(json.dumps(data).encode()).rstrip(b"=").decode()
+
+
+def test_alg_none_token_is_rejected(api, user):
+    exp = int((timezone.now() + timedelta(minutes=5)).timestamp())
+    claims = {"token_type": "access", "user_id": str(user.id), "exp": exp, "jti": "x"}
+    unsigned = f"{_b64({'alg': 'none', 'typ': 'JWT'})}.{_b64(claims)}."
+
+    _assert_unauthenticated(api.get(ME, **_bearer(unsigned)))
+
+
+def test_token_signed_with_secret_key_is_rejected(api, user):
+    exp = int((timezone.now() + timedelta(minutes=5)).timestamp())
+    claims = {"token_type": "access", "user_id": str(user.id), "exp": exp, "jti": "y"}
+    forged = jwt.encode(claims, settings.SECRET_KEY, algorithm="HS256")
+
+    _assert_unauthenticated(api.get(ME, **_bearer(forged)))

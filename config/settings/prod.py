@@ -1,10 +1,12 @@
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *  # noqa: F403
 
 DEBUG = False
 
 # Prod has a real broker or fails to boot: an in-process memory broker would silently swallow
-# every task (including the outbox relay). Read first: a bare `import config.wsgi` with nothing
-# configured must fail naming REDIS_URL.
+# every task (including the outbox relay). Read first (before the other required vars): a bare
+# `import config.wsgi` with nothing configured must fail naming REDIS_URL.
 REDIS_URL = env("REDIS_URL")  # noqa: F405  # no default, by design
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
@@ -14,6 +16,13 @@ CELERY_TASK_ALWAYS_EAGER = False
 # README "Client IP / throttling"). No default: a silently wrong count either collapses every
 # per-IP throttle into one bucket (0 behind a proxy) or trusts a client-forged address.
 TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT")  # noqa: F405  # no default, by design
+
+# Access-token signing key: required, no default, and must differ from SECRET_KEY (a leaked or
+# rotated Django secret must not also let anyone mint access tokens).
+JWT_SIGNING_KEY = env("JWT_SIGNING_KEY")  # noqa: F405  # no default, by design
+if JWT_SIGNING_KEY == SECRET_KEY:  # noqa: F405
+    raise ImproperlyConfigured("JWT_SIGNING_KEY must differ from DJANGO_SECRET_KEY")
+SIMPLE_JWT = {**SIMPLE_JWT, "SIGNING_KEY": JWT_SIGNING_KEY}  # noqa: F405
 
 # Throttle counters (and any future cache use) must be shared by every web process, so the default
 # cache is Django's built-in Redis cache on the same REDIS_URL, never per-process LocMem.

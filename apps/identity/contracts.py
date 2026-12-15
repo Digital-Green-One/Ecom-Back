@@ -2,10 +2,10 @@
 
 from uuid import UUID
 
-from apps.identity import selectors
+from apps.identity import selectors, services
 from apps.kernel.actor import Actor
 
-__all__ = ["get_actor"]
+__all__ = ["change_password", "get_actor", "suspend_user"]
 
 
 def get_actor(user_id: UUID) -> Actor:
@@ -30,3 +30,16 @@ def get_actor(user_id: UUID) -> Actor:
         roles.add(scope.role.name)
         store_ids.update(selectors.scope_store_ids(scope))
     return Actor(user_id=user.id, roles=frozenset(roles), store_ids=frozenset(store_ids))
+
+
+def change_password(user_id: UUID, new_password: str) -> None:
+    """Set a new password for `user_id` and revoke all their sessions.
+
+    Raises `LookupError` for an unknown id and `ValidationError` for a rejected password.
+    """
+    services.change_password(selectors.get_user(user_id), new_password)
+
+
+def suspend_user(user_id: UUID) -> None:
+    """Suspend `user_id` and revoke all their sessions. Raises `LookupError` for an unknown id."""
+    services.suspend_user(selectors.get_user(user_id))

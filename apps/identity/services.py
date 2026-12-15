@@ -169,3 +169,38 @@ def logout(raw_refresh: str) -> None:
     family_id = selectors.refresh_family_id(raw_refresh)
     if family_id is not None:
         tokens.revoke_family(family_id)
+
+
+def change_password(user: User, new_password: str) -> None:
+    """Set a new password and end every session of the user, atomically.
+
+    Raises `django.core.exceptions.ValidationError` if Django's validators reject the password
+    (nothing is written). The audit row never contains the password or its hash.
+    """
+    validate_password(new_password, user=user)
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+        revoked = tokens.revoke_all_for_user(user.id)
+        audit.record(
+            "identity.password_changed",
+            "user",
+            str(user.id),
+            after={"sessions_revoked": revoked},
+        )
+
+
+def suspend_user(user: User) -> None:
+    """Suspend the account and end every session of the user, atomically."""
+    with transaction.atomic():
+        before = user.status
+        user.status = User.Status.SUSPENDED
+        user.save(update_fields=["status", "updated_at"])
+        revoked = tokens.revoke_all_for_user(user.id)
+        audit.record(
+            "identity.user_suspended",
+            "user",
+            str(user.id),
+            before={"status": before},
+            after={"status": user.status, "sessions_revoked": revoked},
+        )

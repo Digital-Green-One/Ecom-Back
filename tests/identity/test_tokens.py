@@ -250,3 +250,60 @@ def test_in_grace_reuse_after_logout_is_401(user):
     services.logout(successor.refresh)
 
     _assert_invalid(pair.refresh)
+
+
+# --- session lifetime cap, revoke-all, purge (Task 10) ---------------------------------------
+
+
+def test_family_max_lifetime_is_ninety_days():
+    assert tokens.FAMILY_MAX_LIFETIME == timedelta(days=90)
+
+
+def test_family_older_than_max_lifetime_is_refused_and_revoked(user):
+    pair = tokens.issue_tokens(user)
+    row = _row(pair.refresh)
+    RefreshToken.objects.filter(pk=row.pk).update(
+        created_at=timezone.now() - tokens.FAMILY_MAX_LIFETIME - timedelta(minutes=1),
+        expires_at=timezone.now() + timedelta(days=5),
+    )
+
+    _assert_invalid(pair.refresh)
+
+    assert not RefreshToken.objects.filter(
+        family_id=row.family_id, revoked_at__isnull=True
+    ).exists()
+
+
+def test_family_age_uses_the_earliest_token_of_the_family(user):
+    first = tokens.issue_tokens(user)
+    family = _row(first.refresh).family_id
+    second = tokens.issue_tokens(user, family_id=family)  # a younger successor
+    RefreshToken.objects.filter(pk=_row(first.refresh).pk).update(
+        created_at=timezone.now() - timedelta(days=91)
+    )
+
+    _assert_invalid(second.refresh)
+
+
+def test_family_just_inside_the_cap_still_rotates(user):
+    pair = tokens.issue_tokens(user)
+    RefreshToken.objects.filter(pk=_row(pair.refresh).pk).update(
+        created_at=timezone.now() - timedelta(days=89)
+    )
+
+    assert tokens.rotate_refresh(pair.refresh).refresh != pair.refresh
+
+
+def test_revoke_all_for_user_revokes_only_that_users_live_tokens(user):
+    other = services.register_customer("01812345678", PASSWORD)
+    a = tokens.issue_tokens(user)
+    tokens.issue_tokens(user)
+    b = tokens.issue_tokens(other)
+    already = RefreshToken.objects.filter(user=user).first()
+    RefreshToken.objects.filter(pk=already.pk).update(revoked_at=timezone.now())
+
+    assert tokens.revoke_all_for_user(user.id) == 1
+    assert tokens.revoke_all_for_user(user.id) == 0
+    assert not RefreshToken.objects.filter(user=user, revoked_at__isnull=True).exists()
+    assert _row(b.refresh).revoked_at is None
+    _assert_invalid(a.refresh)
