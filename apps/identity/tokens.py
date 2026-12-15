@@ -132,6 +132,12 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
         raise _invalid()
 
     with transaction.atomic():
+        # Lock the user row first. change_password/suspend_user update it before revoke-all, so
+        # the two serialise: under READ COMMITTED a revoke-all that merely waited on this token's
+        # row would miss the successor inserted below and leave a stolen session alive.
+        user = User.objects.select_for_update().get(pk=token.user_id)
+        if not user.is_active:
+            raise _invalid()
         # Compare-and-set: of two simultaneous refreshes exactly one sees `rotated_at IS NULL`.
         won = RefreshToken.objects.filter(
             pk=token.pk, rotated_at__isnull=True, revoked_at__isnull=True
@@ -143,4 +149,4 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
             if row and row["rotated_at"] is not None and row["revoked_at"] is None:
                 raise _rotated()
             raise _invalid()
-        return issue_tokens(token.user, family_id=token.family_id, family_started_at=started)
+        return issue_tokens(user, family_id=token.family_id, family_started_at=started)

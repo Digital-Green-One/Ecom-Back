@@ -1,15 +1,18 @@
 import dataclasses
 import hashlib
+import threading
 import uuid
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.audit.models import AuditLog
 from apps.identity import services, tokens
-from apps.identity.models import RefreshToken
+from apps.identity.models import RefreshToken, User
 from apps.kernel.context import reset_context
 from apps.kernel.errors import ApiError
 
@@ -332,3 +335,74 @@ def test_revoke_all_for_user_revokes_only_that_users_live_tokens(user):
     assert not RefreshToken.objects.filter(user=user, revoked_at__isnull=True).exists()
     assert _row(b.refresh).revoked_at is None
     _assert_invalid(a.refresh)
+
+
+def test_rotation_locks_the_user_row_before_the_compare_and_set(user):
+    """Rotation must serialise with revoke-all (change_password/suspend): lock the user first."""
+    pair = tokens.issue_tokens(user)
+    with CaptureQueriesContext(connection) as ctx:
+        tokens.rotate_refresh(pair.refresh)
+    sqls = [q["sql"] for q in ctx.captured_queries]
+    cas = next(i for i, q in enumerate(sqls) if q.startswith('UPDATE "identity_refreshtoken"'))
+    lock = [
+        i
+        for i, q in enumerate(sqls)
+        if q.startswith("SELECT") and 'FROM "identity_user"' in q and i < cas
+    ]
+    assert lock, "the user row is not read before the refresh-token compare-and-set"
+    if connection.vendor == "postgresql":
+        assert "FOR UPDATE" in sqls[lock[-1]]
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_change_password_cannot_miss_an_in_flight_rotation(monkeypatch):
+    """Deterministic two-connection race: revoke-all must not leave the rotation's successor live.
+
+    The rotation is parked after its compare-and-set and successor insert, before COMMIT;
+    change_password runs on another connection meanwhile. With the user lock it blocks until the
+    rotation commits and then revokes the successor too.
+    """
+    user = services.register_customer("01712345678", PASSWORD)
+    pair = tokens.issue_tokens(user)
+    in_flight, release = threading.Event(), threading.Event()
+    real_issue = tokens.issue_tokens
+    errors: list = []
+
+    def parked_issue(*args, **kwargs):
+        result = real_issue(*args, **kwargs)
+        in_flight.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(tokens, "issue_tokens", parked_issue)
+
+    def rotate():
+        try:
+            tokens.rotate_refresh(pair.refresh)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            connection.close()
+
+    def change():
+        try:
+            services.change_password(User.objects.get(pk=user.pk), "another-long-passphrase")
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            connection.close()
+
+    rotator = threading.Thread(target=rotate)
+    rotator.start()
+    assert in_flight.wait(10)
+    changer = threading.Thread(target=change)
+    changer.start()
+    changer.join(timeout=1.0)
+    assert changer.is_alive(), "change_password should wait for the in-flight rotation"
+    release.set()
+    rotator.join(10)
+    changer.join(10)
+
+    assert not errors, errors
+    assert not RefreshToken.objects.filter(user=user, revoked_at__isnull=True).exists()
