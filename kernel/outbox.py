@@ -1,0 +1,155 @@
+"""Transactional outbox and inbox.
+
+`publish_event` writes an `OutboxEvent` in the caller's transaction, so the event exists if and
+only if the state change committed. `relay_pending` later delivers each event to its subscribers.
+Delivery is at-least-once for the event but exactly-once per consumer: a consumer's `InboxEvent`
+row is created in the same savepoint as its handler's effects, so it exists only if they commit.
+"""
+
+import logging
+import uuid
+from datetime import datetime, timedelta
+
+from django.db import models, transaction
+from django.utils import timezone
+
+from kernel.events import EventEnvelope, subscribers_for
+
+logger = logging.getLogger(__name__)
+
+PENDING = "pending"
+PUBLISHED = "published"
+DEAD = "dead"
+BACKOFF_BASE_SECONDS = 2
+
+
+class NotInTransaction(RuntimeError):
+    """`publish_event` was called outside `transaction.atomic`."""
+
+
+class OutboxEvent(models.Model):
+    STATUSES = [(PENDING, "Pending"), (PUBLISHED, "Published"), (DEAD, "Dead")]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    aggregate_type = models.CharField(max_length=100)
+    aggregate_id = models.UUIDField()
+    type = models.CharField(max_length=150)
+    version = models.PositiveIntegerField()
+    payload = models.JSONField()
+    occurred_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(max_length=16, choices=STATUSES, default=PENDING)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now)
+    last_error = models.TextField(blank=True, default="")
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status", "next_attempt_at"], name="outbox_due_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.type} v{self.version} [{self.status}] {self.id}"
+
+
+class InboxEvent(models.Model):
+    consumer = models.CharField(max_length=100)
+    event_id = models.UUIDField()
+    processed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["consumer", "event_id"], name="inbox_consumer_event_uniq"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.consumer} <- {self.event_id}"
+
+
+def publish_event(
+    event_type: str, version: int, aggregate_type: str, aggregate_id: uuid.UUID, payload: dict
+) -> OutboxEvent:
+    """Record an event in the current transaction and ask the relay to run once it commits."""
+    if not transaction.get_connection().in_atomic_block:
+        raise NotInTransaction("publish_event must be called inside transaction.atomic")
+    event = OutboxEvent.objects.create(
+        type=event_type,
+        version=version,
+        aggregate_type=aggregate_type,
+        aggregate_id=aggregate_id,
+        payload=payload,
+    )
+    transaction.on_commit(_kick_relay)
+    return event
+
+
+def _kick_relay() -> None:
+    """Best-effort nudge of the relay; the transaction is already committed, so never raise."""
+    try:
+        from kernel.tasks import relay_outbox
+
+        relay_outbox.delay()  # type: ignore[attr-defined]  # exists once it is a Celery task
+    except (ImportError, AttributeError):
+        pass
+    except Exception as exc:  # broker/connection errors: the periodic relay will catch up
+        logger.warning("could not schedule outbox relay: %s", exc)
+
+
+def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | None = None) -> int:
+    """Deliver due pending events to their subscribers; returns the number published.
+
+    An event is published only when every subscriber succeeded. Otherwise it stays pending with
+    exponential backoff (`2**attempts` seconds) or becomes dead once `max_attempts` is reached.
+    Subscribers that already succeeded are skipped on retry via their inbox row.
+    """
+    now = now or timezone.now()
+    published = 0
+    with transaction.atomic():
+        due = list(
+            OutboxEvent.objects.select_for_update(skip_locked=True)
+            .filter(status=PENDING, next_attempt_at__lte=now)
+            .order_by("occurred_at")[:batch_size]
+        )
+        for event in due:
+            errors = _deliver(event)
+            if not errors:
+                event.status = PUBLISHED
+                event.published_at = now
+                published += 1
+            else:
+                event.attempts += 1
+                event.last_error = "\n".join(errors)
+                if event.attempts >= max_attempts:
+                    event.status = DEAD
+                else:
+                    delay = timedelta(seconds=BACKOFF_BASE_SECONDS**event.attempts)
+                    event.next_attempt_at = now + delay
+            event.save()
+    return published
+
+
+def _deliver(event: OutboxEvent) -> list[str]:
+    """Run every subscriber not yet in the inbox; return one error line per failed subscriber."""
+    envelope = EventEnvelope(
+        id=event.id,
+        type=event.type,
+        version=event.version,
+        aggregate_type=event.aggregate_type,
+        aggregate_id=event.aggregate_id,
+        occurred_at=event.occurred_at,
+        payload=event.payload,
+    )
+    errors = []
+    for consumer, handler in subscribers_for(event.type, event.version):
+        if InboxEvent.objects.filter(consumer=consumer, event_id=event.id).exists():
+            continue
+        try:
+            with (
+                transaction.atomic()
+            ):  # savepoint: a failure undoes the inbox row and handler writes
+                InboxEvent.objects.create(consumer=consumer, event_id=event.id)
+                handler(envelope)
+        except Exception as exc:
+            logger.warning("consumer %s failed on event %s: %r", consumer, event.id, exc)
+            errors.append(f"{consumer}: {exc!r}")
+    return errors

@@ -1,0 +1,49 @@
+"""In-process event contract: the envelope handlers receive and the subscriber registry.
+
+Subscribers are keyed by (event type, version). Each registration also names a `consumer`;
+the (consumer, event id) pair is what the inbox uses to make delivery idempotent.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class EventEnvelope:
+    id: UUID
+    type: str
+    version: int
+    aggregate_type: str
+    aggregate_id: UUID
+    occurred_at: datetime
+    payload: dict
+
+
+Handler = Callable[[EventEnvelope], None]
+
+_subscribers: dict[tuple[str, int], dict[str, Handler]] = {}
+
+
+def subscribe(event_type: str, version: int, consumer: str) -> Callable[[Handler], Handler]:
+    """Register `handler(event)` as `consumer` for `event_type` at `version`."""
+
+    def decorator(handler: Handler) -> Handler:
+        consumers = _subscribers.setdefault((event_type, version), {})
+        if consumer in consumers:
+            raise ValueError(f"consumer {consumer!r} already subscribed to {event_type} v{version}")
+        consumers[consumer] = handler
+        return handler
+
+    return decorator
+
+
+def subscribers_for(event_type: str, version: int) -> list[tuple[str, Handler]]:
+    """(consumer, handler) pairs for an event type and version, in registration order."""
+    return list(_subscribers.get((event_type, version), {}).items())
+
+
+def clear_subscribers() -> None:
+    """Forget every subscriber (test helper)."""
+    _subscribers.clear()

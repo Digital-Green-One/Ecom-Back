@@ -4,8 +4,16 @@ from django.db import models
 from django.utils import timezone
 
 from kernel.idempotency import IdempotencyKey
+from kernel.outbox import InboxEvent, OutboxEvent
 
-__all__ = ["BaseModel", "IdempotencyKey", "StaleVersion", "VersionedModel"]
+__all__ = [
+    "BaseModel",
+    "IdempotencyKey",
+    "InboxEvent",
+    "OutboxEvent",
+    "StaleVersion",
+    "VersionedModel",
+]
 
 
 class StaleVersion(Exception):
