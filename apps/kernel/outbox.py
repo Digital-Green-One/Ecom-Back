@@ -28,6 +28,12 @@ PENDING = "pending"
 PUBLISHED = "published"
 DEAD = "dead"
 BACKOFF_BASE_SECONDS = 2
+# Time limits of the `kernel.relay_outbox` task (apps/kernel/tasks.py imports them). A claim holds
+# the event for LEASE, which must cover the hard limit: a worker still running a handler is
+# never re-claimed by the next beat tick. The backoff only spaces out retries after a failure.
+RELAY_SOFT_TIME_LIMIT_SECONDS = 240
+RELAY_TIME_LIMIT_SECONDS = 300
+LEASE = timedelta(seconds=RELAY_TIME_LIMIT_SECONDS)
 
 _relay_state = threading.local()  # `depth`: relay_pending frames running in this thread
 
@@ -116,9 +122,10 @@ def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | 
     """Deliver due pending events to their subscribers; returns the number published.
 
     Each event is claimed in its own short transaction (which already counts the attempt and
-    pushes `next_attempt_at` out by `2**attempts` seconds) and processed in another, so one
-    failing event never rolls back its neighbours and a worker that dies mid-event is retried
-    with backoff and eventually marked dead. An event is published only when every subscriber
+    leases the event for `LEASE`, so no other relay takes it while a handler runs) and processed
+    in another, so one failing event never rolls back its neighbours. A handler that fails
+    schedules the retry `2**attempts` seconds out; a worker that dies mid-event is retried once
+    its lease runs out and eventually marked dead. An event is published only when every subscriber
     succeeded; otherwise it stays pending, or becomes dead once `attempts >= max_attempts`.
     Subscribers that already succeeded are skipped on retry via their inbox row.
     """
@@ -141,13 +148,24 @@ def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | 
             # Conditional on still-pending: a late loser must not overwrite another worker's result.
             pending = OutboxEvent.objects.filter(pk=event.pk, status=PENDING)
             if not errors:
-                published += pending.update(status=PUBLISHED, published_at=now, last_error="")
+                published_at = now if fixed_now else timezone.now()
+                published += pending.update(
+                    status=PUBLISHED, published_at=published_at, last_error=""
+                )
             else:
                 status = DEAD if event.attempts >= max_attempts else PENDING
-                pending.update(status=status, last_error="\n".join(errors))
+                # The claim leased the event; a failed handler retries after the backoff only.
+                retry_at = (now if fixed_now else timezone.now()) + _backoff(event.attempts)
+                pending.update(
+                    status=status, last_error="\n".join(errors), next_attempt_at=retry_at
+                )
     finally:
         _relay_state.depth -= 1
     return published
+
+
+def _backoff(attempts: int) -> timedelta:
+    return timedelta(seconds=BACKOFF_BASE_SECONDS**attempts)
 
 
 def _claim_next(
@@ -155,11 +173,11 @@ def _claim_next(
 ) -> OutboxEvent | None:
     """Claim the oldest due pending event in its own short transaction, or return None.
 
-    The attempt is counted and the backoff applied before any handler runs, so an event whose
+    The attempt is counted and the lease applied before any handler runs, so an event whose
     worker dies is retried later and, after enough claims, marked dead. An event whose new
     attempt count would exceed `max_attempts` is marked dead and skipped. `now` only decides
-    what is due; the lease is `now + lease_offset + backoff`, so a long batch does not hand out
-    leases that have already expired.
+    what is due; the lease is `now + lease_offset + max(backoff, LEASE)`, so a long batch does
+    not hand out leases that have already expired.
     """
     while True:
         with transaction.atomic():
@@ -175,8 +193,7 @@ def _claim_next(
             if event.attempts > max_attempts:
                 event.status = DEAD
             else:
-                backoff = timedelta(seconds=BACKOFF_BASE_SECONDS**event.attempts)
-                event.next_attempt_at = now + lease_offset + backoff
+                event.next_attempt_at = now + lease_offset + max(_backoff(event.attempts), LEASE)
             event.save(update_fields=["attempts", "status", "next_attempt_at"])
         if event.status == PENDING:
             return event

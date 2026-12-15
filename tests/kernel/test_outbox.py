@@ -11,6 +11,7 @@ from apps.kernel import tasks
 from apps.kernel.context import get_context, reset_context, set_context
 from apps.kernel.events import EventEnvelope, clear_subscribers, subscribe, subscribers_for
 from apps.kernel.outbox import (
+    LEASE,
     InboxEvent,
     NotInTransaction,
     OutboxEvent,
@@ -283,7 +284,8 @@ def test_worker_death_is_counted():
     assert claimed.pk == event.pk
     event.refresh_from_db()
     assert event.attempts == 1
-    assert event.next_attempt_at == t0 + timedelta(seconds=2)
+    # A claim is a lease (>= the task time limit), not the short retry backoff.
+    assert event.next_attempt_at == t0 + LEASE
     assert _claim_next(t0 + timedelta(seconds=1), max_attempts=3) is None  # not due yet
 
     now = event.next_attempt_at
@@ -538,3 +540,97 @@ def test_handler_publishing_event_does_not_recurse(monkeypatch):
     assert len(handler_b.calls) == 1
     assert set(OutboxEvent.objects.values_list("status", flat=True)) == {"published"}
     assert OutboxEvent.objects.count() == 2
+
+
+def test_lease_covers_the_task_time_limit():
+    assert LEASE >= timedelta(seconds=tasks.relay_outbox.time_limit)
+    assert LEASE > timedelta(seconds=tasks.relay_outbox.soft_time_limit)
+
+
+def test_in_flight_event_is_not_reclaimed_by_a_later_relay():
+    """A handler slower than the backoff must not be re-claimed while it is still running."""
+    event = publish()
+    t0 = timezone.now()
+    assert _claim_next(t0, max_attempts=8).pk == event.pk  # in flight: handler not finished
+
+    assert _claim_next(t0 + timedelta(seconds=10), max_attempts=8) is None
+    assert _claim_next(t0 + LEASE - timedelta(seconds=1), max_attempts=8) is None
+    event.refresh_from_db()
+    assert event.attempts == 1  # no second attempt burnt
+
+
+def test_failed_handler_retries_after_the_backoff_not_the_lease():
+    register("consumer_a", Recorder(fail=True))
+    event = publish()
+    t0 = timezone.now()
+
+    assert relay_pending(now=t0) == 0
+    event.refresh_from_db()
+    assert event.next_attempt_at == t0 + timedelta(seconds=2)
+    assert event.next_attempt_at < t0 + LEASE
+
+    assert _claim_next(t0 + timedelta(seconds=3), max_attempts=8) is not None  # due after backoff
+
+
+def test_failed_handler_without_fixed_now_schedules_from_the_failure_time():
+    register("consumer_a", Recorder(fail=True))
+    event = publish()
+    before = timezone.now()
+    relay_pending()
+    after = timezone.now()
+    event.refresh_from_db()
+    assert before + timedelta(seconds=2) <= event.next_attempt_at <= after + timedelta(seconds=2)
+
+
+def test_published_at_is_the_publish_time_not_the_relay_start(monkeypatch):
+    t0 = timezone.now()
+    clock = {"now": t0}
+    monkeypatch.setattr(timezone, "now", lambda: clock["now"])
+
+    def handler(event):
+        clock["now"] = t0 + timedelta(seconds=30)
+
+    register("consumer_a", handler)
+    event = publish()
+    OutboxEvent.objects.update(next_attempt_at=t0)
+
+    assert relay_pending() == 1
+    event.refresh_from_db()
+    assert event.published_at == t0 + timedelta(seconds=30)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_slow_handler_is_not_run_twice_by_a_concurrent_relay(monkeypatch):
+    import threading
+
+    from django.db import connection
+
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def slow(event):
+        calls.append(event.id)
+        started.set()
+        assert release.wait(10)
+
+    monkeypatch.setattr("apps.kernel.outbox._kick_relay", lambda: None)  # no eager inline relay
+    register("consumer_a", slow)
+    event = publish()
+
+    def first_relay():
+        try:
+            relay_pending()
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=first_relay)
+    thread.start()
+    assert started.wait(10)
+    # Well past the 2 s first backoff, still inside the lease: the second relay finds nothing.
+    assert relay_pending(now=timezone.now() + timedelta(seconds=10)) == 0
+    release.set()
+    thread.join(10)
+
+    event.refresh_from_db()
+    assert calls == [event.id] and event.status == "published" and event.attempts == 1

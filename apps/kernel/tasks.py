@@ -3,10 +3,19 @@
 from celery import shared_task
 
 from apps.kernel.events import autodiscover_handlers
-from apps.kernel.outbox import relay_pending
+from apps.kernel.outbox import (
+    RELAY_SOFT_TIME_LIMIT_SECONDS,
+    RELAY_TIME_LIMIT_SECONDS,
+    relay_pending,
+)
 
 
-@shared_task(name="kernel.relay_outbox", ignore_result=True, soft_time_limit=240, time_limit=300)
+@shared_task(
+    name="kernel.relay_outbox",
+    ignore_result=True,
+    soft_time_limit=RELAY_SOFT_TIME_LIMIT_SECONDS,
+    time_limit=RELAY_TIME_LIMIT_SECONDS,
+)
 def relay_outbox() -> int:
     """Deliver due outbox events; returns how many were published.
 
