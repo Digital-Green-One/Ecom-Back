@@ -428,6 +428,16 @@
             },
             "description": "INVALID_REFRESH_TOKEN"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "REFRESH_TOKEN_ROTATED: the token was rotated by another request within the last few seconds (two tabs). Not a logout: keep the session and retry with the newer cookies."
+          },
           "429": {
             "content": {
               "application/json": {

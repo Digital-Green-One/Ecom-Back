@@ -437,14 +437,31 @@ def test_refresh_rotates_and_the_new_access_token_works(api, user):
     )
 
 
-def test_refresh_two_tab_race_second_request_is_401_but_session_survives(api, user):
+def test_refresh_two_tab_race_loser_is_409_rotated_and_the_new_token_still_works(api, user):
     pair = _login(api)
     winner = _post(api, REFRESH, {"refresh": pair["refresh"]}).json()
 
     loser = _post(api, REFRESH, {"refresh": pair["refresh"]})
 
-    _assert_problem(loser, 401, "INVALID_REFRESH_TOKEN")
+    # A DISTINCT, stable status/code so the BFF can tell "another tab rotated it" from "dead".
+    body = _assert_problem(loser, 409, "REFRESH_TOKEN_ROTATED")
+    assert "refresh" not in body and "access" not in body
     assert _post(api, REFRESH, {"refresh": winner["refresh"]}).status_code == 200
+
+
+def test_refresh_reuse_after_grace_is_401_and_the_family_is_revoked(api, user):
+    pair = _login(api)
+    winner = _post(api, REFRESH, {"refresh": pair["refresh"]}).json()
+    row = tokens.RefreshToken.objects.get(token_hash=tokens.RefreshToken.hash(pair["refresh"]))
+    tokens.RefreshToken.objects.filter(pk=row.pk).update(
+        rotated_at=timezone.now() - timedelta(seconds=tokens.GRACE_SECONDS + 5)
+    )
+
+    _assert_problem(_post(api, REFRESH, {"refresh": pair["refresh"]}), 401, "INVALID_REFRESH_TOKEN")
+
+    _assert_problem(
+        _post(api, REFRESH, {"refresh": winner["refresh"]}), 401, "INVALID_REFRESH_TOKEN"
+    )
 
 
 @pytest.mark.parametrize("refresh", ["nope", "x" * 43])

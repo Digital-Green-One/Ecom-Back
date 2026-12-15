@@ -79,6 +79,11 @@ class RefreshView(_AuthEndpoint):
             200: serializers.TokenPairSerializer,
             400: problem("VALIDATION_ERROR"),
             401: problem("INVALID_REFRESH_TOKEN"),
+            409: problem(
+                "REFRESH_TOKEN_ROTATED: the token was rotated by another request within the "
+                "last few seconds (two tabs). Not a logout: keep the session and retry with the "
+                "newer cookies."
+            ),
             429: problem("THROTTLED"),
         },
     )

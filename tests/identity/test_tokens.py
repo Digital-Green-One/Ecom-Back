@@ -37,6 +37,13 @@ def _assert_invalid(*args, **kwargs):
     assert exc.value.status == 401
 
 
+def _assert_rotated(*args, **kwargs):
+    with pytest.raises(ApiError) as exc:
+        tokens.rotate_refresh(*args, **kwargs)
+    assert exc.value.code == "REFRESH_TOKEN_ROTATED"
+    assert exc.value.status == 409
+
+
 def _row(raw):
     return RefreshToken.objects.get(token_hash=hashlib.sha256(raw.encode()).hexdigest())
 
@@ -94,18 +101,33 @@ def test_rotation_issues_successor_in_same_family_and_marks_predecessor(user):
     assert second.rotated_at is None
 
 
-def test_reuse_within_grace_is_rejected_without_revoking_the_family(user):
+def test_reuse_within_grace_is_409_rotated_without_revoking_the_family(user):
     r1 = tokens.issue_tokens(user)
     r2 = tokens.rotate_refresh(r1.refresh)
 
-    _assert_invalid(r1.refresh)  # immediately: well inside the grace window
+    _assert_rotated(r1.refresh)  # immediately: well inside the grace window
     rotated_at = _row(r1.refresh).rotated_at
-    _assert_invalid(r1.refresh, now=rotated_at + timedelta(seconds=tokens.GRACE_SECONDS))
+    # the boundary is inclusive: exactly GRACE_SECONDS later it is still "rotated elsewhere"
+    _assert_rotated(r1.refresh, now=rotated_at + timedelta(seconds=tokens.GRACE_SECONDS))
 
     assert _row(r2.refresh).revoked_at is None
     r3 = tokens.rotate_refresh(r2.refresh)  # the family is still alive
     assert r3.refresh
     assert not AuditLog.objects.filter(action="identity.refresh_reuse_detected").exists()
+
+
+def test_reuse_just_after_grace_is_401_and_revokes_the_family(user):
+    r1 = tokens.issue_tokens(user)
+    tokens.rotate_refresh(r1.refresh)
+    rotated_at = _row(r1.refresh).rotated_at
+
+    later = rotated_at + timedelta(seconds=tokens.GRACE_SECONDS, microseconds=1)
+
+    _assert_invalid(r1.refresh, now=later)
+
+    assert not RefreshToken.objects.filter(
+        family_id=_row(r1.refresh).family_id, revoked_at__isnull=True
+    ).exists()
 
 
 def test_reuse_after_grace_revokes_the_whole_family_and_audits(user):
@@ -192,7 +214,39 @@ def test_lost_race_does_not_issue_a_second_token(user, monkeypatch):
     monkeypatch.setattr(tokens, "_find", find_then_lose_race)
     before = RefreshToken.objects.count()
 
-    _assert_invalid(pair.refresh)
+    _assert_rotated(pair.refresh)  # the loser is told "rotated elsewhere", not "invalid"
 
     assert RefreshToken.objects.count() == before  # no successor minted by the loser
     assert RefreshToken.objects.filter(revoked_at__isnull=False).count() == 0
+
+
+def test_lost_race_to_a_revocation_is_plain_invalid(user, monkeypatch):
+    """If the competing request was a logout (revoked, not rotated) the answer stays 401."""
+    pair = tokens.issue_tokens(user)
+    real_find = tokens._find
+
+    def find_then_get_revoked(token_hash):
+        token = real_find(token_hash)
+        RefreshToken.objects.filter(pk=token.pk).update(revoked_at=timezone.now())
+        return token
+
+    monkeypatch.setattr(tokens, "_find", find_then_get_revoked)
+
+    _assert_invalid(pair.refresh)
+
+
+def test_in_grace_reuse_by_a_suspended_user_is_401_not_rotated(user):
+    pair = tokens.issue_tokens(user)
+    tokens.rotate_refresh(pair.refresh)
+    user.status = "suspended"
+    user.save(update_fields=["status"])
+
+    _assert_invalid(pair.refresh)
+
+
+def test_in_grace_reuse_after_logout_is_401(user):
+    pair = tokens.issue_tokens(user)
+    successor = tokens.rotate_refresh(pair.refresh)
+    services.logout(successor.refresh)
+
+    _assert_invalid(pair.refresh)

@@ -3,9 +3,11 @@
 Access tokens are short-lived simplejwt JWTs. Their `roles` claim is informational only: every
 request re-reads the actor's roles (see `api.authentication`). Refresh tokens are opaque random
 strings; only their sha256 is stored. Each use rotates the token inside its family. Replaying an
-already-rotated token is treated as theft once `GRACE_SECONDS` have passed (the family is revoked);
-within the grace window it is only rejected, because a legitimate client may have fired two
-refreshes at once (two browser tabs).
+already-rotated token is treated as theft once `GRACE_SECONDS` have passed (the family is revoked,
+401 `INVALID_REFRESH_TOKEN`); within the grace window it is only rejected, with the DISTINCT
+409 `REFRESH_TOKEN_ROTATED`, because a legitimate client may have fired two refreshes at once (two
+browser tabs). Clients must treat 409 as "another request rotated this session; your cookies will
+be replaced by the winner's", never as "session over".
 """
 
 import secrets
@@ -36,6 +38,14 @@ class TokenPair:
 
 def _invalid() -> ApiError:
     return ApiError("INVALID_REFRESH_TOKEN", 401, "The refresh token is invalid or expired.")
+
+
+def _rotated() -> ApiError:
+    return ApiError(
+        "REFRESH_TOKEN_ROTATED",
+        409,
+        "The refresh token was just rotated by another request; use the newer token.",
+    )
 
 
 def issue_tokens(user: User, family_id: UUID | None = None) -> TokenPair:
@@ -70,9 +80,11 @@ def _find(token_hash: str) -> RefreshToken | None:
 def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
     """Exchange a refresh token for a new pair, retiring the presented token.
 
-    Raises `ApiError("INVALID_REFRESH_TOKEN", 401)` for unknown, expired, revoked or already
-    rotated tokens, and for suspended users. A rotated token replayed after `GRACE_SECONDS`
-    revokes its whole family and writes an `identity.refresh_reuse_detected` audit row.
+    Raises `ApiError("INVALID_REFRESH_TOKEN", 401)` for unknown, expired or revoked tokens, for
+    suspended users, and for a rotated token replayed after `GRACE_SECONDS` (which also revokes its
+    whole family and writes an `identity.refresh_reuse_detected` audit row). A rotated token
+    presented within `GRACE_SECONDS` (including the loser of a simultaneous rotation) raises
+    `ApiError("REFRESH_TOKEN_ROTATED", 409)`: not theft, the family stays alive.
     """
     now = now or timezone.now()
     token = _find(RefreshToken.hash(raw_refresh))
@@ -89,8 +101,11 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
                     str(token.user_id),
                     after={"family_id": str(token.family_id)},
                 )
-        # The audit/revocation is committed before raising; within the grace we only reject.
-        raise _invalid()
+            # The audit/revocation is committed before raising.
+            raise _invalid()
+        if not token.user.is_active:
+            raise _invalid()
+        raise _rotated()  # within the grace we only reject, distinctly
 
     if not token.user.is_active:
         raise _invalid()
@@ -101,5 +116,10 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
             pk=token.pk, rotated_at__isnull=True, revoked_at__isnull=True
         ).update(rotated_at=now)
         if not won:
+            # A concurrent request got there first. It was a rotation unless it was a revocation.
+            current = RefreshToken.objects.filter(pk=token.pk).values("rotated_at", "revoked_at")
+            row = current.first()
+            if row and row["rotated_at"] is not None and row["revoked_at"] is None:
+                raise _rotated()
             raise _invalid()
         return issue_tokens(token.user, family_id=token.family_id)
