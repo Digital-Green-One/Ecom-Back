@@ -15,7 +15,11 @@ from celery.signals import (
 
 from kernel.context import get_context, reset_context, set_context
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+# `config/__init__.py` imports this module first, so this default wins for EVERY entry point
+# (wsgi, asgi, celery worker/beat) that starts without DJANGO_SETTINGS_MODULE. It must therefore
+# be prod: dev is opt-in (set DJANGO_SETTINGS_MODULE=config.settings.dev). Only `manage.py`
+# defaults to dev, and it sets that before importing anything from `config`.
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
 
 REQUEST_ID_HEADER = "request_id"
 

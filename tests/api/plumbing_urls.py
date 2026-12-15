@@ -77,6 +77,13 @@ class HeaderActorAuth(authentication.BaseAuthentication):
         return SimpleNamespace(is_authenticated=True, pk=request.actor.user_id), None
 
 
+class Undeclared(APIView):
+    """Declares neither authentication nor permission classes: exercises the DRF defaults."""
+
+    def get(self, request):
+        return Response({"ok": True})
+
+
 class AdminOnly(APIView):
     authentication_classes = [HeaderActorAuth]
     permission_classes = [RolePermission.for_roles("admin")]
@@ -118,6 +125,7 @@ urlpatterns = [
     path("api/v1/_t/missing", Missing.as_view()),
     path("api/v1/_t/django-forbidden", DjangoForbidden.as_view()),
     path("api/v1/_t/idem", Idem.as_view()),
+    path("api/v1/_t/undeclared", Undeclared.as_view()),
     path("api/v1/_t/admin-only", AdminOnly.as_view()),
     path("api/v1/_t/no-actor", NoActor.as_view()),
     path("api/v1/_t/widgets", Widgets.as_view()),

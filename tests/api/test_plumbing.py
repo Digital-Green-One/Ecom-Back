@@ -180,6 +180,19 @@ def test_idempotency_conflict_is_409_problem(client, db):
     _assert_problem(post({"a": 2}), 409, "IDEMPOTENCY_KEY_REUSED")
 
 
+def test_a_view_declaring_no_permissions_denies_anonymous_requests(client, db):
+    """Secure default: DRF's AllowAny fallback is replaced by IsAuthenticated (settings)."""
+    _assert_problem(client.get("/api/v1/_t/undeclared"), 401, "UNAUTHENTICATED")
+
+
+def test_public_endpoints_stay_public_under_the_secure_default(client, db):
+    assert client.get("/api/v1/health").status_code == 200
+    assert client.get("/api/v1/schema/").status_code == 200
+    _assert_problem(client.get("/api/v1/does-not-exist"), 404, "NOT_FOUND")
+    refresh = client.post("/api/v1/auth/refresh", {}, content_type="application/json")
+    assert refresh.status_code == 400
+
+
 def test_role_permission_denies_customer_with_403(client):
     response = client.get("/api/v1/_t/admin-only", headers={"X-Test-Role": "customer"})
     _assert_problem(response, 403, "FORBIDDEN")

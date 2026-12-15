@@ -100,6 +100,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "kernel.api.pagination.DefaultCursorPagination",
     "EXCEPTION_HANDLER": "kernel.api.exceptions.problem_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": ["modules.identity.api.authentication.ActorAuthentication"],
+    # Secure by default: a view that forgets `permission_classes` denies anonymous callers. Public
+    # endpoints (health, auth/*, schema, the /api/ catch-all) declare their own explicitly.
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_THROTTLE_RATES": {"auth": "10/minute", "auth_ip": "60/minute"},
 }
 
