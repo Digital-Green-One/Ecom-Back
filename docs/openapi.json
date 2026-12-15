@@ -298,6 +298,16 @@
             },
             "description": "INVALID_CREDENTIALS"
           },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ACCOUNT_LOCKED: too many consecutive failed logins for this mobile; retry after 15 minutes."
+          },
           "429": {
             "content": {
               "application/json": {

@@ -4,6 +4,7 @@ from datetime import timedelta
 import jwt
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.request import Request
 from rest_framework.test import APIClient, APIRequestFactory
@@ -558,7 +559,8 @@ def test_login_throttle_is_per_ip(api, user):
 
     other = _post(api, LOGIN, {"mobile": MOBILE, "password": PASSWORD}, REMOTE_ADDR="203.0.113.9")
 
-    assert other.status_code == 200
+    # not 429: the other address has its own throttle bucket (the mobile itself is locked, 423)
+    _assert_problem(other, 423, "ACCOUNT_LOCKED")
 
 
 def test_register_is_throttled_per_ip(api):
@@ -776,3 +778,18 @@ def test_token_signed_with_secret_key_is_rejected(api, user):
     forged = jwt.encode(claims, settings.SECRET_KEY, algorithm="HS256")
 
     _assert_unauthenticated(api.get(ME, **_bearer(forged)))
+
+
+def test_login_lockout_is_423_and_identical_for_known_and_unknown_mobiles(api, user):
+    bodies = []
+    for mobile in (MOBILE, "01999999999"):
+        for _ in range(services.LOCKOUT_THRESHOLD):
+            _post(api, LOGIN, {"mobile": mobile, "password": "wrong-password-1"})
+        cache.clear()  # the 10/min request throttle would otherwise answer 429 first
+        response = _post(api, LOGIN, {"mobile": mobile, "password": PASSWORD})
+        body = _assert_problem(response, 423, "ACCOUNT_LOCKED")
+        body.pop("request_id")
+        bodies.append(body)
+
+    assert bodies[0] == bodies[1]
+    assert LoginEvent.objects.filter(outcome="throttled").count() == 2

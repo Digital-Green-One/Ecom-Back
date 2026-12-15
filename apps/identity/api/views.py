@@ -62,6 +62,10 @@ class LoginView(_AuthEndpoint):
             200: serializers.TokenPairSerializer,
             400: problem("VALIDATION_ERROR"),
             401: problem("INVALID_CREDENTIALS"),
+            423: problem(
+                "ACCOUNT_LOCKED: too many consecutive failed logins for this mobile; "
+                "retry after 15 minutes."
+            ),
             429: problem("THROTTLED"),
         },
     )

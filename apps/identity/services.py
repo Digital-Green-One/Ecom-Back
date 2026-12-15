@@ -2,12 +2,13 @@
 
 import functools
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.audit import contracts as audit
 from apps.identity import selectors, tokens
@@ -113,45 +114,102 @@ def _dummy_hash() -> str:
     return make_password("dummy-password-for-timing-equalisation")
 
 
-def _record_login(outcome: str, mobile: str, user: User | None, user_agent: str) -> None:
+LOCKOUT_THRESHOLD = 10
+LOCKOUT_DURATION = timedelta(minutes=15)
+_FAILED = (LoginEvent.Outcome.BAD_CREDENTIALS, LoginEvent.Outcome.SUSPENDED)
+
+
+class AccountLocked(ApiError):
+    """Too many consecutive failures for this mobile (known or not: same answer either way)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "ACCOUNT_LOCKED", 423, "Too many failed sign-in attempts. Try again later."
+        )
+
+
+def _record_login(
+    outcome: str, mobile: str, user: User | None, user_agent: str, at: datetime | None = None
+) -> None:
     LoginEvent.objects.create(
         user=user,
         mobile=mobile[:32],
         ip=get_context().ip,
         user_agent=user_agent[:255],
         outcome=outcome,
+        at=at or timezone.now(),
     )
 
 
-def login(mobile: str, password: str, user_agent: str = "") -> tokens.TokenPair:
+def _is_locked(key: str, now: datetime) -> bool:
+    """True when the latest `LOCKOUT_THRESHOLD` non-throttled attempts for `key` all failed in a
+    chain that reaches `now` (each at most `LOCKOUT_DURATION` after the previous one).
+
+    Counted from `LoginEvent` rows: a success ends the streak, THROTTLED rows are ignored (so
+    attempts made while locked neither count nor move the window), and the lock lifts
+    `LOCKOUT_DURATION` after the last failed attempt.
+    """
+    recent = (
+        LoginEvent.objects.filter(mobile=key)
+        .exclude(outcome=LoginEvent.Outcome.THROTTLED)
+        .order_by("-at", "-id")
+        .values_list("outcome", "at")[:LOCKOUT_THRESHOLD]
+    )
+    newer = now
+    streak = 0
+    for outcome, at in recent:
+        if outcome not in _FAILED or newer - at > LOCKOUT_DURATION:
+            break
+        streak += 1
+        newer = at
+    return streak >= LOCKOUT_THRESHOLD
+
+
+def login(
+    mobile: str, password: str, user_agent: str = "", now: datetime | None = None
+) -> tokens.TokenPair:
     """Verify credentials and open a session (new refresh-token family).
 
     Every failure raises the same `InvalidCredentials` (401) so callers cannot tell an unknown
     number from a wrong password or a suspended account; the real reason is recorded in a
     `LoginEvent` row (written outside any transaction that the raised error could roll back).
     A password check always runs (against a dummy hash for unknown numbers) to equalise timing.
+
+    After `LOCKOUT_THRESHOLD` consecutive failures for one mobile the attempt is refused with
+    `AccountLocked` (423) without verifying the password, for every mobile alike (unknown and
+    malformed ones included). The lock key is the normalised mobile, or for malformed input the
+    submitted text truncated to 32 characters (exactly what the `LoginEvent` stores).
     """
+    now = now or timezone.now()
     try:
-        normalized = normalize_mobile(mobile)
+        key = normalized = normalize_mobile(mobile)
     except ValueError:
+        key, normalized = str(mobile)[:32], None
+
+    if _is_locked(key, now):
+        check_password(password, _dummy_hash())  # comparable time; the real hash is never checked
+        _record_login(LoginEvent.Outcome.THROTTLED, key, None, user_agent, now)
+        raise AccountLocked
+
+    if normalized is None:
         check_password(password, _dummy_hash())
-        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, str(mobile), None, user_agent)
-        raise InvalidCredentials from None
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, key, None, user_agent, now)
+        raise InvalidCredentials
 
     user = selectors.get_user_by_mobile(normalized)
     if user is None:
         check_password(password, _dummy_hash())
-        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, None, user_agent)
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, None, user_agent, now)
         raise InvalidCredentials
     if not user.check_password(password):
-        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, user, user_agent)
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, user, user_agent, now)
         raise InvalidCredentials
     if not user.is_active:
-        _record_login(LoginEvent.Outcome.SUSPENDED, normalized, user, user_agent)
+        _record_login(LoginEvent.Outcome.SUSPENDED, normalized, user, user_agent, now)
         raise InvalidCredentials
 
     pair = tokens.issue_tokens(user)
-    _record_login(LoginEvent.Outcome.SUCCESS, normalized, user, user_agent)
+    _record_login(LoginEvent.Outcome.SUCCESS, normalized, user, user_agent, now)
     return pair
 
 

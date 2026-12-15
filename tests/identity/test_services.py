@@ -1,15 +1,17 @@
 import json
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.identity import selectors, services
-from apps.identity.models import Role, StaffScope, User
+from apps.identity.models import LoginEvent, Role, StaffScope, User
 from apps.kernel.context import reset_context
 from apps.kernel.errors import ApiError
 
@@ -337,3 +339,121 @@ def test_contracts_expose_change_password_and_suspend_user():
     user.refresh_from_db()
     assert user.status == "suspended"
     assert _live_tokens(user) == 0
+
+
+# --- login lockout --------------------------------------------------------------------------
+
+
+def _fail(mobile, n, now=None):
+    for _ in range(n):
+        with pytest.raises(ApiError) as exc:
+            services.login(mobile, "wrong-password-1", now=now)
+        assert exc.value.code == "INVALID_CREDENTIALS"
+
+
+def _locked(mobile, password=PASSWORD, now=None):
+    with pytest.raises(ApiError) as exc:
+        services.login(mobile, password, now=now)
+    assert (exc.value.code, exc.value.status) == ("ACCOUNT_LOCKED", 423)
+    return exc.value
+
+
+def test_lockout_after_threshold_even_with_the_correct_password():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+
+    _locked("01712345678")
+
+    last = LoginEvent.objects.order_by("-at", "-id").first()
+    assert last.outcome == LoginEvent.Outcome.THROTTLED
+
+
+def test_locked_login_does_not_verify_the_password_but_burns_comparable_time(monkeypatch):
+    user = services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    calls = []
+    real = services.check_password
+    monkeypatch.setattr(
+        services, "check_password", lambda pw, enc: calls.append(enc) or real(pw, enc)
+    )
+    monkeypatch.setattr(
+        User, "check_password", lambda *a, **k: pytest.fail("real password verified")
+    )
+
+    _locked("01712345678")
+
+    assert len(calls) == 1 and calls[0] == services._dummy_hash()
+    assert user.is_active
+
+
+def test_lock_expires_after_the_duration():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    later = timezone.now() + services.LOCKOUT_DURATION + timedelta(seconds=1)
+
+    pair = services.login("01712345678", PASSWORD, now=later)
+
+    assert pair.access
+
+
+def test_still_locked_just_before_the_duration_ends():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    almost = timezone.now() + services.LOCKOUT_DURATION - timedelta(seconds=30)
+
+    _locked("01712345678", now=almost)
+
+
+def test_attempts_while_locked_do_not_extend_the_lock():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    start = timezone.now()
+    for minutes in (5, 10, 14):
+        _locked("01712345678", now=start + timedelta(minutes=minutes))
+
+    pair = services.login(
+        "01712345678", PASSWORD, now=start + services.LOCKOUT_DURATION + timedelta(seconds=1)
+    )
+
+    assert pair.access
+
+
+def test_failures_after_the_lock_expires_start_a_fresh_count():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    later = timezone.now() + services.LOCKOUT_DURATION + timedelta(minutes=1)
+
+    _fail("01712345678", 1, now=later)
+
+    assert services.login("01712345678", PASSWORD, now=later).access
+
+
+def test_success_before_the_threshold_resets_the_count():
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD - 1)
+    services.login("01712345678", PASSWORD)
+
+    _fail("01712345678", services.LOCKOUT_THRESHOLD - 1)
+
+    assert services.login("01712345678", PASSWORD).access
+
+
+@pytest.mark.parametrize("mobile", ["01999999999", "not a number"])
+def test_unknown_and_malformed_mobiles_lock_identically(mobile):
+    _fail(mobile, services.LOCKOUT_THRESHOLD)
+
+    err = _locked(mobile)
+
+    assert LoginEvent.objects.latest("id").outcome == LoginEvent.Outcome.THROTTLED
+    services.register_customer("01712345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+    known = _locked("01712345678")
+    assert (err.code, err.status, err.detail) == (known.code, known.status, known.detail)
+
+
+def test_lock_is_per_mobile():
+    services.register_customer("01712345678", PASSWORD)
+    services.register_customer("01812345678", PASSWORD)
+    _fail("01712345678", services.LOCKOUT_THRESHOLD)
+
+    assert services.login("01812345678", PASSWORD).access
