@@ -57,3 +57,17 @@ def test_bare_if_match_is_accepted(client, widget):
     response = _put(client, widget, HTTP_IF_MATCH="3")
     assert response.status_code == 200
     assert response["ETag"] == '"4"'
+
+
+@pytest.mark.parametrize("value", ["9" * 5000, "9223372036854775808", '"', "-1", "1" * 20], ids=str)
+def test_out_of_range_or_garbage_if_match_is_400(client, widget, value):
+    response = _put(client, widget, HTTP_IF_MATCH=value)
+    assert response.status_code == 400
+    assert response.json()["code"] == "IF_MATCH_INVALID"
+
+
+@pytest.mark.parametrize("value", ["9223372036854775807", "0"])
+def test_boundary_if_match_is_accepted_then_412(client, widget, value):
+    response = _put(client, widget, HTTP_IF_MATCH=value)
+    assert response.status_code == 412
+    assert response.json()["code"] == "VERSION_CONFLICT"

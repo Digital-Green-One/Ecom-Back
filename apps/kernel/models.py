@@ -15,6 +15,8 @@ __all__ = [
     "VersionedModel",
 ]
 
+MAX_VERSION = 2**63 - 1  # BigIntegerField upper bound
+
 
 class StaleVersion(Exception):
     """The row was changed by someone else since it was read."""
@@ -42,6 +44,9 @@ class VersionedModel(BaseModel):
 
         Increments the version on success; raises `StaleVersion` otherwise.
         """
+        if expected_version >= MAX_VERSION:
+            # No next version fits a BigIntegerField (and the bound UPDATE value would overflow).
+            raise StaleVersion(f"{type(self).__name__} {self.pk} cannot advance past {MAX_VERSION}")
         self.updated_at = timezone.now()
         values = {
             field.attname: getattr(self, field.attname)

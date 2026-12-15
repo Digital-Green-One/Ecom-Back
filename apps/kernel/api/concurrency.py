@@ -5,6 +5,9 @@ The ETag of a versioned row is its `version`, quoted (`"3"`). `StaleVersion` rai
 """
 
 from apps.kernel.errors import ApiError
+from apps.kernel.models import MAX_VERSION
+
+MAX_DIGITS = 19
 
 
 def require_if_match(request) -> int:
@@ -15,9 +18,13 @@ def require_if_match(request) -> int:
     value = raw.strip()
     if len(value) >= 2 and value[0] == value[-1] == '"':
         value = value[1:-1]
-    if not (value.isascii() and value.isdigit()):
+    # Length check first: keeps int() away from huge digit strings (Python's int-string limit).
+    if not (value.isascii() and value.isdigit()) or len(value) > MAX_DIGITS:
         raise ApiError("IF_MATCH_INVALID", 400, "If-Match must be a version number.")
-    return int(value)
+    version = int(value)
+    if version > MAX_VERSION:
+        raise ApiError("IF_MATCH_INVALID", 400, "If-Match must be a version number.")
+    return version
 
 
 def etag(version: int) -> str:
