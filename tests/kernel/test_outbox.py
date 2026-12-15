@@ -407,3 +407,92 @@ def test_publish_event_unserialisable_payload_writes_nothing():
     with pytest.raises(TypeError), transaction.atomic():
         publish_event(EVENT, 1, "widget", uuid.uuid4(), {"bad": object()})
     assert OutboxEvent.objects.count() == 0
+
+
+def test_lease_uses_real_elapsed_time_in_a_long_batch(monkeypatch):
+    """A handler that takes a while must not leave later claims with an already-expired lease."""
+    t0 = timezone.now()
+    clock = {"now": t0}
+    monkeypatch.setattr(timezone, "now", lambda: clock["now"])
+    stolen = []
+
+    def handler(event):
+        if event.payload["i"] == 1:
+            clock["now"] = t0 + timedelta(seconds=10)
+        else:  # a second worker looks for work while event 2 is in flight
+            stolen.append(_claim_next(timezone.now(), max_attempts=8))
+
+    register("consumer_a", handler)
+    first, second = publish({"i": 1}), publish({"i": 2})
+    OutboxEvent.objects.update(next_attempt_at=t0)  # field defaults ignore the patched clock
+    OutboxEvent.objects.filter(pk=first.pk).update(occurred_at=t0 - timedelta(hours=2))
+    OutboxEvent.objects.filter(pk=second.pk).update(occurred_at=t0 - timedelta(hours=1))
+
+    assert relay_pending(now=t0) == 2
+
+    assert stolen == [None]
+    assert OutboxEvent.objects.get(pk=second.pk).attempts == 1
+
+
+def test_late_loser_cannot_overwrite_published(monkeypatch):
+    event = publish()
+
+    def process(claimed):
+        # another worker finished this event while we were working on it
+        OutboxEvent.objects.filter(pk=claimed.pk).update(status="published")
+        return ["consumer_a: boom"]
+
+    monkeypatch.setattr("apps.kernel.outbox._process", process)
+
+    assert relay_pending() == 0
+    event.refresh_from_db()
+    assert event.status == "published"
+    assert event.last_error == ""
+
+
+def test_soft_time_limit_stops_the_batch():
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    seen = []
+
+    def handler(event):
+        seen.append(event.payload["i"])
+        if event.payload["i"] == 1:
+            raise SoftTimeLimitExceeded()
+
+    register("consumer_a", handler)
+    events = [publish({"i": i}) for i in (1, 2, 3)]
+    for offset, event in enumerate(events):
+        OutboxEvent.objects.filter(pk=event.pk).update(
+            occurred_at=timezone.now() - timedelta(hours=3 - offset)
+        )
+
+    with pytest.raises(SoftTimeLimitExceeded):
+        relay_pending()
+
+    assert seen == [1]
+    one, two, three = (OutboxEvent.objects.get(pk=e.pk) for e in events)
+    assert one.status == "pending" and one.attempts == 1
+    assert (two.attempts, three.attempts) == (0, 0)
+    assert two.status == three.status == "pending"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_commit_one_by_one():
+    """Event 1's commit hooks fire before event 2's handler runs: separate transactions."""
+    log = []
+    events = [publish({"i": i}) for i in (1, 2)]  # no handlers yet: nothing delivered on commit
+    OutboxEvent.objects.update(status="pending", published_at=None, next_attempt_at=timezone.now())
+    for offset, event in enumerate(events):
+        OutboxEvent.objects.filter(pk=event.pk).update(
+            occurred_at=timezone.now() - timedelta(hours=2 - offset)
+        )
+
+    def handler(event):
+        log.append(f"handler{event.payload['i']}")
+        transaction.on_commit(lambda: log.append(f"commit{event.payload['i']}"))
+
+    register("consumer_a", handler)
+    assert relay_pending() == 2
+
+    assert log == ["handler1", "commit1", "handler2", "commit2"]

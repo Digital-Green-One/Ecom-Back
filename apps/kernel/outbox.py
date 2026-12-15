@@ -10,6 +10,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -109,31 +110,35 @@ def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | 
     Subscribers that already succeeded are skipped on retry via their inbox row.
     """
     now = now or timezone.now()
+    started = timezone.now()
+    lease_offset = timedelta(0)  # handler time elapsed so far; keeps leases in the real future
     published = 0
     for _ in range(batch_size):
-        event = _claim_next(now, max_attempts)
+        event = _claim_next(now, max_attempts, lease_offset)
         if event is None:
             break
         errors = _process(event)
+        lease_offset = timezone.now() - started
+        # Conditional on still-pending: a late loser must not overwrite another worker's result.
+        pending = OutboxEvent.objects.filter(pk=event.pk, status=PENDING)
         if not errors:
-            OutboxEvent.objects.filter(pk=event.pk).update(
-                status=PUBLISHED, published_at=now, last_error=""
-            )
-            published += 1
+            published += pending.update(status=PUBLISHED, published_at=now, last_error="")
         else:
             status = DEAD if event.attempts >= max_attempts else PENDING
-            OutboxEvent.objects.filter(pk=event.pk).update(
-                status=status, last_error="\n".join(errors)
-            )
+            pending.update(status=status, last_error="\n".join(errors))
     return published
 
 
-def _claim_next(now: datetime, max_attempts: int) -> OutboxEvent | None:
+def _claim_next(
+    now: datetime, max_attempts: int, lease_offset: timedelta = timedelta(0)
+) -> OutboxEvent | None:
     """Claim the oldest due pending event in its own short transaction, or return None.
 
     The attempt is counted and the backoff applied before any handler runs, so an event whose
     worker dies is retried later and, after enough claims, marked dead. An event whose new
-    attempt count would exceed `max_attempts` is marked dead and skipped.
+    attempt count would exceed `max_attempts` is marked dead and skipped. `now` only decides
+    what is due; the lease is `now + lease_offset + backoff`, so a long batch does not hand out
+    leases that have already expired.
     """
     while True:
         with transaction.atomic():
@@ -149,9 +154,8 @@ def _claim_next(now: datetime, max_attempts: int) -> OutboxEvent | None:
             if event.attempts > max_attempts:
                 event.status = DEAD
             else:
-                event.next_attempt_at = now + timedelta(
-                    seconds=BACKOFF_BASE_SECONDS**event.attempts
-                )
+                backoff = timedelta(seconds=BACKOFF_BASE_SECONDS**event.attempts)
+                event.next_attempt_at = now + lease_offset + backoff
             event.save(update_fields=["attempts", "status", "next_attempt_at"])
         if event.status == PENDING:
             return event
@@ -182,6 +186,8 @@ def _deliver(event: OutboxEvent) -> list[str]:
             with transaction.atomic():  # savepoint: a failure undoes inbox row and handler writes
                 InboxEvent.objects.create(consumer=consumer, event_id=event.id)
                 handler(envelope)
+        except SoftTimeLimitExceeded:
+            raise  # stop the batch; the event stays pending and its attempt is already counted
         except Exception as exc:
             logger.warning(
                 "consumer %s failed on event %s: %r", consumer, event.id, exc, exc_info=True
