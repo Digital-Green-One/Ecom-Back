@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, getcontext, localcontext
 
 import pytest
 from hypothesis import given
@@ -112,3 +112,37 @@ def test_add_then_sub_roundtrips(a, b):
 def test_add_then_sub_roundtrips_for_integers(a, b):
     ma, mb = Money.of(a), Money.of(b)
     assert (ma + mb) - mb == ma
+
+
+@pytest.mark.parametrize("bad", ["abc", "", "1e999999999", "NaN", "Infinity"])
+def test_of_rejects_garbage_with_value_error(bad):
+    with pytest.raises(ValueError):
+        Money.of(bad)
+
+
+@pytest.mark.parametrize("raw", ["-0.001", "-0.004"])
+def test_negative_rounding_to_zero_is_positive_zero(raw):
+    money = Money.of(raw)
+    assert money == Money(Decimal("0.00"))
+    assert "-" not in str(money)
+    assert str(money) == "0.00 BDT"
+
+
+def test_negation_of_zero_is_positive_zero():
+    assert str(-Money(Decimal("0.00"))) == "0.00 BDT"
+    assert str(Money(Decimal("-0.00"))) == "0.00 BDT"
+
+
+def test_half_up_away_from_zero_for_negatives():
+    assert Money.of("-1.005").amount == Decimal("-1.01")
+
+
+def test_arithmetic_ignores_ambient_precision():
+    with localcontext():
+        getcontext().prec = 3
+        total = Money.of("100000.00") + Money.of("0.01")
+        diff = Money.of("100000.01") - Money.of("0.01")
+        neg = -Money.of("100000.01")
+    assert total.amount == Decimal("100000.01")
+    assert diff.amount == Decimal("100000.00")
+    assert neg.amount == Decimal("-100000.01")
