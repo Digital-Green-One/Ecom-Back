@@ -234,17 +234,20 @@ def test_duplicate_subscription_is_rejected():
         register("consumer_a", Recorder())
 
 
+def _reloadable_handler(event):
+    pass
+
+
 def test_resubscribe_same_function_is_idempotent():
-    def make():
-        def handler(event):
-            pass
+    import types
 
-        return handler
-
-    first, second = make(), make()  # same __module__ and __qualname__, distinct objects
-    register("consumer_a", first)
-    register("consumer_a", second)  # replaces silently
-    assert [h for _, h in subscribers_for(EVENT, 1)] == [second]
+    # A module reload re-creates a module-level function: same __module__ and __qualname__.
+    reloaded = types.FunctionType(_reloadable_handler.__code__, globals())
+    assert reloaded is not _reloadable_handler
+    assert reloaded.__qualname__ == _reloadable_handler.__qualname__
+    register("consumer_a", _reloadable_handler)
+    register("consumer_a", reloaded)  # replaces silently
+    assert [h for _, h in subscribers_for(EVENT, 1)] == [reloaded]
 
     def other(event):
         pass
@@ -634,3 +637,25 @@ def test_slow_handler_is_not_run_twice_by_a_concurrent_relay(monkeypatch):
 
     event.refresh_from_db()
     assert calls == [event.id] and event.status == "published" and event.attempts == 1
+
+
+def test_distinct_closures_sharing_a_qualname_are_rejected():
+    def make():
+        def handler(event):
+            pass
+
+        return handler
+
+    first, second = make(), make()
+    assert first.__qualname__ == second.__qualname__ and "<locals>" in first.__qualname__
+    register("consumer_a", first)
+    with pytest.raises(ValueError):
+        register("consumer_a", second)
+    assert [h for _, h in subscribers_for(EVENT, 1)] == [first]
+
+
+def test_distinct_lambdas_are_rejected():
+    first, second = (lambda event: None), (lambda event: None)
+    register("consumer_a", first)
+    with pytest.raises(ValueError):
+        register("consumer_a", second)

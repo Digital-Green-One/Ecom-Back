@@ -27,10 +27,16 @@ _subscribers: dict[tuple[str, int], dict[str, Handler]] = {}
 
 
 def _identity(handler: Handler) -> tuple[str, str] | None:
-    """(module, qualname) of a function; None for callables without them (never equal)."""
+    """(module, qualname) of a function; None for callables without them (never equal).
+
+    Closures and lambdas are never equal either: different ones share a qualname (`<lambda>`,
+    `factory.<locals>.h`), so the qualname cannot tell a reload from a second handler.
+    """
     module = getattr(handler, "__module__", None)
     qualname = getattr(handler, "__qualname__", None)
-    return (module, qualname) if module and qualname else None
+    if not module or not qualname or "<locals>" in qualname or "<lambda>" in qualname:
+        return None
+    return module, qualname
 
 
 def subscribe(event_type: str, version: int, consumer: str) -> Callable[[Handler], Handler]:
@@ -39,8 +45,10 @@ def subscribe(event_type: str, version: int, consumer: str) -> Callable[[Handler
     def decorator(handler: Handler) -> Handler:
         consumers = _subscribers.setdefault((event_type, version), {})
         existing = consumers.get(consumer)
-        if existing is not None and (
-            _identity(existing) is None or _identity(existing) != _identity(handler)
+        if (
+            existing is not None
+            and existing is not handler
+            and (_identity(existing) is None or _identity(existing) != _identity(handler))
         ):
             raise ValueError(f"consumer {consumer!r} already subscribed to {event_type} v{version}")
         consumers[consumer] = handler
