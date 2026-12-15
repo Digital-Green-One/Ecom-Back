@@ -1,6 +1,7 @@
 """Celery app `retail`: configured from Django settings (CELERY_ namespace)."""
 
 import os
+from contextvars import ContextVar
 
 from celery import Celery
 from celery.signals import (
@@ -31,13 +32,16 @@ def inject_request_id(headers: dict, **kwargs) -> None:
         headers[REQUEST_ID_HEADER] = request_id
 
 
-_saved_contexts: list = []  # stack of the contexts that were active before each task started
+# Contexts that were active before each task started (a stack, nested for eager-in-eager). A
+# ContextVar (immutable tuple) keeps it per thread/greenlet: a shared list would let one
+# request's task pop another request's saved context.
+_saved_contexts: ContextVar[tuple] = ContextVar("task_saved_contexts", default=())
 
 
 @task_prerun.connect(dispatch_uid="retail.restore_request_id")
 def restore_request_id(task, **kwargs) -> None:
     """Make the publisher's request id current for the duration of the task."""
-    _saved_contexts.append(get_context())
+    _saved_contexts.set((*_saved_contexts.get(), get_context()))
     request = task.request
     headers = getattr(request, "headers", None) or {}
     request_id = headers.get(REQUEST_ID_HEADER) or getattr(request, REQUEST_ID_HEADER, None)
@@ -48,7 +52,9 @@ def restore_request_id(task, **kwargs) -> None:
 @task_postrun.connect(dispatch_uid="retail.reset_task_context")
 def reset_task_context(task, **kwargs) -> None:
     """Clear the task's context. An eager task ran inside its caller, so give that back instead."""
-    saved = _saved_contexts.pop() if _saved_contexts else None
+    stack = _saved_contexts.get()
+    saved = stack[-1] if stack else None
+    _saved_contexts.set(stack[:-1])
     reset_context()
     if saved is not None and getattr(task.request, "is_eager", False):
         set_context(

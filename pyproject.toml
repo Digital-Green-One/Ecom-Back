@@ -11,7 +11,7 @@ dependencies = [
     "djangorestframework-simplejwt>=5.5",
     "argon2-cffi>=23.1",
     "phonenumbers>=9.0",
-    "celery>=5.5",
+    "celery[redis]>=5.5",
     "psycopg[binary]>=3.2",
 ]
 

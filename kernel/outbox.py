@@ -87,12 +87,13 @@ def _kick_relay() -> None:
     """Best-effort nudge of the relay; the transaction is already committed, so never raise."""
     try:
         from kernel.tasks import relay_outbox
-
-        relay_outbox.delay()  # type: ignore[attr-defined]  # exists once it is a Celery task
-    except (ImportError, AttributeError):
-        pass
-    except Exception as exc:  # broker/connection errors: the periodic relay will catch up
-        logger.warning("could not schedule outbox relay: %s", exc)
+    except ImportError:  # kernel.tasks unavailable (e.g. Celery not installed)
+        logger.warning("outbox relay task is unavailable; relying on the periodic relay")
+        return
+    try:
+        relay_outbox.delay()
+    except Exception as exc:  # broker errors, or (eagerly) a failing relay/handler import
+        logger.warning("could not schedule outbox relay: %s", exc, exc_info=True)
 
 
 def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | None = None) -> int:

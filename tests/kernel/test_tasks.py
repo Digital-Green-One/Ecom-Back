@@ -1,4 +1,6 @@
+import logging
 import sys
+import threading
 import uuid
 from types import SimpleNamespace
 
@@ -219,3 +221,63 @@ def test_relay_outbox_autodiscovers_handlers_before_relaying():
 
     received = sys.modules[HANDLERS_MODULE].received
     assert [e.id for e in received] == [event.id]
+
+
+def test_task_contexts_do_not_leak_between_threads():
+    """Interleaved eager tasks (a.pre, b.pre, a.post, b.post) each get their own caller back."""
+    a_pre, b_pre, a_post = threading.Event(), threading.Event(), threading.Event()
+    results: dict[str, str] = {}
+    errors: list[BaseException] = []
+
+    def thread_a():
+        try:
+            set_context(request_id="caller-a")
+            task = _fake_task({"request_id": "task-a"}, eager=True)
+            task_prerun.send(sender=task, task=task)
+            a_pre.set()
+            assert b_pre.wait(5)
+            task_postrun.send(sender=task, task=task)
+            results["a"] = get_context().request_id
+            a_post.set()
+        except BaseException as exc:  # surface thread failures in the main thread
+            errors.append(exc)
+
+    def thread_b():
+        try:
+            set_context(request_id="caller-b")
+            task = _fake_task({"request_id": "task-b"}, eager=True)
+            assert a_pre.wait(5)
+            task_prerun.send(sender=task, task=task)
+            b_pre.set()
+            assert a_post.wait(5)
+            task_postrun.send(sender=task, task=task)
+            results["b"] = get_context().request_id
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=thread_a), threading.Thread(target=thread_b)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+
+    assert not errors, errors
+    assert results == {"a": "caller-a", "b": "caller-b"}
+
+
+# --- a broken handlers module must be loud ----------------------------------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_broken_handlers_module_is_logged_and_leaves_the_event_pending(monkeypatch, caplog):
+    def broken(*args, **kwargs):
+        raise ImportError("handlers.py failed to import")
+
+    monkeypatch.setattr("kernel.tasks.autodiscover_handlers", broken)
+
+    with caplog.at_level(logging.WARNING, logger="kernel.outbox"):
+        event = _publish()  # the commit must not fail
+
+    assert OutboxEvent.objects.get(pk=event.pk).status == "pending"
+    assert any("handlers.py failed to import" in r.getMessage() for r in caplog.records)
+    assert any(r.exc_info for r in caplog.records if r.name == "kernel.outbox")

@@ -51,7 +51,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Number of trusted reverse proxies in front of the app; 0 means X-Forwarded-For is ignored.
 TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
-# REDIS_URL is optional; when absent Celery uses memory:// and runs eagerly.
+# REDIS_URL is optional in base; when absent Celery uses memory://. dev/test then run tasks
+# eagerly; prod requires REDIS_URL (see prod.py).
 REDIS_URL = env("REDIS_URL", default="")
 
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
