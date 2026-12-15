@@ -1,0 +1,105 @@
+"""Access JWTs and rotating refresh tokens.
+
+Access tokens are short-lived simplejwt JWTs. Their `roles` claim is informational only: every
+request re-reads the actor's roles (see `api.authentication`). Refresh tokens are opaque random
+strings; only their sha256 is stored. Each use rotates the token inside its family. Replaying an
+already-rotated token is treated as theft once `GRACE_SECONDS` have passed (the family is revoked);
+within the grace window it is only rejected, because a legitimate client may have fired two
+refreshes at once (two browser tabs).
+"""
+
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.tokens import AccessToken
+
+from kernel.errors import ApiError
+from modules.audit import contracts as audit
+from modules.identity import contracts
+from modules.identity.models import RefreshToken, User
+
+GRACE_SECONDS = 10
+REFRESH_LIFETIME = timedelta(days=30)
+
+
+@dataclass(frozen=True)
+class TokenPair:
+    access: str
+    refresh: str
+    expires_in: int  # access token lifetime in seconds
+
+
+def _invalid() -> ApiError:
+    return ApiError("INVALID_REFRESH_TOKEN", 401, "The refresh token is invalid or expired.")
+
+
+def issue_tokens(user: User, family_id: UUID | None = None) -> TokenPair:
+    """Mint an access token and a new refresh token (a new family unless `family_id` is given)."""
+    access = AccessToken.for_user(user)
+    access["roles"] = sorted(contracts.get_actor(user.id).roles)  # informational, never trusted
+    raw = secrets.token_urlsafe(32)
+    RefreshToken.objects.create(
+        user=user,
+        family_id=family_id or uuid4(),
+        token_hash=RefreshToken.hash(raw),
+        expires_at=timezone.now() + REFRESH_LIFETIME,
+    )
+    return TokenPair(
+        access=str(access),
+        refresh=raw,
+        expires_in=int(api_settings.ACCESS_TOKEN_LIFETIME.total_seconds()),
+    )
+
+
+def revoke_family(family_id: UUID) -> None:
+    """End every still-live token of the family (idempotent)."""
+    RefreshToken.objects.filter(family_id=family_id, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+
+
+def _find(token_hash: str) -> RefreshToken | None:
+    return RefreshToken.objects.select_related("user").filter(token_hash=token_hash).first()
+
+
+def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
+    """Exchange a refresh token for a new pair, retiring the presented token.
+
+    Raises `ApiError("INVALID_REFRESH_TOKEN", 401)` for unknown, expired, revoked or already
+    rotated tokens, and for suspended users. A rotated token replayed after `GRACE_SECONDS`
+    revokes its whole family and writes an `identity.refresh_reuse_detected` audit row.
+    """
+    now = now or timezone.now()
+    token = _find(RefreshToken.hash(raw_refresh))
+    if token is None or token.revoked_at is not None or token.expires_at <= now:
+        raise _invalid()
+
+    if token.rotated_at is not None:
+        if (now - token.rotated_at).total_seconds() > GRACE_SECONDS:
+            with transaction.atomic():
+                revoke_family(token.family_id)
+                audit.record(
+                    "identity.refresh_reuse_detected",
+                    "user",
+                    str(token.user_id),
+                    after={"family_id": str(token.family_id)},
+                )
+        # The audit/revocation is committed before raising; within the grace we only reject.
+        raise _invalid()
+
+    if not token.user.is_active:
+        raise _invalid()
+
+    with transaction.atomic():
+        # Compare-and-set: of two simultaneous refreshes exactly one sees `rotated_at IS NULL`.
+        won = RefreshToken.objects.filter(
+            pk=token.pk, rotated_at__isnull=True, revoked_at__isnull=True
+        ).update(rotated_at=now)
+        if not won:
+            raise _invalid()
+        return issue_tokens(token.user, family_id=token.family_id)

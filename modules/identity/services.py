@@ -1,15 +1,19 @@
 """Identity writes. Services own the transaction and write the audit row inside it."""
 
+import functools
 from collections.abc import Iterable
+from datetime import datetime
 from uuid import UUID
 
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 
+from kernel.context import get_context
 from kernel.errors import ApiError
 from modules.audit import contracts as audit
-from modules.identity import selectors
-from modules.identity.models import Role, StaffScope, User
+from modules.identity import selectors, tokens
+from modules.identity.models import LoginEvent, Role, StaffScope, User
 from modules.identity.phone import normalize_mobile
 
 
@@ -95,3 +99,73 @@ def assign_staff_role(user: User, role: str, store_ids: Iterable[UUID]) -> Staff
             },
         )
     return scope
+
+
+class InvalidCredentials(ApiError):
+    """Wrong password, unknown/invalid mobile and suspended user all look exactly like this."""
+
+    def __init__(self) -> None:
+        super().__init__("INVALID_CREDENTIALS", 401, "Mobile number or password is incorrect.")
+
+
+@functools.cache
+def _dummy_hash() -> str:
+    return make_password("dummy-password-for-timing-equalisation")
+
+
+def _record_login(outcome: str, mobile: str, user: User | None, user_agent: str) -> None:
+    LoginEvent.objects.create(
+        user=user,
+        mobile=mobile[:32],
+        ip=get_context().ip,
+        user_agent=user_agent[:255],
+        outcome=outcome,
+    )
+
+
+def login(mobile: str, password: str, user_agent: str = "") -> tokens.TokenPair:
+    """Verify credentials and open a session (new refresh-token family).
+
+    Every failure raises the same `InvalidCredentials` (401) so callers cannot tell an unknown
+    number from a wrong password or a suspended account; the real reason is recorded in a
+    `LoginEvent` row (written outside any transaction that the raised error could roll back).
+    A password check always runs (against a dummy hash for unknown numbers) to equalise timing.
+    """
+    try:
+        normalized = normalize_mobile(mobile)
+    except ValueError:
+        check_password(password, _dummy_hash())
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, str(mobile), None, user_agent)
+        raise InvalidCredentials from None
+
+    user = selectors.get_user_by_mobile(normalized)
+    if user is None:
+        check_password(password, _dummy_hash())
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, None, user_agent)
+        raise InvalidCredentials
+    if not user.check_password(password):
+        _record_login(LoginEvent.Outcome.BAD_CREDENTIALS, normalized, user, user_agent)
+        raise InvalidCredentials
+    if not user.is_active:
+        _record_login(LoginEvent.Outcome.SUSPENDED, normalized, user, user_agent)
+        raise InvalidCredentials
+
+    pair = tokens.issue_tokens(user)
+    _record_login(LoginEvent.Outcome.SUCCESS, normalized, user, user_agent)
+    return pair
+
+
+def refresh(raw_refresh: str, now: datetime | None = None) -> tokens.TokenPair:
+    """Rotate a refresh token (see `tokens.rotate_refresh`)."""
+    return tokens.rotate_refresh(raw_refresh, now=now)
+
+
+def logout(raw_refresh: str) -> None:
+    """Revoke the session (token family) the refresh token belongs to.
+
+    Idempotent and silent: an unknown or already-ended token is not an error, so the endpoint
+    reveals nothing about which tokens exist.
+    """
+    family_id = selectors.refresh_family_id(raw_refresh)
+    if family_id is not None:
+        tokens.revoke_family(family_id)

@@ -15,3 +15,6 @@ DATABASES["default"]["ATOMIC_REQUESTS"] = False
 
 # Test-only app with throwaway models for kernel tests (no migrations; syncdb creates tables).
 INSTALLED_APPS = [*INSTALLED_APPS, "tests.kernel.apps.KernelTestsConfig"]  # noqa: F405
+
+# Throttle counters live in the default cache; tests clear it between tests (tests/conftest.py).
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

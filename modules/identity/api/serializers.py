@@ -1,0 +1,72 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers
+
+from modules.identity import services
+from modules.identity.phone import normalize_mobile
+
+INVALID_MOBILE = "Enter a valid mobile number."
+
+
+class RegisterSerializer(serializers.Serializer):
+    mobile = serializers.CharField(max_length=32)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
+
+    def validate_mobile(self, value: str) -> str:
+        try:
+            return normalize_mobile(value)
+        except ValueError:
+            raise serializers.ValidationError(INVALID_MOBILE) from None
+
+    def validate_password(self, value: str) -> str:
+        try:
+            validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from None
+        return value
+
+    def create(self, validated_data):
+        try:
+            return services.register_customer(
+                validated_data["mobile"],
+                validated_data["password"],
+                email=validated_data.get("email"),
+            )
+        except ValueError:
+            raise serializers.ValidationError({"mobile": [INVALID_MOBILE]}) from None
+        except DjangoValidationError as exc:
+            # Validators that need the account (e.g. password similar to the mobile/email).
+            raise serializers.ValidationError({"password": list(exc.messages)}) from None
+
+
+class RegisteredUserSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    mobile = serializers.CharField()
+
+
+class LoginSerializer(serializers.Serializer):
+    # The mobile is deliberately not format-validated here: a malformed number must be
+    # indistinguishable from a wrong password.
+    mobile = serializers.CharField(max_length=64)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+
+
+class RefreshSerializer(serializers.Serializer):
+    refresh = serializers.CharField(max_length=512)
+
+
+class TokenPairSerializer(serializers.Serializer):
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+    expires_in = serializers.IntegerField(help_text="Access token lifetime in seconds.")
+
+
+class MeSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    mobile = serializers.CharField()
+    email = serializers.EmailField(allow_null=True)
+    kind = serializers.ChoiceField(choices=["customer", "staff"])
+    roles = serializers.ListField(child=serializers.CharField())
+    store_ids = serializers.ListField(child=serializers.UUIDField())
+    locale = serializers.CharField()

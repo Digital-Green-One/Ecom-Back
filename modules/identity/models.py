@@ -1,3 +1,5 @@
+import hashlib
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
@@ -132,3 +134,26 @@ class LoginEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.outcome} {self.mobile}"
+
+
+class RefreshToken(BaseModel):
+    """One issued refresh token. Only the sha256 of the raw token is stored.
+
+    Tokens form a *family* (one login session): each rotation issues a successor in the same
+    family and stamps `rotated_at` on its predecessor. `revoked_at` ends a token (or, via
+    `tokens.revoke_family`, the whole family).
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    family_id = models.UUIDField(db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)  # hex sha256
+    expires_at = models.DateTimeField()
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    @staticmethod
+    def hash(raw: str) -> str:
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def __str__(self) -> str:
+        return f"{self.user_id} family={self.family_id}"

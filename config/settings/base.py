@@ -1,5 +1,6 @@
 """Base settings. Secrets have no defaults: boot fails without DJANGO_SECRET_KEY."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -76,6 +77,19 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "kernel.api.pagination.DefaultCursorPagination",
     "EXCEPTION_HANDLER": "kernel.api.exceptions.problem_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": ["modules.identity.api.authentication.ActorAuthentication"],
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/minute"},
+}
+
+# Access tokens only: refresh tokens are our own rotating, hashed-at-rest rows (identity.tokens).
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
+    "ALGORITHM": "HS256",
+    "SIGNING_KEY": SECRET_KEY,
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+    "UPDATE_LAST_LOGIN": False,
 }
 
 SPECTACULAR_SETTINGS = {

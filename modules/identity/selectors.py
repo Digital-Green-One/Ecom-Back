@@ -6,7 +6,7 @@ from uuid import UUID
 from django.db.models import Q
 from django.utils import timezone
 
-from modules.identity.models import StaffScope, User
+from modules.identity.models import RefreshToken, StaffScope, User
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,20 @@ logger = logging.getLogger(__name__)
 def mobile_exists(mobile: str) -> bool:
     """`mobile` must already be normalised."""
     return User.objects.filter(mobile=mobile).exists()
+
+
+def get_user_by_mobile(mobile: str) -> User | None:
+    """`mobile` must already be normalised."""
+    return User.objects.filter(mobile=mobile).first()
+
+
+def refresh_family_id(raw_refresh: str) -> UUID | None:
+    """The family of a raw refresh token, or None if it is unknown."""
+    return (
+        RefreshToken.objects.filter(token_hash=RefreshToken.hash(raw_refresh))
+        .values_list("family_id", flat=True)
+        .first()
+    )
 
 
 def get_user(user_id: UUID) -> User:

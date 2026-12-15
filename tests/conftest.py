@@ -12,6 +12,16 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Throttle counters live in the cache; never let one test's attempts count in the next."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
 AUDIT_TABLES = ("audit_auditlog", "audit_entityrevision")
 
 

@@ -1,4 +1,4 @@
-from django.urls import path, re_path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView
 
 from kernel.api.exceptions import ApiNotFoundView
@@ -9,6 +9,7 @@ handler500 = "kernel.api.exceptions.server_error"
 urlpatterns = [
     path("api/v1/health", HealthView.as_view(), name="health"),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/v1/", include("modules.identity.api.urls")),  # auth/* and me
     # Must stay last: unknown URLs under /api/ get a problem+json 404.
     re_path(r"^api/", ApiNotFoundView.as_view()),
 ]
