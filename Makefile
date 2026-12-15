@@ -1,4 +1,4 @@
-.PHONY: test lint fmt run migrate
+.PHONY: test lint fmt run migrate openapi
 
 test:
 	uv run pytest
@@ -16,3 +16,7 @@ migrate:
 
 run:
 	uv run python manage.py runserver
+
+# Regenerate the committed OpenAPI snapshot (docs/openapi.json); tests fail when it is stale.
+openapi:
+	uv run python manage.py export_openapi --settings=config.settings.test --file docs/openapi.json

@@ -1,0 +1,115 @@
+{
+  "components": {
+    "schemas": {
+      "Health": {
+        "properties": {
+          "db": {
+            "$ref": "#/components/schemas/HealthDbEnum"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatusEnum"
+          }
+        },
+        "required": [
+          "db",
+          "status"
+        ],
+        "type": "object"
+      },
+      "HealthDbEnum": {
+        "description": "* `ok` - ok\n* `error` - error",
+        "enum": [
+          "ok",
+          "error"
+        ],
+        "type": "string"
+      },
+      "HealthStatusEnum": {
+        "description": "* `ok` - ok\n* `degraded` - degraded",
+        "enum": [
+          "ok",
+          "degraded"
+        ],
+        "type": "string"
+      },
+      "Problem": {
+        "description": "RFC 7807 problem details, served as application/problem+json on errors.",
+        "properties": {
+          "code": {
+            "description": "Stable machine-readable error code.",
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "errors": {
+            "additionalProperties": {},
+            "description": "Present on VALIDATION_ERROR: field name to error messages.",
+            "type": "object"
+          },
+          "request_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "request_id"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Retail platform modular monolith",
+    "title": "Retail Platform API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Liveness and database check",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}

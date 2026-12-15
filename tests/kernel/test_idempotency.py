@@ -164,9 +164,8 @@ def _make_view():
 def test_idempotent_mixin_requires_header():
     view = _make_view().as_view()
     request = APIRequestFactory().post("/x", {"a": 1}, format="json")
-    with pytest.raises(ApiError) as exc:
-        view(request)
-    assert (exc.value.code, exc.value.status) == ("IDEMPOTENCY_KEY_REQUIRED", 400)
+    response = view(request)
+    assert (response.status_code, response.data["code"]) == (400, "IDEMPOTENCY_KEY_REQUIRED")
 
 
 def test_idempotent_mixin_replays_response(db):
@@ -183,8 +182,8 @@ def test_idempotent_mixin_replays_response(db):
     assert (second.status_code, second.data) == (201, {"n": 1})
     assert view_cls.calls == 1
 
-    with pytest.raises(IdempotencyConflict):
-        post({"a": 2})
+    conflict = post({"a": 2})
+    assert (conflict.status_code, conflict.data["code"]) == (409, IdempotencyConflict().code)
 
 
 def _post_with_key(view, key, path="/x"):
@@ -199,9 +198,8 @@ def test_idempotent_mixin_accepts_255_char_key(db):
 
 @pytest.mark.parametrize("key", ["k" * 256, "bad\x00key", "bad\nkey", "café"])
 def test_idempotent_mixin_rejects_invalid_key(key):
-    with pytest.raises(ApiError) as exc:
-        _post_with_key(_make_view().as_view(), key)
-    assert (exc.value.code, exc.value.status) == ("IDEMPOTENCY_KEY_INVALID", 400)
+    response = _post_with_key(_make_view().as_view(), key)
+    assert (response.status_code, response.data["code"]) == (400, "IDEMPOTENCY_KEY_INVALID")
 
 
 def test_build_scope_is_readable_when_short():
