@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from django.db import connection, models
+from django.db import connection, models, transaction
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
@@ -326,12 +326,13 @@ def test_replay_body_is_json_normalised_once(db):
 
 def test_delete_failure_does_not_mask_original_exception(db, monkeypatch):
     def boom():
+        # _claim has run; from here on the release (a queryset delete) fails
+        monkeypatch.setattr(models.QuerySet, "delete", bad_delete)
         raise RuntimeError("original")
 
     def bad_delete(self):
         raise ConnectionError("delete failed")
 
-    monkeypatch.setattr(IdempotencyKey, "delete", bad_delete)
     with pytest.raises(RuntimeError, match="original"):
         run_idempotent("s", "k", "h", boom)
 
@@ -356,3 +357,59 @@ def test_anonymous_request_rejected_by_default(db):
     response = _post_with_key(View.as_view(), "abc")
     assert (response.status_code, response.data["code"]) == (401, "UNAUTHENTICATED")
     assert not IdempotencyKey.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_post_commit_hook_failure_keeps_completed_key():
+    """An on_commit hook raising after COMMIT must not delete the completed key."""
+
+    def fn():
+        IdempotencyKey.objects.create(
+            scope="marker", key="domain-write", request_hash="x", expires_at=timezone.now()
+        )
+
+        def boom():
+            raise RuntimeError("post-commit hook failed")
+
+        transaction.on_commit(boom)
+        return IdempotentResult(201, {"ok": True}, {})
+
+    with pytest.raises(RuntimeError):
+        run_idempotent("s", "k", "h", fn)
+    assert IdempotencyKey.objects.filter(scope="marker").exists()  # domain write committed
+    assert IdempotencyKey.objects.filter(scope="s", key="k", state="completed").exists()
+    # a retry replays instead of repeating the write
+    assert run_idempotent("s", "k", "h", Counter()) == IdempotentResult(201, {"ok": True}, {})
+
+
+@pytest.mark.django_db(transaction=True)
+def test_idempotent_view_publishing_event_delivers_once_and_replay_does_not_republish():
+    from rest_framework.response import Response
+    from rest_framework.views import APIView
+
+    from apps.kernel.events import clear_subscribers, subscribe
+    from apps.kernel.outbox import OutboxEvent, publish_event
+
+    clear_subscribers()
+    seen = []
+    subscribe("idem.probe", 1, "idem_probe")(lambda event: seen.append(event.id))
+
+    class View(IdempotentMixin, APIView):
+        authentication_classes: list = []
+        permission_classes: list = []
+        allow_anonymous = True
+
+        def handle_idempotent(self, request):
+            publish_event("idem.probe", 1, "probe", uuid.uuid4(), {"n": 1})
+            return Response({"ok": True}, status=201)
+
+    try:
+        view = View.as_view()
+        first = _post_with_key(view, "evt-key")
+        second = _post_with_key(view, "evt-key")
+        assert (first.status_code, second.status_code) == (201, 201)
+        assert OutboxEvent.objects.count() == 1
+        assert len(seen) == 1
+        assert OutboxEvent.objects.get().status == "published"
+    finally:
+        clear_subscribers()

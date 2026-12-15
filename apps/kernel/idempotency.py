@@ -100,7 +100,7 @@ def run_idempotent(
 
     The claim commits on its own; `fn` then runs inside `transaction.atomic()` together with the
     `completed` update, so a failing completion rolls the domain write back. On any exception the
-    claim is deleted (best effort: a failing delete is logged, never replaces the original error).
+    unfinished claim is deleted (best effort: a failing delete is logged, never replaces the original error).
 
     Never call this inside an outer `atomic()`: the claim would not commit before `fn` runs, so
     concurrent requests could not see it and a rollback would be invisible to the claim.
@@ -121,7 +121,9 @@ def run_idempotent(
             )
     except BaseException:
         try:
-            claimed.delete()
+            # Only an unfinished claim: an exception from an on_commit hook arrives here after
+            # COMMIT, when the key is already `completed` and the domain write is durable.
+            IdempotencyKey.objects.filter(pk=claimed.pk, state=IN_PROGRESS).delete()
         except Exception:
             logger.exception("Could not release idempotency claim %s", claimed)
         raise
