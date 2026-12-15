@@ -74,7 +74,20 @@ def test_request_id_is_echoed_in_problem_body(client):
     assert response.json()["request_id"] == rid
 
 
-@pytest.mark.parametrize("bad", ["not-a-uuid", "x" * 500, "12345678123456781234567812345678", ""])
+@pytest.mark.parametrize(
+    "good", ["not-a-uuid", "12345678123456781234567812345678", "req.id_1-2", "A" * 8, "x" * 64]
+)
+def test_bff_style_request_id_is_echoed(client, good):
+    """Same pattern as the BFF (frontend/src/lib/proxy.ts), so ids correlate across both."""
+    response = client.get("/api/v1/health", headers={"X-Request-ID": good})
+    assert response["X-Request-ID"] == good
+
+
+# "not-a-uuid" and the 32-hex form moved to the accepted list above: they match the BFF pattern.
+@pytest.mark.parametrize(
+    "bad",
+    ["short", "x" * 65, "x" * 500, "has space 12345", "bad/id/12345", "caf\u00e9-id-1234", ""],
+)
 def test_malformed_request_id_is_replaced(client, bad):
     response = client.get("/api/v1/health", headers={"X-Request-ID": bad})
     assert response["X-Request-ID"] != bad

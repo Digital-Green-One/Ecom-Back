@@ -1,4 +1,5 @@
 import ipaddress
+import re
 import uuid
 
 from django.conf import settings
@@ -7,15 +8,14 @@ from django.http import HttpRequest, HttpResponse
 from apps.kernel.context import reset_context, set_context
 
 REQUEST_ID_HEADER = "X-Request-ID"
+# Same pattern as the BFF (frontend/src/lib/proxy.ts) so an id it forwards is kept, not replaced.
+REQUEST_ID_RE = re.compile(r"[A-Za-z0-9._-]{8,64}")
 
 
 def _request_id(value: str | None) -> str:
-    """The client's id if it is a canonical UUID, else a fresh uuid4."""
-    if value and len(value) == 36:
-        try:
-            return str(uuid.UUID(value))
-        except ValueError:
-            pass
+    """The client's id if it matches `REQUEST_ID_RE`, else a fresh uuid4."""
+    if value and REQUEST_ID_RE.fullmatch(value):
+        return value
     return str(uuid.uuid4())
 
 
