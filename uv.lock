@@ -657,6 +657,7 @@ dependencies = [
     { name = "drf-spectacular" },
     { name = "phonenumbers" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "redis" },
 ]
 
 [package.dev-dependencies]
@@ -680,6 +681,7 @@ requires-dist = [
     { name = "drf-spectacular", specifier = ">=0.28" },
     { name = "phonenumbers", specifier = ">=9.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "redis", specifier = ">=5.0" },
 ]
 
 [package.metadata.requires-dev]
