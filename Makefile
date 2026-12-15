@@ -1,4 +1,4 @@
-.PHONY: test lint fmt run migrate openapi imports check
+.PHONY: test lint fmt run migrate openapi imports check startapp
 
 test:
 	uv run pytest
@@ -16,6 +16,10 @@ migrate:
 
 run:
 	uv run python manage.py runserver
+
+# Scaffold a module under apps/: make startapp name=<n>
+startapp:
+	uv run python manage.py startapp $(name)
 
 # Regenerate the committed OpenAPI snapshot (docs/openapi.json); tests fail when it is stale.
 openapi:

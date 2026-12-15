@@ -1,0 +1,1 @@
+"""Models for the {{ app_name }} module. Private to the module: no cross-module foreign keys."""
