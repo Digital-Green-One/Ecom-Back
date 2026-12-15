@@ -14,6 +14,7 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from apps.kernel.events import EventEnvelope, subscribers_for
+from apps.kernel.jsonutil import to_jsonable
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ def publish_event(
     """Record an event in the current transaction and ask the relay to run once it commits."""
     if not transaction.get_connection().in_atomic_block:
         raise NotInTransaction("publish_event must be called inside transaction.atomic")
+    payload = to_jsonable(payload)  # before any write: a TypeError leaves no row
     event = OutboxEvent.objects.create(
         type=event_type,
         version=version,

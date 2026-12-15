@@ -278,3 +278,18 @@ def test_relay_outbox_task_function_relays_pending_events():
     publish()
     assert tasks.relay_outbox() == 1
     assert len(handler.calls) == 1
+
+
+def test_publish_event_normalises_payload_to_json():
+    from decimal import Decimal
+
+    with transaction.atomic():
+        event = publish_event(EVENT, 1, "widget", uuid.uuid4(), {"amount": Decimal("5.00")})
+    event.refresh_from_db()
+    assert event.payload == {"amount": "5.00"}
+
+
+def test_publish_event_unserialisable_payload_writes_nothing():
+    with pytest.raises(TypeError), transaction.atomic():
+        publish_event(EVENT, 1, "widget", uuid.uuid4(), {"bad": object()})
+    assert OutboxEvent.objects.count() == 0

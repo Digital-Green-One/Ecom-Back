@@ -14,6 +14,7 @@ from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 
 from apps.kernel.errors import ApiError
+from apps.kernel.jsonutil import to_jsonable
 
 IN_PROGRESS = "in_progress"
 COMPLETED = "completed"
@@ -79,6 +80,7 @@ def run_idempotent(
         return replay
     try:
         status, body = fn()
+        body = to_jsonable(body)
     except BaseException:
         claimed.delete()
         raise

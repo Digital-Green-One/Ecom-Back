@@ -223,3 +223,31 @@ def test_idempotent_mixin_works_with_very_long_path(db):
     path = "/" + "p" * 2000
     assert _post_with_key(view, "abc", path).status_code == 201
     assert len(IdempotencyKey.objects.get(key="abc").scope) <= 255
+
+
+def test_idempotent_mixin_replays_decimal_body_as_string(db):
+    from decimal import Decimal
+
+    from rest_framework.response import Response
+    from rest_framework.views import APIView
+
+    class View(IdempotentMixin, APIView):
+        authentication_classes: list = []
+        permission_classes: list = []
+
+        def handle_idempotent(self, request):
+            return Response({"amount": Decimal("5.00")}, status=201)
+
+    view = View.as_view()
+    factory = APIRequestFactory()
+    first = view(factory.post("/d", {"a": 1}, format="json", HTTP_IDEMPOTENCY_KEY="dec"))
+    second = view(factory.post("/d", {"a": 1}, format="json", HTTP_IDEMPOTENCY_KEY="dec"))
+    assert first.data == second.data == {"amount": "5.00"}
+    assert IdempotencyKey.objects.get(key="dec").response_body == {"amount": "5.00"}
+
+
+def test_run_idempotent_normalises_body(db):
+    from decimal import Decimal
+
+    status, body = run_idempotent("s", "kd", "h", lambda: (200, {"v": Decimal("1.5")}))
+    assert body == {"v": "1.5"}

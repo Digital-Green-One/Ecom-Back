@@ -173,3 +173,30 @@ def test_migration_revokes_mutation_privileges_from_app_role():
         granted = privileges(table)
         assert not any(granted[p] for p in ("UPDATE", "DELETE", "TRUNCATE"))
         assert granted["INSERT"] and granted["SELECT"]
+
+
+def test_record_normalises_before_and_after_to_json():
+    from decimal import Decimal
+
+    contracts.record(
+        "a", "order", "o-1", before={"n": Decimal("1.50")}, after={"id": uuid.UUID(int=1)}
+    )
+    row = AuditLog.objects.get()
+    assert row.before == {"n": "1.50"}
+    assert row.after == {"id": "00000000-0000-0000-0000-000000000001"}
+
+
+def test_snapshot_revision_normalises_snapshot_to_json():
+    from decimal import Decimal
+
+    contracts.snapshot_revision("order", "o-1", 1, {"n": Decimal("2.00")})
+    assert EntityRevision.objects.get().snapshot == {"n": "2.00"}
+
+
+def test_record_unserialisable_payload_writes_nothing():
+    with pytest.raises(TypeError):
+        contracts.record("a", "order", "o-1", after={"bad": object()})
+    with pytest.raises(TypeError):
+        contracts.snapshot_revision("order", "o-1", 1, {"bad": object()})
+    assert AuditLog.objects.count() == 0
+    assert EntityRevision.objects.count() == 0
