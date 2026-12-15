@@ -7,7 +7,13 @@ from rest_framework.views import APIView
 from modules.identity import services
 from modules.identity.api import serializers
 from modules.identity.api.authentication import ActorAuthentication
-from modules.identity.api.throttles import AuthIpThrottle, AuthThrottle
+from modules.identity.api.throttles import (
+    AuthIpThrottle,
+    AuthThrottle,
+    LogoutIpThrottle,
+    RefreshIpThrottle,
+    RefreshTokenThrottle,
+)
 
 PROBLEM = OpenApiResponse(response={"$ref": "#/components/schemas/Problem"})
 
@@ -71,6 +77,10 @@ class LoginView(_AuthEndpoint):
 
 
 class RefreshView(_AuthEndpoint):
+    # Not the shared `auth` IP bucket: refresh is keyed per refresh token (30/min) plus a generous
+    # per-IP ceiling, so a throttled refresh cannot bounce every user behind one address.
+    throttle_classes = [RefreshTokenThrottle, RefreshIpThrottle]
+
     @extend_schema(
         operation_id="auth_refresh",
         summary="Rotate a refresh token",
@@ -95,6 +105,8 @@ class RefreshView(_AuthEndpoint):
 
 
 class LogoutView(_AuthEndpoint):
+    throttle_classes = [LogoutIpThrottle]
+
     @extend_schema(
         operation_id="auth_logout",
         summary="End the session the refresh token belongs to",

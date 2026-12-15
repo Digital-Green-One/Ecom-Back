@@ -49,8 +49,12 @@ def _boot_prod(env_extra, code="from django.conf import settings; settings.SECRE
     return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
 
 
+REDIS = "redis://redis.invalid:6379/0"  # never a real host: no test may reach a real Redis
+PROD_ENV = {"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1"}
+
+
 def test_prod_boot_fails_without_redis_url():
-    r = _boot_prod({})
+    r = _boot_prod({"TRUSTED_PROXY_COUNT": "1"})
     assert r.returncode != 0
     assert "ImproperlyConfigured" in r.stderr and "REDIS_URL" in r.stderr
 
@@ -60,7 +64,7 @@ def test_prod_uses_redis_for_celery_and_never_runs_eagerly():
         "from django.conf import settings as s; "
         "print(s.CELERY_BROKER_URL, s.CELERY_RESULT_BACKEND, s.CELERY_TASK_ALWAYS_EAGER)"
     )
-    r = _boot_prod({"REDIS_URL": "redis://redis.invalid:6379/0"}, code)
+    r = _boot_prod(PROD_ENV, code)
     assert r.returncode == 0, r.stderr
     assert r.stdout.split() == [
         "redis://redis.invalid:6379/0",
@@ -119,3 +123,90 @@ def test_celery_module_alone_never_selects_dev_settings():
 def test_manage_py_keeps_its_dev_default():
     source = (BACKEND_DIR / "manage.py").read_text()
     assert 'setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")' in source
+
+
+# --- I3: proxy count is mandatory in prod; throttles and the cache are shared via Redis -------
+
+
+def test_prod_requires_trusted_proxy_count_without_a_default():
+    r = _boot_prod({"REDIS_URL": REDIS})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and "TRUSTED_PROXY_COUNT" in r.stderr
+
+
+def test_prod_rejects_a_non_integer_trusted_proxy_count():
+    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "many"})
+    assert r.returncode != 0 and "many" in r.stderr
+
+
+def test_prod_uses_the_builtin_redis_cache_on_redis_url():
+    code = (
+        "from django.conf import settings as s; "
+        "c = s.CACHES['default']; print(c['BACKEND'], c['LOCATION'], s.TRUSTED_PROXY_COUNT)"
+    )
+    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "2"}, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["django.core.cache.backends.redis.RedisCache", REDIS, "2"]
+
+
+def test_prod_proxy_count_zero_is_allowed_but_must_be_explicit():
+    code = "from django.conf import settings as s; print(s.TRUSTED_PROXY_COUNT)"
+    r = _boot_prod({"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "0"}, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "0"
+
+
+# --- I1: SECURE_SSL_REDIRECT is explicit and env-driven --------------------------------------
+
+HEALTH = (
+    "import django; django.setup(); from django.test import Client; "
+    "r = Client().get('/api/v1/health', **{headers}); "
+    "print(r.status_code, r.get('Location', ''))"
+)
+
+
+def _prod_health(env_extra=None, headers=None):
+    env = {
+        **PROD_ENV,
+        "DJANGO_ALLOWED_HOSTS": "testserver",
+        "DATABASE_URL": "sqlite://:memory:",
+        **(env_extra or {}),
+    }
+    return _boot_prod(env, HEALTH.format(headers=headers or {}))
+
+
+def test_prod_redirects_plain_http_to_https_by_default():
+    r = _prod_health()
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["301", "https://testserver/api/v1/health"]
+
+
+def test_prod_redirect_can_be_disabled_for_a_private_network_bff():
+    r = _prod_health({"DJANGO_SECURE_SSL_REDIRECT": "false"})
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["200"]
+
+
+def test_prod_ignores_x_forwarded_proto_unless_explicitly_trusted():
+    r = _prod_health(headers={"HTTP_X_FORWARDED_PROTO": "https"})
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split()[0] == "301"
+
+
+def test_prod_trusts_x_forwarded_proto_only_when_enabled():
+    r = _prod_health(
+        {"DJANGO_TRUST_X_FORWARDED_PROTO": "true"}, {"HTTP_X_FORWARDED_PROTO": "https"}
+    )
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["200"]
+
+
+def test_prod_keeps_hsts_and_secure_cookies_even_without_the_redirect():
+    code = (
+        "from django.conf import settings as s; "
+        "print(s.SECURE_SSL_REDIRECT, s.SECURE_HSTS_SECONDS, s.SESSION_COOKIE_SECURE, "
+        "s.CSRF_COOKIE_SECURE, s.SECURE_PROXY_SSL_HEADER)"
+    )
+    r = _boot_prod({**PROD_ENV, "DJANGO_SECURE_SSL_REDIRECT": "false"}, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "False 31536000 True True None"

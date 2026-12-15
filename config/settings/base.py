@@ -103,7 +103,13 @@ REST_FRAMEWORK = {
     # Secure by default: a view that forgets `permission_classes` denies anonymous callers. Public
     # endpoints (health, auth/*, schema, the /api/ catch-all) declare their own explicitly.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/minute", "auth_ip": "60/minute"},
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "10/minute",  # register (per IP); login additionally per IP + mobile
+        "auth_ip": "60/minute",  # login, per IP across all mobiles
+        "auth_refresh": "30/minute",  # per refresh token (sha256); all tabs of one session
+        "auth_refresh_ip": "600/minute",  # per IP, generous: shared NAT/BFF addresses
+        "auth_logout_ip": "600/minute",  # per IP, generous
+    },
 }
 
 # Access tokens only: refresh tokens are our own rotating, hashed-at-rest rows (identity.tokens).

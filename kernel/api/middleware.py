@@ -21,15 +21,18 @@ def _request_id(value: str | None) -> str:
 
 def _client_ip(request: HttpRequest) -> str:
     """REMOTE_ADDR, or with `TRUSTED_PROXY_COUNT = n > 0` the n-th entry from the right of
-    X-Forwarded-For (the address the outermost trusted proxy saw). Never trusted by default."""
+    X-Forwarded-For (the address the outermost trusted proxy saw). Never trusted by default.
+
+    With fewer than n entries the leftmost one would be client-supplied (the chain is not what the
+    deployment promised), so fall back to REMOTE_ADDR."""
     remote = request.META.get("REMOTE_ADDR", "")
     proxies = getattr(settings, "TRUSTED_PROXY_COUNT", 0)
     if proxies <= 0:
         return remote
     hops = [h.strip() for h in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if h.strip()]
-    if not hops:
+    if len(hops) < proxies:
         return remote
-    candidate = hops[-min(proxies, len(hops))]
+    candidate = hops[-proxies]
     try:
         return str(ipaddress.ip_address(candidate))
     except ValueError:

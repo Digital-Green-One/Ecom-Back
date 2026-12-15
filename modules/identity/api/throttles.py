@@ -1,3 +1,5 @@
+import hashlib
+
 from rest_framework.throttling import SimpleRateThrottle
 
 from kernel.context import get_context
@@ -32,3 +34,34 @@ class AuthIpThrottle(SimpleRateThrottle):
     def get_cache_key(self, request, view):
         ident = get_context().ip or self.get_ident(request)
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class RefreshIpThrottle(AuthIpThrottle):
+    """Scope `auth_refresh_ip` (600/minute): a generous per-IP ceiling for token refresh. It only
+    stops floods from one address; it must stay far above what a NAT/BFF-shared address legitimately
+    needs (every browser tab of every user behind it refreshes every ~10 minutes)."""
+
+    scope = "auth_refresh_ip"
+
+
+class LogoutIpThrottle(AuthIpThrottle):
+    """Scope `auth_logout_ip` (600/minute): logout is idempotent and cheap, so it gets its own
+    generous per-IP bucket instead of sharing the 10/minute `auth` bucket with register."""
+
+    scope = "auth_logout_ip"
+
+
+class RefreshTokenThrottle(SimpleRateThrottle):
+    """Scope `auth_refresh` (30/minute), keyed on the sha256 of the submitted refresh token: all
+    tabs of one session share a bucket, other users never do (so an IP shared by a whole site or
+    a BFF cannot lock everyone out). A body without a usable token has no bucket of its own here;
+    the per-IP `RefreshIpThrottle` still applies to it. The raw token is never put in the cache."""
+
+    scope = "auth_refresh"
+
+    def get_cache_key(self, request, view):
+        raw = request.data.get("refresh") if hasattr(request.data, "get") else None
+        if not isinstance(raw, str) or not raw:
+            return None  # nothing to key on (the serializer answers 400); the IP bucket covers it
+        digest = hashlib.sha256(raw.encode()).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}

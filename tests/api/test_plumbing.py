@@ -134,6 +134,25 @@ def test_ip_falls_back_to_remote_addr_when_forwarded_for_unusable(settings):
         assert _context_seen_by(request).ip == "10.0.0.9"
 
 
+def test_ip_falls_back_to_remote_addr_when_forwarded_for_is_shorter_than_the_proxy_count(settings):
+    """Fewer hops than trusted proxies means the leftmost entry is client-supplied: never use it."""
+    settings.TRUSTED_PROXY_COUNT = 2
+    request = RequestFactory().get(
+        "/x", REMOTE_ADDR="10.0.0.9", HTTP_X_FORWARDED_FOR="198.51.100.66"
+    )
+    assert _context_seen_by(request).ip == "10.0.0.9"
+
+
+def test_ip_uses_the_nth_entry_from_the_right_when_the_chain_is_long_enough(settings):
+    settings.TRUSTED_PROXY_COUNT = 2
+    request = RequestFactory().get(
+        "/x",
+        REMOTE_ADDR="10.0.0.9",
+        HTTP_X_FORWARDED_FOR="198.51.100.66, 203.0.113.7, 10.1.1.1",  # first is client-forged
+    )
+    assert _context_seen_by(request).ip == "203.0.113.7"
+
+
 def test_api_error_renders_code_and_status(client):
     body = _assert_problem(client.get("/api/v1/_t/conflict"), 409, "X")
     assert body["detail"] == "already there"

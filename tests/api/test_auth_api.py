@@ -561,14 +561,91 @@ def test_login_throttle_is_per_ip(api, user):
     assert other.status_code == 200
 
 
-def test_register_and_refresh_are_throttled_per_ip(api):
-    for _ in range(10):
-        _post(api, REFRESH, {"refresh": "nope"})
-    _assert_problem(_post(api, REFRESH, {"refresh": "nope"}), 429, "THROTTLED")
-
+def test_register_is_throttled_per_ip(api):
     for _ in range(10):
         _post(api, REGISTER, {"mobile": "bad", "password": PASSWORD})
     _assert_problem(_post(api, REGISTER, {"mobile": "bad", "password": PASSWORD}), 429, "THROTTLED")
+
+
+def test_refresh_is_throttled_per_refresh_token_not_per_ip(api):
+    """30/min keyed on the token: one user's tabs share a bucket, nobody else is affected."""
+    for _ in range(30):
+        _assert_problem(_post(api, REFRESH, {"refresh": "nope"}), 401, "INVALID_REFRESH_TOKEN")
+
+    throttled = _post(api, REFRESH, {"refresh": "nope"})
+
+    _assert_problem(throttled, 429, "THROTTLED")
+    assert int(throttled["Retry-After"]) > 0
+    # another token from the very same address is unaffected ...
+    _assert_problem(_post(api, REFRESH, {"refresh": "other"}), 401, "INVALID_REFRESH_TOKEN")
+    # ... and so is a register call: refresh no longer burns the shared `auth` IP bucket
+    _assert_problem(
+        _post(api, REGISTER, {"mobile": "bad", "password": PASSWORD}), 400, "VALIDATION_ERROR"
+    )
+
+
+def test_refresh_throttle_does_not_store_the_raw_token(api):
+    from django.core.cache import cache
+
+    _post(api, REFRESH, {"refresh": "super-secret-refresh-token"})
+
+    keys = list(cache._cache) if hasattr(cache, "_cache") else []
+    assert keys and not any("super-secret-refresh-token" in k for k in keys)
+
+
+def test_many_different_refresh_tokens_from_one_ip_are_fine_up_to_the_ip_cap(api):
+    for n in range(40):  # far beyond the old shared 10/min and the per-token 30/min
+        _assert_problem(
+            _post(api, REFRESH, {"refresh": f"token-{n}"}), 401, "INVALID_REFRESH_TOKEN"
+        )
+
+
+def test_refresh_per_ip_cap_is_generous_but_finite(api, monkeypatch):
+    from modules.identity.api.throttles import RefreshIpThrottle
+
+    monkeypatch.setitem(RefreshIpThrottle.THROTTLE_RATES, "auth_refresh_ip", "5/minute")
+    for n in range(5):
+        _assert_problem(
+            _post(api, REFRESH, {"refresh": f"token-{n}"}), 401, "INVALID_REFRESH_TOKEN"
+        )
+
+    _assert_problem(_post(api, REFRESH, {"refresh": "token-x"}), 429, "THROTTLED")
+    # a different address has its own budget
+    other = _post(api, REFRESH, {"refresh": "token-y"}, REMOTE_ADDR="203.0.113.50")
+    _assert_problem(other, 401, "INVALID_REFRESH_TOKEN")
+
+
+def test_refresh_without_a_usable_token_is_still_bounded_by_the_ip_cap(api, monkeypatch):
+    from modules.identity.api.throttles import RefreshIpThrottle
+
+    monkeypatch.setitem(RefreshIpThrottle.THROTTLE_RATES, "auth_refresh_ip", "4/minute")
+    for body in ({}, {"refresh": ""}, {}, {"refresh": ""}):
+        _assert_problem(_post(api, REFRESH, body), 400, "VALIDATION_ERROR")
+
+    _assert_problem(_post(api, REFRESH, {}), 429, "THROTTLED")
+
+
+def test_valid_refresh_still_works_under_its_own_throttle(api, user):
+    pair = _login(api)
+    assert _post(api, REFRESH, {"refresh": pair["refresh"]}).status_code == 200
+
+
+def test_logout_has_its_own_generous_per_ip_scope(api, monkeypatch):
+    from modules.identity.api.throttles import LogoutIpThrottle
+
+    # separate from the 10/min register/`auth` bucket ...
+    for n in range(15):
+        assert _post(api, LOGOUT, {"refresh": f"t{n}"}).status_code == 204
+    # ... but still finite
+    monkeypatch.setitem(LogoutIpThrottle.THROTTLE_RATES, "auth_logout_ip", "3/minute")
+    api2 = APIClient()
+    for n in range(3):
+        assert (
+            _post(api2, LOGOUT, {"refresh": f"u{n}"}, REMOTE_ADDR="203.0.113.60").status_code == 204
+        )
+    _assert_problem(
+        _post(api2, LOGOUT, {"refresh": "u9"}, REMOTE_ADDR="203.0.113.60"), 429, "THROTTLED"
+    )
 
 
 def test_forged_forwarded_for_does_not_dodge_the_throttle(api, user):
