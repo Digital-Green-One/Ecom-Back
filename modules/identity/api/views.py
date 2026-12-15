@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from modules.identity import services
 from modules.identity.api import serializers
 from modules.identity.api.authentication import ActorAuthentication
-from modules.identity.api.throttles import AuthThrottle
+from modules.identity.api.throttles import AuthIpThrottle, AuthThrottle
 
 PROBLEM = OpenApiResponse(response={"$ref": "#/components/schemas/Problem"})
 
@@ -46,6 +46,7 @@ class RegisterView(_AuthEndpoint):
 
 class LoginView(_AuthEndpoint):
     throttle_by_mobile = True
+    throttle_classes = [AuthThrottle, AuthIpThrottle]
 
     @extend_schema(
         operation_id="auth_login",

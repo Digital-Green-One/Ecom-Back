@@ -78,7 +78,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "kernel.api.pagination.DefaultCursorPagination",
     "EXCEPTION_HANDLER": "kernel.api.exceptions.problem_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": ["modules.identity.api.authentication.ActorAuthentication"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/minute"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "10/minute", "auth_ip": "60/minute"},
 }
 
 # Access tokens only: refresh tokens are our own rotating, hashed-at-rest rows (identity.tokens).

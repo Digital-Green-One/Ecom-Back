@@ -21,3 +21,14 @@ class AuthThrottle(SimpleRateThrottle):
             except ValueError:
                 parts.append("invalid")  # same bucket as any other malformed number
         return self.cache_format % {"scope": self.scope, "ident": "|".join(parts)}
+
+
+class AuthIpThrottle(SimpleRateThrottle):
+    """Scope `auth_ip` (60/minute): the client IP only, across all mobiles. Complements
+    `AuthThrottle`'s per-mobile bucket against password spraying (one password, many numbers)."""
+
+    scope = "auth_ip"
+
+    def get_cache_key(self, request, view):
+        ident = get_context().ip or self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}

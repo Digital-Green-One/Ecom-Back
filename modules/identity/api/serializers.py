@@ -11,7 +11,10 @@ INVALID_MOBILE = "Enter a valid mobile number."
 class RegisterSerializer(serializers.Serializer):
     mobile = serializers.CharField(max_length=32)
     password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
-    email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)
+    # 254 = User.email column length (SQLite does not enforce it, Postgres does).
+    email = serializers.EmailField(
+        required=False, allow_null=True, allow_blank=True, max_length=254
+    )
 
     def validate_mobile(self, value: str) -> str:
         try:

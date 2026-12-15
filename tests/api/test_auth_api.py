@@ -122,6 +122,29 @@ def test_register_missing_fields_list_each_in_errors(api):
     assert set(body["errors"]) == {"mobile", "password"}
 
 
+def test_register_overlong_email_is_400_not_500(api):
+    email = "a" * 60 + "@" + "b" * 60 + "." + "c" * 60 + "." + "d" * 60 + ".example.com"
+    assert 254 < len(email) < 320
+
+    body = _assert_problem(
+        _post(api, REGISTER, {"mobile": MOBILE, "password": PASSWORD, "email": email}),
+        400,
+        "VALIDATION_ERROR",
+    )
+
+    assert "email" in body["errors"]
+    assert not User.objects.exists()
+
+
+def test_register_email_at_the_column_limit_is_accepted(api):
+    email = "a" * 64 + "@" + "b" * 63 + "." + "c" * 63 + "." + "d" * 57 + ".com"
+    assert len(email) == 254, len(email)
+
+    response = _post(api, REGISTER, {"mobile": MOBILE, "password": PASSWORD, "email": email})
+
+    assert response.status_code == 201
+
+
 def test_register_duplicate_mobile_in_another_format_is_409(api, user):
     response = _post(api, REGISTER, {"mobile": "+880 1712-345678", "password": PASSWORD})
 
@@ -554,3 +577,50 @@ def test_roles_seeded_for_priority_list():
     from modules.identity.api.authentication import ROLE_PRIORITY
 
     assert set(ROLE_PRIORITY) == set(Role.objects.values_list("name", flat=True))
+
+
+# --- input length bounds (every bounded input must 400, never reach the database) -------------
+
+OVERLONG = [
+    (REGISTER, "mobile", {"password": PASSWORD}, 33),
+    (REGISTER, "password", {"mobile": MOBILE}, 129),
+    (REGISTER, "email", {"mobile": MOBILE, "password": PASSWORD}, 255),
+    (LOGIN, "mobile", {"password": PASSWORD}, 65),
+    (LOGIN, "password", {"mobile": MOBILE}, 129),
+    (REFRESH, "refresh", {}, 513),
+    (LOGOUT, "refresh", {}, 513),
+]
+
+
+@pytest.mark.parametrize(
+    ("url", "field", "others", "length"), OVERLONG, ids=[f"{u}:{f}" for u, f, _, _ in OVERLONG]
+)
+def test_overlong_input_is_400_validation_error(api, url, field, others, length):
+    value = "x" * (length - 12) + "@example.com" if field == "email" else "9" * length
+
+    body = _assert_problem(_post(api, url, {**others, field: value}), 400, "VALIDATION_ERROR")
+
+    assert field in body["errors"]
+    assert not LoginEvent.objects.exists()
+
+
+# --- per-IP login ceiling (password spraying) -----------------------------------------------
+
+
+def test_sixty_first_login_from_one_ip_across_many_mobiles_is_429(api):
+    mobiles = [f"0171234{n:04d}" for n in range(61)]
+    for mobile in mobiles[:60]:
+        _assert_problem(
+            _post(api, LOGIN, {"mobile": mobile, "password": PASSWORD}),
+            401,
+            "INVALID_CREDENTIALS",
+        )
+
+    _assert_problem(
+        _post(api, LOGIN, {"mobile": mobiles[60], "password": PASSWORD}), 429, "THROTTLED"
+    )
+    # a different address is unaffected
+    other = _post(
+        api, LOGIN, {"mobile": mobiles[60], "password": PASSWORD}, REMOTE_ADDR="203.0.113.77"
+    )
+    assert other.status_code == 401

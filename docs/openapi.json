@@ -164,6 +164,7 @@
             "oneOf": [
               {
                 "format": "email",
+                "maxLength": 254,
                 "type": "string"
               },
               {
