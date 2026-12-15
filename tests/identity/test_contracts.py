@@ -112,3 +112,33 @@ def test_suspended_user_still_returns_actor():
     user.save(update_fields=["status"])
 
     assert contracts.get_actor(user.id).roles == frozenset({"customer"})
+
+
+def test_malformed_stored_store_id_is_skipped_and_logged(caplog):
+    user = _staff()
+    good = uuid.uuid4()
+    _scope(user, "cashier", [good])
+    StaffScope.objects.create(
+        user=user,
+        role=Role.objects.get(name="manager"),
+        store_ids=["not-a-uuid", str(good), 42, None],
+    )
+
+    with caplog.at_level("WARNING"):
+        actor = contracts.get_actor(user.id)
+
+    assert actor.roles == frozenset({"cashier", "manager"})
+    assert actor.store_ids == frozenset({good})
+    assert "not-a-uuid" in caplog.text
+
+
+def test_non_list_stored_store_ids_do_not_crash():
+    user = _staff()
+    StaffScope.objects.create(
+        user=user, role=Role.objects.get(name="manager"), store_ids={"oops": 1}
+    )
+
+    actor = contracts.get_actor(user.id)
+
+    assert actor.roles == frozenset({"manager"})
+    assert actor.store_ids == frozenset()

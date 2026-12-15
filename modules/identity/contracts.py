@@ -17,6 +17,8 @@ def get_actor(user_id: UUID) -> Actor:
 
     A suspended user still yields an Actor: rejecting suspended users is the API layer's job
     (authentication, Task 9), not this lookup's.
+
+    A malformed stored store id is skipped and logged, never raised.
     """
     user = selectors.get_user(user_id)
     if user.kind != user.Kind.STAFF:
@@ -26,5 +28,5 @@ def get_actor(user_id: UUID) -> Actor:
     store_ids: set[UUID] = set()
     for scope in selectors.current_scopes(user.id):
         roles.add(scope.role.name)
-        store_ids.update(UUID(s) for s in scope.store_ids)
+        store_ids.update(selectors.scope_store_ids(scope))
     return Actor(user_id=user.id, roles=frozenset(roles), store_ids=frozenset(store_ids))

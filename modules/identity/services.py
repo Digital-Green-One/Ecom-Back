@@ -69,9 +69,10 @@ def register_customer(mobile: str, password: str, email: str | None = None) -> U
 def assign_staff_role(user: User, role: str, store_ids: Iterable[UUID]) -> StaffScope:
     """Grant `role` over `store_ids` to `user` (open-ended) and mark the user as staff.
 
-    Raises `LookupError` if the role does not exist.
+    Raises `ValueError` if any store id is not a valid UUID, `LookupError` if the role does not
+    exist. Nothing is written in either case.
     """
-    stores = sorted({str(s) for s in store_ids})
+    stores = sorted({str(UUID(str(s))) for s in store_ids})
     with transaction.atomic():
         try:
             role_row = Role.objects.get(name=role)

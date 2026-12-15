@@ -1,11 +1,14 @@
 """Read queries for the identity module."""
 
+import logging
 from uuid import UUID
 
 from django.db.models import Q
 from django.utils import timezone
 
 from modules.identity.models import StaffScope, User
+
+logger = logging.getLogger(__name__)
 
 
 def mobile_exists(mobile: str) -> bool:
@@ -29,3 +32,19 @@ def current_scopes(user_id: UUID, at=None) -> list[StaffScope]:
         .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=at))
         .select_related("role")
     )
+
+
+def scope_store_ids(scope: StaffScope) -> set[UUID]:
+    """The scope's store ids as UUIDs. A malformed stored entry is skipped and logged (the
+    column is free-form JSON), so one bad row never takes a user's whole session down."""
+    raw = scope.store_ids
+    if not isinstance(raw, list):
+        logger.warning("staff scope %s has non-list store_ids %r; ignoring", scope.id, raw)
+        return set()
+    result: set[UUID] = set()
+    for entry in raw:
+        try:
+            result.add(UUID(str(entry)))
+        except ValueError:
+            logger.warning("staff scope %s has malformed store id %r; skipping", scope.id, entry)
+    return result

@@ -219,3 +219,42 @@ def test_register_issues_bounded_queries():
     with CaptureQueriesContext(connection) as ctx:
         services.register_customer("01712345678", PASSWORD)
     assert len(ctx) < 12
+
+
+def test_get_by_natural_key_normalises_the_mobile():
+    user = services.register_customer("01712345678", PASSWORD)
+
+    assert User.objects.get_by_natural_key("+880 1712-345678").pk == user.pk
+    assert User.objects.get_by_natural_key("০১৭১২৩৪৫৬৭৮").pk == user.pk
+
+
+@pytest.mark.parametrize("raw", ["not-a-number", "", "029876543"])
+def test_get_by_natural_key_invalid_mobile_is_does_not_exist(raw):
+    with pytest.raises(User.DoesNotExist):
+        User.objects.get_by_natural_key(raw)
+
+
+def test_get_by_natural_key_unknown_mobile_is_does_not_exist():
+    with pytest.raises(User.DoesNotExist):
+        User.objects.get_by_natural_key("01712345678")
+
+
+@pytest.mark.parametrize("bad", ["not-a-uuid", "", "123", None])
+def test_assign_staff_role_rejects_invalid_store_ids_and_changes_nothing(bad):
+    user = services.register_customer("01712345678", PASSWORD)
+
+    with pytest.raises(ValueError):
+        services.assign_staff_role(user, "cashier", [uuid.uuid4(), bad])
+
+    user.refresh_from_db()
+    assert user.kind == "customer"
+    assert not StaffScope.objects.exists()
+
+
+def test_assign_staff_role_normalises_store_id_strings():
+    user = services.register_customer("01712345678", PASSWORD)
+    store = uuid.uuid4()
+
+    scope = services.assign_staff_role(user, "cashier", [str(store).upper()])
+
+    assert scope.store_ids == [str(store)]

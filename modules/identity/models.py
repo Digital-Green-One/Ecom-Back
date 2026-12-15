@@ -10,6 +10,14 @@ from modules.identity.phone import normalize_mobile
 class UserManager(BaseUserManager):
     use_in_migrations = True
 
+    def get_by_natural_key(self, mobile: str):
+        """Look up by any mobile format; an invalid number is simply "no such user"."""
+        try:
+            normalized = normalize_mobile(mobile)
+        except ValueError as exc:
+            raise self.model.DoesNotExist("no user with this mobile number") from exc
+        return self.get(mobile=normalized)
+
     def _create(self, mobile: str, password: str | None, email: str | None, **extra):
         user = self.model(mobile=normalize_mobile(mobile), email=email, **extra)
         user.set_password(password)  # None -> unusable password
