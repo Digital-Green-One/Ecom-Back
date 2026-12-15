@@ -12,3 +12,6 @@ ALLOWED_HOSTS = ["testserver", "localhost"]
 # In-memory SQLite unless DATABASE_URL points elsewhere (e.g. Postgres for `postgres` tests).
 DATABASES = {"default": env.db("DATABASE_URL", default="sqlite://:memory:")}  # noqa: F405
 DATABASES["default"]["ATOMIC_REQUESTS"] = False
+
+# Test-only app with throwaway models for kernel tests (no migrations; syncdb creates tables).
+INSTALLED_APPS = [*INSTALLED_APPS, "tests.kernel.apps.KernelTestsConfig"]  # noqa: F405
