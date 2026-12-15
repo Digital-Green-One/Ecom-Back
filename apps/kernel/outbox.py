@@ -4,9 +4,13 @@
 only if the state change committed. `relay_pending` later delivers each event to its subscribers.
 Delivery is at-least-once for the event but exactly-once per consumer: a consumer's `InboxEvent`
 row is created in the same savepoint as its handler's effects, so it exists only if they commit.
+
+Handlers run under a clean `RequestContext` that keeps only the request id, in eager and worker
+mode alike. Handlers take the actor from the event payload, never from the ambient context.
 """
 
 import logging
+import threading
 import uuid
 from datetime import datetime, timedelta
 
@@ -14,6 +18,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from django.db import models, transaction
 from django.utils import timezone
 
+from apps.kernel.context import get_context, isolated_context
 from apps.kernel.events import EventEnvelope, subscribers_for
 from apps.kernel.jsonutil import to_jsonable
 
@@ -23,6 +28,8 @@ PENDING = "pending"
 PUBLISHED = "published"
 DEAD = "dead"
 BACKOFF_BASE_SECONDS = 2
+
+_relay_state = threading.local()  # `depth`: relay_pending frames running in this thread
 
 
 class NotInTransaction(RuntimeError):
@@ -87,7 +94,13 @@ def publish_event(
 
 
 def _kick_relay() -> None:
-    """Best-effort nudge of the relay; the transaction is already committed, so never raise."""
+    """Best-effort nudge of the relay; the transaction is already committed, so never raise.
+
+    Does nothing while a relay runs in this thread (eager mode, or a handler that publishes): the
+    running loop picks up the new event, which is due immediately, within its batch size.
+    """
+    if getattr(_relay_state, "depth", 0) > 0:
+        return
     try:
         from apps.kernel.tasks import relay_outbox
     except ImportError:  # kernel.tasks unavailable (e.g. Celery not installed)
@@ -109,23 +122,31 @@ def relay_pending(batch_size: int = 100, max_attempts: int = 8, now: datetime | 
     succeeded; otherwise it stays pending, or becomes dead once `attempts >= max_attempts`.
     Subscribers that already succeeded are skipped on retry via their inbox row.
     """
+    fixed_now = now is not None  # without one, every claim sees events published meanwhile
     now = now or timezone.now()
     started = timezone.now()
     lease_offset = timedelta(0)  # handler time elapsed so far; keeps leases in the real future
     published = 0
-    for _ in range(batch_size):
-        event = _claim_next(now, max_attempts, lease_offset)
-        if event is None:
-            break
-        errors = _process(event)
-        lease_offset = timezone.now() - started
-        # Conditional on still-pending: a late loser must not overwrite another worker's result.
-        pending = OutboxEvent.objects.filter(pk=event.pk, status=PENDING)
-        if not errors:
-            published += pending.update(status=PUBLISHED, published_at=now, last_error="")
-        else:
-            status = DEAD if event.attempts >= max_attempts else PENDING
-            pending.update(status=status, last_error="\n".join(errors))
+    _relay_state.depth = getattr(_relay_state, "depth", 0) + 1
+    try:
+        for _ in range(batch_size):
+            if fixed_now:
+                event = _claim_next(now, max_attempts, lease_offset)
+            else:
+                event = _claim_next(timezone.now(), max_attempts)
+            if event is None:
+                break
+            errors = _process(event)
+            lease_offset = timezone.now() - started
+            # Conditional on still-pending: a late loser must not overwrite another worker's result.
+            pending = OutboxEvent.objects.filter(pk=event.pk, status=PENDING)
+            if not errors:
+                published += pending.update(status=PUBLISHED, published_at=now, last_error="")
+            else:
+                status = DEAD if event.attempts >= max_attempts else PENDING
+                pending.update(status=status, last_error="\n".join(errors))
+    finally:
+        _relay_state.depth -= 1
     return published
 
 
@@ -163,7 +184,7 @@ def _claim_next(
 
 def _process(event: OutboxEvent) -> list[str]:
     """Run the event's subscribers in their own transaction; return one error per failure."""
-    with transaction.atomic():
+    with isolated_context(request_id=get_context().request_id), transaction.atomic():
         return _deliver(event)
 
 

@@ -3,6 +3,8 @@
 Contextvars are isolated per thread and per asyncio task, so concurrent requests never share it.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from uuid import UUID
@@ -30,3 +32,13 @@ def set_context(**fields) -> None:
 
 def reset_context() -> None:
     _context.set(None)
+
+
+@contextmanager
+def isolated_context(**fields) -> Iterator[RequestContext]:
+    """Run a block under a fresh `RequestContext(**fields)`; restore the previous one on exit."""
+    token = _context.set(RequestContext(**fields))
+    try:
+        yield get_context()
+    finally:
+        _context.reset(token)

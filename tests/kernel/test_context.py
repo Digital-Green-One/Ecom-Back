@@ -3,7 +3,13 @@ import uuid
 
 import pytest
 
-from apps.kernel.context import RequestContext, get_context, reset_context, set_context
+from apps.kernel.context import (
+    RequestContext,
+    get_context,
+    isolated_context,
+    reset_context,
+    set_context,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -53,3 +59,25 @@ def test_context_isolated_per_thread():
 
     assert seen == {"before": "", "after": "worker"}
     assert get_context().request_id == "main"
+
+
+def test_isolated_context_installs_fresh_and_restores():
+    actor_id = uuid.uuid4()
+    set_context(request_id="r1", actor_id=actor_id, actor_role="staff", ip="1.2.3.4")
+    with isolated_context(request_id="r1"):
+        assert get_context() == RequestContext(request_id="r1")
+    ctx = get_context()
+    assert (ctx.request_id, ctx.actor_id, ctx.actor_role, ctx.ip) == (
+        "r1",
+        actor_id,
+        "staff",
+        "1.2.3.4",
+    )
+
+
+def test_isolated_context_restores_on_exception():
+    set_context(request_id="r1", actor_role="staff")
+    with pytest.raises(RuntimeError):
+        with isolated_context(request_id="other"):
+            raise RuntimeError("boom")
+    assert get_context() == RequestContext(request_id="r1", actor_role="staff")

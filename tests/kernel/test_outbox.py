@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.kernel import tasks
+from apps.kernel.context import get_context, reset_context, set_context
 from apps.kernel.events import EventEnvelope, clear_subscribers, subscribe, subscribers_for
 from apps.kernel.outbox import (
     InboxEvent,
@@ -496,3 +497,44 @@ def test_events_commit_one_by_one():
     assert relay_pending() == 2
 
     assert log == ["handler1", "commit1", "handler2", "commit2"]
+
+
+def test_handler_sees_no_actor_in_eager_mode(django_capture_on_commit_callbacks):
+    seen = []
+    actor = uuid.uuid4()
+    register("consumer_a", lambda event: seen.append(get_context()))
+    set_context(request_id="req-1", actor_id=actor, actor_role="admin", ip="9.9.9.9")
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            publish()
+        assert len(seen) == 1
+        assert seen[0].actor_id is None
+        assert (seen[0].actor_role, seen[0].ip) == ("", "")
+        assert seen[0].request_id == "req-1"
+        assert get_context().actor_id == actor  # the caller's context is back afterwards
+    finally:
+        reset_context()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_handler_publishing_event_does_not_recurse(monkeypatch):
+    entered = []
+    real = tasks.relay_pending
+    monkeypatch.setattr(
+        tasks, "relay_pending", lambda *a, **kw: entered.append(1) or real(*a, **kw)
+    )
+
+    def handler_a(event):
+        with transaction.atomic():
+            publish_event("gadget.created", 1, "gadget", uuid.uuid4(), {"from": "a"})
+
+    handler_b = Recorder()
+    register("consumer_a", handler_a)
+    register("consumer_b", handler_b, event_type="gadget.created")
+
+    publish()  # commit kicks the relay inline (Celery runs eagerly in tests)
+
+    assert entered == [1]
+    assert len(handler_b.calls) == 1
+    assert set(OutboxEvent.objects.values_list("status", flat=True)) == {"published"}
+    assert OutboxEvent.objects.count() == 2
