@@ -16,7 +16,6 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from django.db import transaction
-from django.db.models import Min
 from django.utils import timezone
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken
@@ -51,16 +50,23 @@ def _rotated() -> ApiError:
     )
 
 
-def issue_tokens(user: User, family_id: UUID | None = None) -> TokenPair:
-    """Mint an access token and a new refresh token (a new family unless `family_id` is given)."""
+def issue_tokens(
+    user: User, family_id: UUID | None = None, family_started_at: datetime | None = None
+) -> TokenPair:
+    """Mint an access token and a new refresh token (a new family unless `family_id` is given).
+
+    `family_started_at` is carried over from the predecessor on rotation; a new family starts now.
+    """
     access = AccessToken.for_user(user)
     access["roles"] = sorted(contracts.get_actor(user.id).roles)  # informational, never trusted
     raw = secrets.token_urlsafe(32)
+    now = timezone.now()
     RefreshToken.objects.create(
         user=user,
         family_id=family_id or uuid4(),
         token_hash=RefreshToken.hash(raw),
-        expires_at=timezone.now() + REFRESH_LIFETIME,
+        expires_at=now + REFRESH_LIFETIME,
+        family_started_at=family_started_at or now,
     )
     return TokenPair(
         access=str(access),
@@ -101,10 +107,8 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
     if token is None or token.revoked_at is not None or token.expires_at <= now:
         raise _invalid()
 
-    started = RefreshToken.objects.filter(family_id=token.family_id).aggregate(
-        first=Min("created_at")
-    )["first"]
-    if started is not None and now - started > FAMILY_MAX_LIFETIME:
+    started = token.family_started_at or token.created_at
+    if now - started > FAMILY_MAX_LIFETIME:
         revoke_family(token.family_id)
         raise _invalid()
 
@@ -139,4 +143,4 @@ def rotate_refresh(raw_refresh: str, now: datetime | None = None) -> TokenPair:
             if row and row["rotated_at"] is not None and row["revoked_at"] is None:
                 raise _rotated()
             raise _invalid()
-        return issue_tokens(token.user, family_id=token.family_id)
+        return issue_tokens(token.user, family_id=token.family_id, family_started_at=started)

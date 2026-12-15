@@ -150,6 +150,9 @@ class RefreshToken(BaseModel):
     expires_at = models.DateTimeField()
     rotated_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # When the family's first token was issued, copied to every successor so the session age
+    # survives purging of old rows. NULL (pre-existing rows) is treated as `created_at`.
+    family_started_at = models.DateTimeField(null=True, blank=True)
 
     @staticmethod
     def hash(raw: str) -> str:

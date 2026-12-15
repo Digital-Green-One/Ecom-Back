@@ -20,6 +20,8 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT")  # noqa: F405  # no default
 # Access-token signing key: required, no default, and must differ from SECRET_KEY (a leaked or
 # rotated Django secret must not also let anyone mint access tokens).
 JWT_SIGNING_KEY = env("JWT_SIGNING_KEY")  # noqa: F405  # no default, by design
+if len(JWT_SIGNING_KEY) < 32:
+    raise ImproperlyConfigured("JWT_SIGNING_KEY must be at least 32 characters")
 if JWT_SIGNING_KEY == SECRET_KEY:  # noqa: F405
     raise ImproperlyConfigured("JWT_SIGNING_KEY must differ from DJANGO_SECRET_KEY")
 SIMPLE_JWT = {**SIMPLE_JWT, "SIGNING_KEY": JWT_SIGNING_KEY}  # noqa: F405

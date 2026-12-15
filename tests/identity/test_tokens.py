@@ -263,7 +263,7 @@ def test_family_older_than_max_lifetime_is_refused_and_revoked(user):
     pair = tokens.issue_tokens(user)
     row = _row(pair.refresh)
     RefreshToken.objects.filter(pk=row.pk).update(
-        created_at=timezone.now() - tokens.FAMILY_MAX_LIFETIME - timedelta(minutes=1),
+        family_started_at=timezone.now() - tokens.FAMILY_MAX_LIFETIME - timedelta(minutes=1),
         expires_at=timezone.now() + timedelta(days=5),
     )
 
@@ -274,21 +274,46 @@ def test_family_older_than_max_lifetime_is_refused_and_revoked(user):
     ).exists()
 
 
-def test_family_age_uses_the_earliest_token_of_the_family(user):
-    first = tokens.issue_tokens(user)
-    family = _row(first.refresh).family_id
-    second = tokens.issue_tokens(user, family_id=family)  # a younger successor
-    RefreshToken.objects.filter(pk=_row(first.refresh).pk).update(
-        created_at=timezone.now() - timedelta(days=91)
+def test_family_started_at_is_carried_through_every_rotation(user):
+    pair = tokens.issue_tokens(user)
+    started = _row(pair.refresh).family_started_at
+    assert started is not None
+    for _ in range(3):
+        pair = tokens.rotate_refresh(pair.refresh)
+        assert _row(pair.refresh).family_started_at == started
+
+
+def test_null_family_started_at_falls_back_to_created_at(user):
+    pair = tokens.issue_tokens(user)
+    RefreshToken.objects.filter(pk=_row(pair.refresh).pk).update(
+        family_started_at=None, created_at=timezone.now() - timedelta(days=91)
     )
 
-    _assert_invalid(second.refresh)
+    _assert_invalid(pair.refresh)
+
+
+def test_purge_does_not_defeat_the_family_cap(user):
+    from apps.identity.tasks import purge_refresh_tokens
+
+    now = timezone.now()
+    old = tokens.issue_tokens(user)
+    family = _row(old.refresh).family_id
+    started = now - timedelta(days=91)
+    RefreshToken.objects.filter(pk=_row(old.refresh).pk).update(
+        created_at=started, expires_at=now - timedelta(days=61), family_started_at=started
+    )
+    successor = tokens.issue_tokens(user, family_id=family, family_started_at=started)
+
+    assert purge_refresh_tokens() == 1  # the old row is gone
+
+    _assert_invalid(successor.refresh)
+    assert not RefreshToken.objects.filter(family_id=family, revoked_at__isnull=True).exists()
 
 
 def test_family_just_inside_the_cap_still_rotates(user):
     pair = tokens.issue_tokens(user)
     RefreshToken.objects.filter(pk=_row(pair.refresh).pk).update(
-        created_at=timezone.now() - timedelta(days=89)
+        family_started_at=timezone.now() - timedelta(days=89)
     )
 
     assert tokens.rotate_refresh(pair.refresh).refresh != pair.refresh

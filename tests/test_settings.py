@@ -50,7 +50,7 @@ def _boot_prod(env_extra, code="from django.conf import settings; settings.SECRE
 
 
 REDIS = "redis://redis.invalid:6379/0"  # never a real host: no test may reach a real Redis
-JWT_KEY = "prod-jwt-signing-key-for-tests"
+JWT_KEY = "prod-jwt-signing-key-for-tests-0123456789"
 PROD_ENV = {"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY}
 
 
@@ -245,3 +245,17 @@ def test_dev_derives_a_distinct_signing_key_without_new_env():
     r = _clean_run(code, DEV_PINS)
     assert r.returncode == 0, r.stderr
     assert r.stdout.split() == ["True", "64"]
+
+
+@pytest.mark.parametrize("key", ["", "short-key"])
+def test_prod_rejects_an_empty_or_short_jwt_signing_key(key):
+    r = _boot_prod({**PROD_ENV, "JWT_SIGNING_KEY": key})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and "JWT_SIGNING_KEY" in r.stderr
+
+
+def test_prod_rejects_a_jwt_signing_key_equal_to_the_secret_key():
+    same = "s" * 40
+    r = _boot_prod({**PROD_ENV, "DJANGO_SECRET_KEY": same, "JWT_SIGNING_KEY": same})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and "JWT_SIGNING_KEY" in r.stderr
