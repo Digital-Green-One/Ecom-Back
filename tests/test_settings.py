@@ -8,9 +8,11 @@ pytestmark = pytest.mark.unit
 
 
 def _boot(env_extra):
+    # Boot `base` directly: unlike `dev` it never reads backend/.env, so a developer's
+    # local .env cannot leak DJANGO_SECRET_KEY into these subprocesses.
     env = {
         "PATH": os.environ["PATH"],
-        "DJANGO_SETTINGS_MODULE": "config.settings.dev",
+        "DJANGO_SETTINGS_MODULE": "config.settings.base",
         **env_extra,
     }
     return subprocess.run(
