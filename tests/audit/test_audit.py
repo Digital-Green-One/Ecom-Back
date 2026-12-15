@@ -142,3 +142,34 @@ def test_orm_queryset_delete_is_rejected(rows):
 @pytest.mark.parametrize("table", TABLES)
 def test_truncate_is_rejected(rows, table):
     _raw(f"TRUNCATE {table}")
+
+
+@pytest.mark.postgres
+def test_migration_revokes_mutation_privileges_from_app_role():
+    """The guarded REVOKE in migration 0002 strips UPDATE/DELETE/TRUNCATE from role `app`."""
+    from importlib import import_module
+
+    migration = import_module("modules.audit.migrations.0002_append_only_triggers")
+    revoke = migration.POSTGRES_INSTALL[-1]
+
+    def privileges(table):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT p, has_table_privilege('app', %s, p) "
+                "FROM unnest(ARRAY['UPDATE', 'DELETE', 'TRUNCATE', 'INSERT', 'SELECT']) AS p",
+                [table],
+            )
+            return dict(cursor.fetchall())
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1 FROM pg_roles WHERE rolname = 'app'")
+        assert cursor.fetchone(), "role `app` must exist for this test"
+        for table in TABLES:
+            cursor.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON {table} TO app")
+            assert privileges(table)["UPDATE"] is True
+        cursor.execute(revoke)
+
+    for table in TABLES:
+        granted = privileges(table)
+        assert not any(granted[p] for p in ("UPDATE", "DELETE", "TRUNCATE"))
+        assert granted["INSERT"] and granted["SELECT"]

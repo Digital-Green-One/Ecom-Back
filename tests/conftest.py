@@ -12,35 +12,52 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+AUDIT_TABLES = ("audit_auditlog", "audit_entityrevision")
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _flushable_audit_tables():
     """Let `transaction=True` teardown empty the append-only audit tables.
 
     Django's flush wipes every table with DELETE (SQLite) or TRUNCATE (Postgres), which the audit
-    triggers rightly forbid. Wrap the flush SQL so the triggers are dropped (Postgres: disabled)
-    for the duration of the flush and restored right after, inside the same flush call.
-    Production code never goes through this path.
+    triggers rightly forbid. Wrap the active backend's flush SQL so the triggers are removed
+    (Postgres: disabled) for the duration of the flush and restored right after, in the same
+    flush call. Only the active backend's operations class is touched. Production never goes
+    through this path.
     """
-    from django.db.backends.postgresql.operations import DatabaseOperations as PostgresOps
-    from django.db.backends.sqlite3.operations import DatabaseOperations as SqliteOps
+    ops_class = type(connection.ops)
+    original = ops_class.sql_flush
 
-    from modules.audit import triggers
+    if connection.vendor == "sqlite":
 
-    def wrap(original, before, after):
         def sql_flush(self, style, tables, **kwargs):
             statements = original(self, style, tables, **kwargs)
             if not statements:
                 return statements
-            return [*before, *statements, *after]
+            with self.connection.cursor() as cursor:
+                names = ", ".join(f"'{t}'" for t in AUDIT_TABLES)
+                cursor.execute(
+                    "SELECT name, sql FROM sqlite_master "
+                    f"WHERE type = 'trigger' AND tbl_name IN ({names})"
+                )
+                triggers = cursor.fetchall()
+            drops = [f"DROP TRIGGER IF EXISTS {name}" for name, _ in triggers]
+            return [*drops, *statements, *(sql for _, sql in triggers)]
 
-        return sql_flush
+    elif connection.vendor == "postgresql":
 
-    pg_before = [f"ALTER TABLE {t} DISABLE TRIGGER USER" for t in triggers.TABLES]
-    pg_after = [f"ALTER TABLE {t} ENABLE TRIGGER USER" for t in triggers.TABLES]
-    originals = (SqliteOps.sql_flush, PostgresOps.sql_flush)
-    SqliteOps.sql_flush = wrap(
-        originals[0], triggers.uninstall_sql("sqlite"), triggers.install_sql("sqlite")
-    )
-    PostgresOps.sql_flush = wrap(originals[1], pg_before, pg_after)
+        def sql_flush(self, style, tables, **kwargs):
+            statements = original(self, style, tables, **kwargs)
+            if not statements:
+                return statements
+            off = [f"ALTER TABLE {t} DISABLE TRIGGER USER" for t in AUDIT_TABLES]
+            on = [f"ALTER TABLE {t} ENABLE TRIGGER USER" for t in AUDIT_TABLES]
+            return [*off, *statements, *on]
+
+    else:
+        yield
+        return
+
+    ops_class.sql_flush = sql_flush
     yield
-    SqliteOps.sql_flush, PostgresOps.sql_flush = originals
+    ops_class.sql_flush = original
