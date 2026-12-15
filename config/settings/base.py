@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "apps.kernel.apps.KernelConfig",
     "apps.audit.apps.AuditConfig",
     "apps.identity.apps.IdentityConfig",
+    "apps.catalog.apps.CatalogConfig",
     "rest_framework",
     "drf_spectacular",
 ]
