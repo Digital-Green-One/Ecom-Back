@@ -1,5 +1,7 @@
 """Architecture guard tests: import-linter contracts plus the checks it cannot express."""
 
+import ast
+import configparser
 import re
 import subprocess
 import sys
@@ -101,11 +103,81 @@ def test_kernel_cannot_import_modules():
     )
 
 
-def test_no_objects_access_in_api_layer():
+def _contracts() -> dict[str, dict[str, list[str]]]:
+    parser = configparser.ConfigParser()
+    parser.read(CONFIG)
+    result = {}
+    for section in parser.sections():
+        if section.startswith("importlinter:contract:"):
+            result[section.removeprefix("importlinter:contract:")] = {
+                key: [line.strip() for line in value.splitlines() if line.strip()]
+                for key, value in parser[section].items()
+            }
+    return result
+
+
+def test_every_app_is_a_source_of_every_other_apps_contract():
+    contracts = _contracts()
+    names = _module_names()
+    for app in names:
+        contract = contracts.get(f"{app}-contracts-only")
+        assert contract is not None, f"no [importlinter:contract:{app}-contracts-only] section"
+        expected = {f"apps.{o}" for o in names if o != app} | {"config"}
+        assert set(contract["source_modules"]) == expected, (
+            f"{app}-contracts-only sources {contract['source_modules']} != {sorted(expected)}"
+        )
+        assert contract["forbidden_modules"] == [f"apps.{app}.**"]
+        assert contract["allow_indirect_imports"] == ["True"]
+        expected_ignores = {f"apps.{o}.** -> apps.{app}.contracts" for o in names if o != app}
+        expected_ignores.add(f"config.urls -> apps.{app}.api.urls")
+        assert set(contract["ignore_imports"]) == expected_ignores
+
+
+def test_config_is_a_contract_source():
+    contracts = _contracts()
+    for app in _module_names():
+        assert "config" in contracts[f"{app}-contracts-only"]["source_modules"]
+
+
+def test_kernel_leaf_forbids_every_app():
+    contract = _contracts()["kernel-leaf"]
+    assert contract["source_modules"] == ["apps.kernel"]
+    assert set(contract["forbidden_modules"]) == {f"apps.{n}" for n in _module_names()}
+
+
+def _manager_access(path: Path) -> list[str]:
+    hits = []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Attribute) and node.attr in {"objects", "_default_manager"}:
+            hits.append(f"{path.relative_to(BACKEND)}:{node.lineno}: .{node.attr}")
+        elif isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+            if name == "get_model":
+                hits.append(f"{path.relative_to(BACKEND)}:{node.lineno}: get_model(")
+    return hits
+
+
+def test_api_layer_has_no_manager_access():
     offenders = [
-        f"{path.relative_to(BACKEND)}:{lineno}: {line.strip()}"
-        for path in sorted(MODULES_DIR.glob("*/api/*.py"))
-        for lineno, line in enumerate(path.read_text().splitlines(), start=1)
-        if ".objects." in line
+        hit for path in sorted(MODULES_DIR.glob("*/api/**/*.py")) for hit in _manager_access(path)
     ]
     assert not offenders, "ORM manager access in the API layer:\n" + "\n".join(offenders)
+
+
+def test_api_layer_manager_access_is_detected():
+    probe = MODULES_DIR / "identity" / "api" / PROBE_NAME
+    assert not probe.exists(), f"stale probe file {probe}: delete it"
+    try:
+        probe.write_text("def f(Model):\n    return Model._default_manager.all()\n")
+        assert _manager_access(probe)
+        probe.write_text("from django.apps import apps\nm = apps.get_model('a.B')\n")
+        assert _manager_access(probe)
+        probe.write_text("x = Model.objects\n")
+        assert _manager_access(probe)
+    finally:
+        probe.unlink(missing_ok=True)
+    offenders = [
+        hit for path in sorted(MODULES_DIR.glob("*/api/**/*.py")) for hit in _manager_access(path)
+    ]
+    assert not offenders

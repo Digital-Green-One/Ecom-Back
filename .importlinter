@@ -12,8 +12,8 @@
 # (and, if it has an api/ package, the "api must not import <m>.models" one) and name <m>.
 # test_every_module_is_covered_by_importlinter fails until you do.
 #
-# `.objects.` access in api/ is not an import and cannot be linted here; see
-# tests/architecture/test_boundaries.py::test_no_objects_access_in_api_layer.
+# Manager access in api/ (.objects, ._default_manager, get_model) is not an import and cannot be
+# linted here; see tests/architecture/test_boundaries.py::test_api_layer_has_no_manager_access.
 
 [importlinter]
 root_packages =
@@ -41,24 +41,32 @@ name = audit: other modules may only import audit.contracts
 type = forbidden
 source_modules =
     apps.identity
+    config
 forbidden_modules =
     apps.audit.**
 allow_indirect_imports = True
+# config.urls only wires apps.<m>.api.urls via a string include() (not an import edge), so this
+# exemption may match nothing; it documents the one allowed config -> app path.
+unmatched_ignore_imports_alerting = none
 ignore_imports =
     apps.identity.** -> apps.audit.contracts
+    config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
 name = identity: other modules may only import identity.contracts
 type = forbidden
 source_modules =
     apps.audit
+    config
 forbidden_modules =
     apps.identity.**
 allow_indirect_imports = True
-# audit does not import identity today, so this exemption matches nothing yet.
+# Exemptions that match no import today (audit does not import identity; config.urls uses a
+# string include()) are fine.
 unmatched_ignore_imports_alerting = none
 ignore_imports =
     apps.audit.** -> apps.identity.contracts
+    config.urls -> apps.identity.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
 # Indirect imports (api -> services -> models) are the intended path, hence allow_indirect_imports.
