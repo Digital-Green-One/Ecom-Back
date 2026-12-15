@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "kernel.apps.KernelConfig",
+    "modules.audit.apps.AuditConfig",
     "rest_framework",
     "drf_spectacular",
 ]
