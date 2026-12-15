@@ -106,7 +106,7 @@ Production-style entry points (`config.wsgi`, `config.asgi`, `celery -A config`)
 | Variable | Needed in | Meaning |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | all | required, no default anywhere |
-| `DATABASE_URL` | optional | default `sqlite:///db.sqlite3`; e.g. `postgres://user:pass@host:5432/db` |
+| `DATABASE_URL` | optional | default `sqlite:///db.sqlite3`; e.g. `postgres://user:pass@127.0.0.1:55433/db` |
 | `REDIS_URL` | prod (required) | Celery broker and shared cache; unset in dev = tasks run eagerly |
 | `TRUSTED_PROXY_COUNT` | prod (required) | trusted proxies that append to `X-Forwarded-For` |
 | `DJANGO_ALLOWED_HOSTS` | optional | comma separated |
@@ -142,7 +142,7 @@ make beat       # Celery beat (outbox relay schedule)
 ```
 
 Run the `postgres`-marked tests (incl. `tests/test_db_roles.py`, which logs in as `app` using
-`TEST_APP_ROLE_PASSWORD`, default `app-dev-only`; it skips when `app` cannot log in):
+`TEST_APP_ROLE_PASSWORD`, which you must export: `export TEST_APP_ROLE_PASSWORD=app-dev-only` for the compose stack; it skips only when that variable is unset, and FAILS if it is set but login or the audit table fails):
 migrate as `migrator` as above, then
 `DATABASE_URL=postgres://postgres:postgres-dev-only@127.0.0.1:55433/retail uv run pytest`
 (the role test connects as `app` to that same host, port and database).
@@ -158,7 +158,7 @@ make openapi    # regenerate docs/openapi.json after changing the API (then: cd 
 
 - Tests marked `postgres` are skipped on SQLite. To run them, point at a Postgres you can create
   tables in (it needs a role named `app` for the audit-grant test; the compose Postgres above has one):
-  `DATABASE_URL=postgres://user:pass@localhost:5432/retail_test uv run pytest`.
+  `DATABASE_URL=postgres://user:pass@127.0.0.1:55433/retail_test uv run pytest`.
 - `docs/openapi.json` is committed; a test fails if it is stale (run `make openapi`).
 
 ## Layout
