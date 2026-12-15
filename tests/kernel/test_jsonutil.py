@@ -21,3 +21,9 @@ def test_to_jsonable_rejects_unserialisable_types():
         to_jsonable(object())
     with pytest.raises(TypeError):
         to_jsonable({"nested": {1, 2}})
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_to_jsonable_rejects_nan_and_infinity(bad):
+    with pytest.raises(ValueError, match="NaN or Infinity"):
+        to_jsonable({"x": bad})

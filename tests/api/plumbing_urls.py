@@ -62,6 +62,8 @@ class DjangoForbidden(Open):
 
 
 class Idem(IdempotentMixin, Open):
+    allow_anonymous = True
+
     def handle_idempotent(self, request):
         return Response({"ok": True}, status=201)
 

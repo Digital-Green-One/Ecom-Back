@@ -4,10 +4,15 @@ Lifecycle of a key: absent -> `in_progress` (committed in its own short transact
 work runs, so a concurrent request sees it) -> `completed` (response stored, replayed on retry).
 If the work raises, the key is deleted so the client can retry. Rows expire after 24 hours and
 expired rows count as absent.
+
+The work and the `completed` update share one transaction, so the domain write and the stored
+response commit or roll back together.
 """
 
 import hashlib
+import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import IntegrityError, models, transaction
@@ -21,6 +26,16 @@ COMPLETED = "completed"
 KEY_TTL = timedelta(hours=24)
 SCOPE_MAX_LENGTH = 255
 KEY_MAX_LENGTH = 255
+REPLAYED_HEADERS = ("Location", "Content-Location")
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class IdempotentResult:
+    status: int
+    body: dict
+    headers: dict[str, str]
 
 
 class IdempotencyConflict(ApiError):
@@ -46,6 +61,7 @@ class IdempotencyKey(models.Model):
     state = models.CharField(max_length=16, choices=STATES, default=IN_PROGRESS)
     response_status = models.PositiveSmallIntegerField(null=True, blank=True)
     response_body = models.JSONField(null=True, blank=True)
+    response_headers = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
 
@@ -68,31 +84,53 @@ def hash_request(method: str, path: str, body: bytes) -> str:
     return digest.hexdigest()
 
 
+def _storable_headers(headers: dict[str, str]) -> dict[str, str]:
+    """Keep only the headers worth replaying (`Location`, `Content-Location`), canonical case."""
+    wanted = {name.lower(): name for name in REPLAYED_HEADERS}
+    return {wanted[k.lower()]: v for k, v in headers.items() if k.lower() in wanted}
+
+
 def run_idempotent(
     scope: str,
     key: str,
     request_hash: str,
-    fn: Callable[[], tuple[int, dict]],
-) -> tuple[int, dict]:
-    """Run `fn` at most once per (scope, key); replay its stored response on retries."""
+    fn: Callable[[], IdempotentResult],
+) -> IdempotentResult:
+    """Run `fn` at most once per (scope, key); replay its stored response on retries.
+
+    The claim commits on its own; `fn` then runs inside `transaction.atomic()` together with the
+    `completed` update, so a failing completion rolls the domain write back. On any exception the
+    claim is deleted (best effort: a failing delete is logged, never replaces the original error).
+
+    Never call this inside an outer `atomic()`: the claim would not commit before `fn` runs, so
+    concurrent requests could not see it and a rollback would be invisible to the claim.
+    """
     claimed, replay = _claim(scope, key, request_hash)
     if replay is not None:
         return replay
     try:
-        status, body = fn()
-        body = to_jsonable(body)
+        with transaction.atomic():
+            result = fn()
+            body = to_jsonable(result.body)
+            headers = _storable_headers(result.headers)
+            IdempotencyKey.objects.filter(pk=claimed.pk).update(
+                state=COMPLETED,
+                response_status=result.status,
+                response_body=body,
+                response_headers=headers,
+            )
     except BaseException:
-        claimed.delete()
+        try:
+            claimed.delete()
+        except Exception:
+            logger.exception("Could not release idempotency claim %s", claimed)
         raise
-    IdempotencyKey.objects.filter(pk=claimed.pk).update(
-        state=COMPLETED, response_status=status, response_body=body
-    )
-    return status, body
+    return IdempotentResult(result.status, body, headers)
 
 
 def _claim(
     scope: str, key: str, request_hash: str
-) -> tuple[IdempotencyKey | None, tuple[int, dict] | None]:
+) -> tuple[IdempotencyKey | None, IdempotentResult | None]:
     """Insert the in_progress row (committed on its own) and return `(row, None)`.
 
     For an existing key return `(None, stored_response)` when completed, else raise.
@@ -115,5 +153,9 @@ def _claim(
             if existing.request_hash != request_hash:
                 raise IdempotencyConflict() from None
             if existing.state == COMPLETED:
-                return None, (existing.response_status, existing.response_body)
+                return None, IdempotentResult(
+                    existing.response_status,
+                    existing.response_body,
+                    existing.response_headers or {},
+                )
             raise IdempotencyInProgress() from None

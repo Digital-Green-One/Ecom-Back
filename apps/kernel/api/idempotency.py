@@ -4,7 +4,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.kernel.errors import ApiError
-from apps.kernel.idempotency import KEY_MAX_LENGTH, SCOPE_MAX_LENGTH, hash_request, run_idempotent
+from apps.kernel.idempotency import (
+    KEY_MAX_LENGTH,
+    SCOPE_MAX_LENGTH,
+    IdempotentResult,
+    hash_request,
+    run_idempotent,
+)
 
 
 def build_scope(user_id: object, method: str, path: str) -> str:
@@ -25,13 +31,23 @@ class IdempotentMixin:
     """DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.
 
     Subclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).
-    Put the mixin before `APIView` in the bases.
+    Put the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers
+    are stored and restored on replay.
+
+    Unauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;
+    all anonymous callers share the `anon:` scope, so only do that knowingly.
+    Never call `run_idempotent` inside an outer `atomic()`.
     """
+
+    allow_anonymous = False
 
     def handle_idempotent(self, request: Request) -> Response:
         raise NotImplementedError
 
     def post(self, request: Request, *args, **kwargs) -> Response:
+        user_id = request.user.pk if request.user and request.user.is_authenticated else None
+        if user_id is None and not self.allow_anonymous:
+            raise ApiError("UNAUTHENTICATED", 401, "Authentication is required.")
         key = request.headers.get("Idempotency-Key", "").strip()
         if not key:
             raise ApiError("IDEMPOTENCY_KEY_REQUIRED", 400, "Idempotency-Key header is required.")
@@ -41,13 +57,12 @@ class IdempotentMixin:
                 400,
                 f"Idempotency-Key must be printable ASCII of at most {KEY_MAX_LENGTH} characters.",
             )
-        user_id = request.user.pk if request.user and request.user.is_authenticated else None
         scope = build_scope(user_id, request.method, request.path)
         request_hash = hash_request(request.method, request.path, request.body)
 
-        def run() -> tuple[int, dict]:
+        def run() -> IdempotentResult:
             response = self.handle_idempotent(request)
-            return response.status_code, response.data
+            return IdempotentResult(response.status_code, response.data, dict(response.headers))
 
-        status, body = run_idempotent(scope, key, request_hash, run)
-        return Response(body, status=status)
+        result = run_idempotent(scope, key, request_hash, run)
+        return Response(result.body, status=result.status, headers=result.headers)

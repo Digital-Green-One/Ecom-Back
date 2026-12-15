@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from django.db import connection
+from django.db import connection, models
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
@@ -13,6 +13,7 @@ from apps.kernel.idempotency import (
     IdempotencyConflict,
     IdempotencyInProgress,
     IdempotencyKey,
+    IdempotentResult,
     hash_request,
     run_idempotent,
 )
@@ -21,9 +22,9 @@ pytestmark = pytest.mark.db
 
 
 class Counter:
-    def __init__(self, result=(201, {"ok": True})):
+    def __init__(self, result=None):
         self.calls = 0
-        self.result = result
+        self.result = result or IdempotentResult(201, {"ok": True}, {})
 
     def __call__(self):
         self.calls += 1
@@ -44,7 +45,7 @@ def test_run_idempotent_replays_completed_response(db):
     first = run_idempotent("s", "k1", "h", fn)
     second = run_idempotent("s", "k1", "h", fn)
     assert fn.calls == 1
-    assert first == second == (201, {"ok": True})
+    assert first == second == IdempotentResult(201, {"ok": True}, {})
     row = IdempotencyKey.objects.get(scope="s", key="k1")
     assert row.state == "completed"
     assert row.expires_at > timezone.now() + timedelta(hours=23)
@@ -76,7 +77,7 @@ def test_in_progress_key_rejects_second_call(db):
             run_idempotent("s", "k", "h", outer)
         except IdempotencyInProgress as exc:
             inner_errors.append(exc)
-        return 200, {}
+        return IdempotentResult(200, {}, {})
 
     run_idempotent("s", "k", "h", fn)
     assert len(inner_errors) == 1
@@ -92,7 +93,7 @@ def test_in_progress_with_different_hash_conflicts(db):
             run_idempotent("s", "k", "other", Counter())
         except ApiError as exc:
             errors.append(exc)
-        return 200, {}
+        return IdempotentResult(200, {}, {})
 
     run_idempotent("s", "k", "h", fn)
     assert [type(e) for e in errors] == [IdempotencyConflict]
@@ -139,9 +140,9 @@ def test_in_progress_row_is_committed_before_fn_runs():
         thread = threading.Thread(target=other_connection)
         thread.start()
         thread.join()
-        return 200, {"done": True}
+        return IdempotentResult(200, {"done": True}, {})
 
-    assert run_idempotent("s", "k", "h", fn) == (200, {"done": True})
+    assert run_idempotent("s", "k", "h", fn) == IdempotentResult(200, {"done": True}, {})
     assert isinstance(seen.get("error"), IdempotencyInProgress)
 
 
@@ -152,6 +153,7 @@ def _make_view():
     class View(IdempotentMixin, APIView):
         authentication_classes: list = []
         permission_classes: list = []
+        allow_anonymous = True
         calls = 0
 
         def handle_idempotent(self, request):
@@ -234,6 +236,7 @@ def test_idempotent_mixin_replays_decimal_body_as_string(db):
     class View(IdempotentMixin, APIView):
         authentication_classes: list = []
         permission_classes: list = []
+        allow_anonymous = True
 
         def handle_idempotent(self, request):
             return Response({"amount": Decimal("5.00")}, status=201)
@@ -249,5 +252,107 @@ def test_idempotent_mixin_replays_decimal_body_as_string(db):
 def test_run_idempotent_normalises_body(db):
     from decimal import Decimal
 
-    status, body = run_idempotent("s", "kd", "h", lambda: (200, {"v": Decimal("1.5")}))
-    assert body == {"v": "1.5"}
+    result = run_idempotent(
+        "s", "kd", "h", lambda: IdempotentResult(200, {"v": Decimal("1.5")}, {})
+    )
+    assert result.body == {"v": "1.5"}
+
+
+def test_domain_write_and_completion_commit_together(db, monkeypatch):
+    from tests.kernel.models import Widget
+
+    real_update = models.QuerySet.update
+    fail = {"on": True}
+
+    def flaky_update(self, **kwargs):
+        if fail["on"] and kwargs.get("state") == "completed":
+            raise RuntimeError("completion failed")
+        return real_update(self, **kwargs)
+
+    monkeypatch.setattr(models.QuerySet, "update", flaky_update)
+
+    def fn():
+        Widget.objects.create(name="w")
+        return IdempotentResult(201, {"ok": True}, {})
+
+    with pytest.raises(RuntimeError, match="completion failed"):
+        run_idempotent("s", "k", "h", fn)
+    assert not Widget.objects.exists()
+    assert not IdempotencyKey.objects.filter(scope="s", key="k").exists()
+
+    fail["on"] = False
+    assert run_idempotent("s", "k", "h", fn).status == 201
+    assert Widget.objects.count() == 1
+
+
+def test_replay_restores_location_header(db):
+    fn = Counter(
+        IdempotentResult(201, {"ok": True}, {"Location": "/x/1", "X-Other": "no"}),
+    )
+    first = run_idempotent("s", "k", "h", fn)
+    second = run_idempotent("s", "k", "h", fn)
+    assert fn.calls == 1
+    assert first.headers == second.headers == {"Location": "/x/1"}
+    assert IdempotencyKey.objects.get(scope="s", key="k").response_headers == {"Location": "/x/1"}
+
+
+def test_mixin_replay_sets_location_header(db):
+    from rest_framework.response import Response
+    from rest_framework.views import APIView
+
+    class View(IdempotentMixin, APIView):
+        authentication_classes: list = []
+        permission_classes: list = []
+        allow_anonymous = True
+
+        def handle_idempotent(self, request):
+            return Response({"id": 1}, status=201, headers={"Location": "/things/1"})
+
+    view = View.as_view()
+    factory = APIRequestFactory()
+    first = view(factory.post("/l", {"a": 1}, format="json", HTTP_IDEMPOTENCY_KEY="loc"))
+    second = view(factory.post("/l", {"a": 1}, format="json", HTTP_IDEMPOTENCY_KEY="loc"))
+    assert first["Location"] == second["Location"] == "/things/1"
+
+
+def test_replay_body_is_json_normalised_once(db):
+    from decimal import Decimal
+
+    fn = Counter(IdempotentResult(201, {"amount": Decimal("5.00")}, {}))
+    first = run_idempotent("s", "k", "h", fn)
+    second = run_idempotent("s", "k", "h", fn)
+    assert first.body == second.body == {"amount": "5.00"}
+
+
+def test_delete_failure_does_not_mask_original_exception(db, monkeypatch):
+    def boom():
+        raise RuntimeError("original")
+
+    def bad_delete(self):
+        raise ConnectionError("delete failed")
+
+    monkeypatch.setattr(IdempotencyKey, "delete", bad_delete)
+    with pytest.raises(RuntimeError, match="original"):
+        run_idempotent("s", "k", "h", boom)
+
+
+def test_unserialisable_body_raises_and_releases_key(db):
+    with pytest.raises(TypeError):
+        run_idempotent("s", "k", "h", lambda: IdempotentResult(200, {"x": object()}, {}))
+    assert not IdempotencyKey.objects.filter(scope="s", key="k").exists()
+
+
+def test_anonymous_request_rejected_by_default(db):
+    from rest_framework.response import Response
+    from rest_framework.views import APIView
+
+    class View(IdempotentMixin, APIView):
+        authentication_classes: list = []
+        permission_classes: list = []
+
+        def handle_idempotent(self, request):
+            return Response({}, status=201)
+
+    response = _post_with_key(View.as_view(), "abc")
+    assert (response.status_code, response.data["code"]) == (401, "UNAUTHENTICATED")
+    assert not IdempotencyKey.objects.exists()
