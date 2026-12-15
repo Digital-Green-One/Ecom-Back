@@ -1,4 +1,5 @@
 import threading
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -6,7 +7,7 @@ from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
-from kernel.api.idempotency import IdempotentMixin
+from kernel.api.idempotency import IdempotentMixin, build_scope
 from kernel.errors import ApiError
 from kernel.idempotency import (
     IdempotencyConflict,
@@ -184,3 +185,43 @@ def test_idempotent_mixin_replays_response(db):
 
     with pytest.raises(IdempotencyConflict):
         post({"a": 2})
+
+
+def _post_with_key(view, key, path="/x"):
+    request = APIRequestFactory().post(path, {"a": 1}, format="json", HTTP_IDEMPOTENCY_KEY=key)
+    return view(request)
+
+
+def test_idempotent_mixin_accepts_255_char_key(db):
+    response = _post_with_key(_make_view().as_view(), "k" * 255)
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize("key", ["k" * 256, "bad\x00key", "bad\nkey", "café"])
+def test_idempotent_mixin_rejects_invalid_key(key):
+    with pytest.raises(ApiError) as exc:
+        _post_with_key(_make_view().as_view(), key)
+    assert (exc.value.code, exc.value.status) == ("IDEMPOTENCY_KEY_INVALID", 400)
+
+
+def test_build_scope_is_readable_when_short():
+    assert build_scope("u1", "POST", "/api/v1/x") == "u1:POST:/api/v1/x"
+    assert build_scope(None, "POST", "/api/v1/x") == "anon:POST:/api/v1/x"
+
+
+def test_build_scope_hashes_long_paths_deterministically():
+    user_id = uuid.uuid4()
+    long_a = "/" + "a" * 2000
+    long_b = "/" + "b" * 2000
+    scope_a = build_scope(user_id, "DELETE", long_a)
+    assert len(scope_a) <= 255
+    assert scope_a == build_scope(user_id, "DELETE", long_a)
+    assert scope_a != build_scope(user_id, "DELETE", long_b)
+    assert scope_a.startswith(f"{user_id}:DELETE:")
+
+
+def test_idempotent_mixin_works_with_very_long_path(db):
+    view = _make_view().as_view()
+    path = "/" + "p" * 2000
+    assert _post_with_key(view, "abc", path).status_code == 201
+    assert len(IdempotencyKey.objects.get(key="abc").scope) <= 255

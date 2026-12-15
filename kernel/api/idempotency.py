@@ -1,8 +1,24 @@
+import hashlib
+
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from kernel.errors import ApiError
-from kernel.idempotency import hash_request, run_idempotent
+from kernel.idempotency import KEY_MAX_LENGTH, SCOPE_MAX_LENGTH, hash_request, run_idempotent
+
+
+def build_scope(user_id: object, method: str, path: str) -> str:
+    """Derive the idempotency scope; the result is always <= SCOPE_MAX_LENGTH characters.
+
+    Rule: `"{user_id or 'anon'}:{method}:{path}"` when that fits, otherwise the same string with
+    `path` replaced by its sha256 hex digest (64 chars), which is deterministic and fits because
+    a user id (36) and an HTTP method (<= 7 in practice) are short.
+    """
+    prefix = f"{user_id or 'anon'}:{method}:"
+    scope = prefix + path
+    if len(scope) <= SCOPE_MAX_LENGTH:
+        return scope
+    return prefix + hashlib.sha256(path.encode()).hexdigest()
 
 
 class IdempotentMixin:
@@ -19,8 +35,14 @@ class IdempotentMixin:
         key = request.headers.get("Idempotency-Key", "").strip()
         if not key:
             raise ApiError("IDEMPOTENCY_KEY_REQUIRED", 400, "Idempotency-Key header is required.")
+        if len(key) > KEY_MAX_LENGTH or not (key.isascii() and key.isprintable()):
+            raise ApiError(
+                "IDEMPOTENCY_KEY_INVALID",
+                400,
+                f"Idempotency-Key must be printable ASCII of at most {KEY_MAX_LENGTH} characters.",
+            )
         user_id = request.user.pk if request.user and request.user.is_authenticated else None
-        scope = f"{user_id or 'anon'}:{request.method}:{request.path}"
+        scope = build_scope(user_id, request.method, request.path)
         request_hash = hash_request(request.method, request.path, request.body)
 
         def run() -> tuple[int, dict]:

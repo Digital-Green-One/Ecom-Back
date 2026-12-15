@@ -18,6 +18,8 @@ from kernel.errors import ApiError
 IN_PROGRESS = "in_progress"
 COMPLETED = "completed"
 KEY_TTL = timedelta(hours=24)
+SCOPE_MAX_LENGTH = 255
+KEY_MAX_LENGTH = 255
 
 
 class IdempotencyConflict(ApiError):
@@ -37,8 +39,8 @@ class IdempotencyInProgress(ApiError):
 class IdempotencyKey(models.Model):
     STATES = [(IN_PROGRESS, "In progress"), (COMPLETED, "Completed")]
 
-    scope = models.CharField(max_length=255)
-    key = models.CharField(max_length=255)
+    scope = models.CharField(max_length=SCOPE_MAX_LENGTH)
+    key = models.CharField(max_length=KEY_MAX_LENGTH)
     request_hash = models.CharField(max_length=64)
     state = models.CharField(max_length=16, choices=STATES, default=IN_PROGRESS)
     response_status = models.PositiveSmallIntegerField(null=True, blank=True)
