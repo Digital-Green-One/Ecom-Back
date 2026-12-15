@@ -1,5 +1,6 @@
 import importlib
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,14 @@ EXPECTED = [
 ]
 
 
+def _cleanup():
+    shutil.rmtree(PROBE, ignore_errors=True)
+    for module in [
+        m for m in sys.modules if m == "apps.zz_probe" or m.startswith("apps.zz_probe.")
+    ]:
+        sys.modules.pop(module, None)
+
+
 def test_creates_expected_files():
     try:
         call_command("startapp", "zz_probe")
@@ -32,7 +41,7 @@ def test_creates_expected_files():
         assert 'label = "zz_probe"' in text
         assert "class ZzProbeConfig(AppConfig)" in text
     finally:
-        shutil.rmtree(PROBE, ignore_errors=True)
+        _cleanup()
 
 
 def test_generated_modules_import():
@@ -41,11 +50,26 @@ def test_generated_modules_import():
         importlib.invalidate_caches()
         assert importlib.import_module("apps.zz_probe.contracts")
     finally:
-        shutil.rmtree(PROBE, ignore_errors=True)
+        _cleanup()
 
 
 @pytest.mark.parametrize(
-    "name", ["config", "kernel", "identity", "Catalog", "my-app", "django", "a", "9x"]
+    "name",
+    [
+        "config",
+        "kernel",
+        "identity",
+        "Catalog",
+        "my-app",
+        "django",
+        "a",
+        "9x",
+        "test",
+        "tests",
+        "auth",
+        "sessions",
+        "contenttypes",
+    ],
 )
 def test_rejects_bad_names(name):
     existed = (APPS_DIR / name).exists()

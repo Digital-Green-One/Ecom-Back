@@ -4,6 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management.base import CommandError
 from django.core.management.commands import startapp
@@ -29,6 +30,8 @@ class Command(startapp.Command):
             raise CommandError(f"'{name}' is not a valid module name ({NAME_RE.pattern}).")
         if name in RESERVED:
             raise CommandError(f"'{name}' is a reserved name.")
+        if name in {config.label for config in apps.get_app_configs()}:
+            raise CommandError(f"'{name}' collides with an installed app label.")
         if (apps_dir / name).exists():
             raise CommandError(f"apps/{name} already exists.")
         options["directory"] = str(apps_dir / name)
