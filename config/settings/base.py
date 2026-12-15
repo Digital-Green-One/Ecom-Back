@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "kernel.apps.KernelConfig",
     "modules.audit.apps.AuditConfig",
+    "modules.identity.apps.IdentityConfig",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -50,6 +51,8 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
 # REDIS_URL is optional; when absent Celery uses memory:// and runs eagerly.
 REDIS_URL = env("REDIS_URL", default="")
+
+AUTH_USER_MODEL = "identity.User"
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",

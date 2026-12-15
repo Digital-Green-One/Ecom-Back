@@ -1,0 +1,221 @@
+import json
+import uuid
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
+
+from kernel.context import reset_context
+from kernel.errors import ApiError
+from modules.audit.models import AuditLog
+from modules.identity import selectors, services
+from modules.identity.models import Role, StaffScope, User
+
+pytestmark = [pytest.mark.db, pytest.mark.django_db]
+
+E164 = "+8801712345678"
+PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture(autouse=True)
+def _clean_context():
+    reset_context()
+    yield
+    reset_context()
+
+
+def test_auth_user_model_is_identity_user():
+    assert get_user_model() is User
+
+
+def test_roles_are_seeded():
+    names = set(Role.objects.values_list("name", flat=True))
+    assert names == {"customer", "cashier", "warehouse", "support", "manager", "finance", "admin"}
+
+
+def test_register_customer_creates_active_customer():
+    user = services.register_customer("01712345678", PASSWORD, email="Ana@Example.com")
+
+    user.refresh_from_db()
+    assert user.mobile == E164
+    assert user.kind == "customer"
+    assert user.status == "active"
+    assert user.is_active is True
+    assert user.locale == "en"
+    assert user.email == "ana@example.com"
+    assert user.check_password(PASSWORD)
+    assert User.USERNAME_FIELD == "mobile"
+
+
+def test_register_stores_argon2_hash():
+    user = services.register_customer("01712345678", PASSWORD)
+    assert User.objects.get(pk=user.pk).password.startswith("argon2$")
+
+
+def test_register_writes_audit_row_without_secrets():
+    user = services.register_customer("01712345678", PASSWORD, email="a@example.com")
+
+    row = AuditLog.objects.get(action="identity.user.registered")
+    assert (row.entity_type, row.entity_id) == ("user", str(user.id))
+    assert row.after == {"id": str(user.id), "mobile": E164, "kind": "customer"}
+    assert row.before is None
+    dumped = json.dumps(row.after).lower()
+    assert "password" not in dumped
+    assert PASSWORD not in dumped
+    assert user.password not in dumped
+
+
+@pytest.mark.parametrize(
+    "second", ["+8801712345678", "8801712345678", "+880 1712-345678", "০১৭১২৩৪৫৬৭৮"]
+)
+def test_duplicate_in_any_format_raises_and_creates_one_user(second):
+    services.register_customer("01712345678", PASSWORD)
+
+    with pytest.raises(services.MobileAlreadyRegistered) as exc:
+        services.register_customer(second, PASSWORD)
+
+    assert isinstance(exc.value, ApiError)
+    assert exc.value.status == 409
+    assert exc.value.code == "MOBILE_ALREADY_REGISTERED"
+    assert User.objects.count() == 1
+    assert AuditLog.objects.filter(action="identity.user.registered").count() == 1
+
+
+def _blind_first_precheck(monkeypatch):
+    """Make only the first `mobile_exists` call (the pre-check) miss the existing row."""
+    real = selectors.mobile_exists
+    calls = []
+
+    def fake(mobile):
+        calls.append(mobile)
+        return False if len(calls) == 1 else real(mobile)
+
+    monkeypatch.setattr(selectors, "mobile_exists", fake)
+
+
+def test_race_on_unique_constraint_maps_to_mobile_already_registered(monkeypatch):
+    services.register_customer("01712345678", PASSWORD)
+    # Simulate losing the race: the pre-check sees nothing, the unique constraint catches it.
+    _blind_first_precheck(monkeypatch)
+
+    with pytest.raises(services.MobileAlreadyRegistered):
+        services.register_customer("+8801712345678", PASSWORD)
+
+    assert User.objects.count() == 1
+    assert AuditLog.objects.filter(action="identity.user.registered").count() == 1
+
+
+def test_race_does_not_poison_the_outer_transaction(monkeypatch):
+    services.register_customer("01712345678", PASSWORD)
+    _blind_first_precheck(monkeypatch)
+
+    with transaction.atomic():
+        with pytest.raises(services.MobileAlreadyRegistered):
+            services.register_customer("01712345678", PASSWORD)
+        # the savepoint was rolled back, so the outer transaction is still usable
+        assert User.objects.count() == 1
+
+
+def test_duplicate_email_raises_email_already_registered():
+    services.register_customer("01712345678", PASSWORD, email="a@example.com")
+
+    with pytest.raises(services.EmailAlreadyRegistered) as exc:
+        services.register_customer("01812345678", PASSWORD, email="A@example.com")
+
+    assert exc.value.status == 409
+    assert exc.value.code == "EMAIL_ALREADY_REGISTERED"
+    assert User.objects.count() == 1
+
+
+def test_empty_email_is_stored_as_null_and_not_unique():
+    a = services.register_customer("01712345678", PASSWORD, email="")
+    b = services.register_customer("01812345678", PASSWORD, email="  ")
+    c = services.register_customer("01912345678", PASSWORD)
+
+    for user in (a, b, c):
+        user.refresh_from_db()
+        assert user.email is None
+
+
+@pytest.mark.parametrize("raw", ["123", "", "not a number"])
+def test_register_with_invalid_mobile_raises_value_error(raw):
+    with pytest.raises(ValueError):
+        services.register_customer(raw, PASSWORD)
+    assert User.objects.count() == 0
+
+
+@pytest.mark.parametrize("password", ["short1", "1234567890", "password"])
+def test_register_rejects_weak_password(password):
+    with pytest.raises(ValidationError):
+        services.register_customer("01712345678", password)
+    assert User.objects.count() == 0
+    assert AuditLog.objects.count() == 0
+
+
+def test_register_rejects_password_shorter_than_eight():
+    with pytest.raises(ValidationError) as exc:
+        services.register_customer("01712345678", "aZ3!xy")
+    assert any(e.code == "password_too_short" for e in exc.value.error_list)
+
+
+def test_assign_staff_role_creates_scope_marks_staff_and_audits():
+    user = services.register_customer("01712345678", PASSWORD)
+    store_a, store_b = uuid.uuid4(), uuid.uuid4()
+
+    scope = services.assign_staff_role(user, "cashier", [store_a, store_b])
+
+    scope.refresh_from_db()
+    user.refresh_from_db()
+    assert user.kind == "staff"
+    assert scope.user_id == user.id
+    assert scope.role.name == "cashier"
+    assert sorted(scope.store_ids) == sorted([str(store_a), str(store_b)])
+    assert all(isinstance(s, str) for s in scope.store_ids)
+    assert scope.valid_to is None
+    row = AuditLog.objects.get(action="identity.staff_scope.assigned")
+    assert row.entity_id == str(scope.id)
+    assert row.after["user_id"] == str(user.id)
+    assert row.after["role"] == "cashier"
+    assert "password" not in json.dumps(row.after).lower()
+
+
+def test_assign_unknown_role_raises_lookup_error_and_changes_nothing():
+    user = services.register_customer("01712345678", PASSWORD)
+
+    with pytest.raises(LookupError):
+        services.assign_staff_role(user, "wizard", [])
+
+    user.refresh_from_db()
+    assert user.kind == "customer"
+    assert StaffScope.objects.count() == 0
+    assert not AuditLog.objects.filter(action="identity.staff_scope.assigned").exists()
+
+
+def test_create_superuser_is_staff_and_superuser():
+    user = User.objects.create_superuser("01712345678", PASSWORD)
+    assert user.mobile == E164
+    assert user.is_superuser and user.is_staff
+    assert user.kind == "staff"
+    assert user.password.startswith("argon2$")
+
+
+def test_is_active_follows_status():
+    user = services.register_customer("01712345678", PASSWORD)
+    user.status = "suspended"
+    assert user.is_active is False
+    user.status = "active"
+    assert user.is_active is True
+
+
+def test_mobile_unique_constraint_exists_in_database():
+    services.register_customer("01712345678", PASSWORD)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        User.objects.create(mobile=E164)
+
+
+def test_register_issues_bounded_queries():
+    with CaptureQueriesContext(connection) as ctx:
+        services.register_customer("01712345678", PASSWORD)
+    assert len(ctx) < 12
