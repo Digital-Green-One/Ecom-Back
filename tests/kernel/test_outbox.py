@@ -247,11 +247,13 @@ def test_publish_kicks_relay_on_commit(monkeypatch, django_capture_on_commit_cal
     assert kicks == [1]
 
 
-def test_kick_is_a_noop_while_relay_is_not_a_celery_task(django_capture_on_commit_callbacks):
-    assert not hasattr(tasks.relay_outbox, "delay")
+def test_kick_relays_inline_when_celery_runs_eagerly(django_capture_on_commit_callbacks):
+    handler = Recorder()
+    register("consumer_a", handler)
     with django_capture_on_commit_callbacks(execute=True):
-        publish()
-    assert OutboxEvent.objects.count() == 1
+        event = publish()
+    assert len(handler.calls) == 1
+    assert OutboxEvent.objects.get(pk=event.pk).status == "published"
 
 
 def test_broker_error_in_kick_is_swallowed_and_logged(

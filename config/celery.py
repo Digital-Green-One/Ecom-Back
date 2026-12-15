@@ -1,0 +1,72 @@
+"""Celery app `retail`: configured from Django settings (CELERY_ namespace)."""
+
+import os
+
+from celery import Celery
+from celery.signals import (
+    beat_init,
+    before_task_publish,
+    task_postrun,
+    task_prerun,
+    worker_init,
+    worker_process_init,
+)
+
+from kernel.context import get_context, reset_context, set_context
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+
+REQUEST_ID_HEADER = "request_id"
+
+app = Celery("retail")
+app.config_from_object("django.conf:settings", namespace="CELERY")
+app.autodiscover_tasks()
+
+
+@before_task_publish.connect(dispatch_uid="retail.inject_request_id")
+def inject_request_id(headers: dict, **kwargs) -> None:
+    """Carry the publisher's request id to the worker in the message headers."""
+    request_id = get_context().request_id
+    if request_id:
+        headers[REQUEST_ID_HEADER] = request_id
+
+
+_saved_contexts: list = []  # stack of the contexts that were active before each task started
+
+
+@task_prerun.connect(dispatch_uid="retail.restore_request_id")
+def restore_request_id(task, **kwargs) -> None:
+    """Make the publisher's request id current for the duration of the task."""
+    _saved_contexts.append(get_context())
+    request = task.request
+    headers = getattr(request, "headers", None) or {}
+    request_id = headers.get(REQUEST_ID_HEADER) or getattr(request, REQUEST_ID_HEADER, None)
+    if request_id:
+        set_context(request_id=request_id)
+
+
+@task_postrun.connect(dispatch_uid="retail.reset_task_context")
+def reset_task_context(task, **kwargs) -> None:
+    """Clear the task's context. An eager task ran inside its caller, so give that back instead."""
+    saved = _saved_contexts.pop() if _saved_contexts else None
+    reset_context()
+    if saved is not None and getattr(task.request, "is_eager", False):
+        set_context(
+            request_id=saved.request_id,
+            actor_id=saved.actor_id,
+            actor_role=saved.actor_role,
+            ip=saved.ip,
+        )
+
+
+@worker_init.connect(dispatch_uid="retail.discover_handlers.worker")
+@worker_process_init.connect(dispatch_uid="retail.discover_handlers.process")
+@beat_init.connect(dispatch_uid="retail.discover_handlers.beat")
+def discover_handlers(**kwargs) -> None:
+    """Register event handlers in every worker/beat process (see `autodiscover_handlers`)."""
+    import django
+
+    from kernel.events import autodiscover_handlers
+
+    django.setup()
+    autodiscover_handlers()

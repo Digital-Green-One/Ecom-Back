@@ -47,3 +47,16 @@ def subscribers_for(event_type: str, version: int) -> list[tuple[str, Handler]]:
 def clear_subscribers() -> None:
     """Forget every subscriber (test helper)."""
     _subscribers.clear()
+
+
+def autodiscover_handlers() -> None:
+    """Import `handlers.py` from every installed app so their `@subscribe` calls run.
+
+    The relay marks an event with no subscribers as published, so a worker or beat process that
+    never imported the handler modules would silently swallow events; call this wherever events
+    are relayed. Idempotent: Python's module cache means each `handlers` module runs once, and an
+    app is only ever imported under its own dotted name, so `subscribe` cannot see it twice.
+    """
+    from django.utils.module_loading import autodiscover_modules
+
+    autodiscover_modules("handlers")

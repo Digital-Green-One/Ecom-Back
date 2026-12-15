@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from kombu import Queue
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -52,6 +53,26 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
 # REDIS_URL is optional; when absent Celery uses memory:// and runs eagerly.
 REDIS_URL = env("REDIS_URL", default="")
+
+# Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
+CELERY_BROKER_URL = REDIS_URL or "memory://"
+CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_TASK_QUEUES = (
+    Queue("critical"),
+    Queue("default"),
+    Queue("notifications"),
+    Queue("ai"),
+    Queue("exports"),
+)
+CELERY_TASK_ROUTES = {"kernel.relay_outbox": {"queue": "critical"}}
+CELERY_BEAT_SCHEDULE = {
+    "outbox-relay": {
+        "task": "kernel.relay_outbox",
+        "schedule": 5.0,
+        "options": {"queue": "critical"},
+    },
+}
 
 AUTH_USER_MODEL = "identity.User"
 
