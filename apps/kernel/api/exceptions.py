@@ -8,6 +8,7 @@ import logging
 from http import HTTPStatus
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import RequestDataTooBig
 from django.http import Http404, HttpRequest, JsonResponse
 from django.views.defaults import server_error as django_server_error
 from rest_framework import exceptions as drf
@@ -70,6 +71,8 @@ def _classify(exc: Exception) -> tuple[str, int, str, dict]:
     if isinstance(exc, drf.NotFound | Http404):
         detail = exc.detail if isinstance(exc, drf.APIException) else ""
         return "NOT_FOUND", 404, str(detail), {}
+    if isinstance(exc, RequestDataTooBig):
+        return "PAYLOAD_TOO_LARGE", 413, "Request body is too large.", {}
     if isinstance(exc, drf.Throttled):
         return "THROTTLED", 429, str(exc.detail), {}
     if isinstance(exc, drf.APIException):

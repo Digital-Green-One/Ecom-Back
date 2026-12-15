@@ -56,7 +56,9 @@ class LoginSerializer(serializers.Serializer):
 
 
 class RefreshSerializer(serializers.Serializer):
-    refresh = serializers.CharField(max_length=512)
+    # Tokens are `secrets.token_urlsafe`: printable ASCII only. Anything else (lone surrogates
+    # included) is rejected before it can reach hashing or the database.
+    refresh = serializers.RegexField(r"\A[\x21-\x7e]+\Z", max_length=512)
 
 
 class TokenPairSerializer(serializers.Serializer):

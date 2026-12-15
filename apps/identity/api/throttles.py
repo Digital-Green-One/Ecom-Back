@@ -63,5 +63,6 @@ class RefreshTokenThrottle(SimpleRateThrottle):
         raw = request.data.get("refresh") if hasattr(request.data, "get") else None
         if not isinstance(raw, str) or not raw:
             return None  # nothing to key on (the serializer answers 400); the IP bucket covers it
-        digest = hashlib.sha256(raw.encode()).hexdigest()
+        # surrogatepass: a lone surrogate must still get its own bucket, not a 500.
+        digest = hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}

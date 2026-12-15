@@ -718,3 +718,35 @@ def test_sixty_first_login_from_one_ip_across_many_mobiles_is_429(api):
         api, LOGIN, {"mobile": mobiles[60], "password": PASSWORD}, REMOTE_ADDR="203.0.113.77"
     )
     assert other.status_code == 401
+
+
+# --- hostile bodies never 500 ---------------------------------------------------------------
+
+
+def _raw(api, url, text):
+    """POST a literal JSON text (the test client cannot encode a lone surrogate itself)."""
+    return api.post(url, text.encode(), content_type="application/json")
+
+
+@pytest.mark.parametrize("url", [REFRESH, LOGOUT])
+def test_lone_surrogate_refresh_is_400_validation_error(api, url):
+    response = _raw(api, url, '{"refresh": "\\ud800"}')
+    _assert_problem(response, 400, "VALIDATION_ERROR")
+
+
+@pytest.mark.parametrize("bad", ["café", "tab\there", "sp ace", ""])
+def test_refresh_field_rejects_non_printable_ascii(api, bad):
+    _assert_problem(_post(api, REFRESH, {"refresh": bad}), 400, "VALIDATION_ERROR")
+
+
+def test_lone_surrogate_login_is_not_a_500(api, user):
+    response = _raw(api, LOGIN, '{"mobile": "\\ud800", "password": "x"}')
+    assert response.status_code in (400, 401), response.content
+    response = _raw(api, LOGIN, f'{{"mobile": "{MOBILE}", "password": "\\ud800"}}')
+    assert response.status_code in (400, 401), response.content
+
+
+def test_oversize_body_is_413_payload_too_large(api):
+    body = b'{"mobile":"' + b"1" * (3 * 1024 * 1024 + 1) + b'"}'
+    response = api.post(LOGIN, body, content_type="application/json")
+    _assert_problem(response, 413, "PAYLOAD_TOO_LARGE")

@@ -149,6 +149,7 @@
           "refresh": {
             "maxLength": 512,
             "minLength": 1,
+            "pattern": "^[\\u0021-\\u007e]+$",
             "type": "string"
           }
         },
