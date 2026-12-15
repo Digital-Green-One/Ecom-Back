@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.http import Http404, HttpRequest
+from django.shortcuts import get_object_or_404
 from django.urls import path
 from rest_framework import authentication, generics, serializers
 from rest_framework.exceptions import NotAuthenticated, Throttled
@@ -12,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.kernel.actor import Actor
+from apps.kernel.api.concurrency import etag, require_if_match
 from apps.kernel.api.idempotency import IdempotentMixin
 from apps.kernel.api.pagination import DefaultCursorPagination
 from apps.kernel.api.permissions import RolePermission
@@ -114,6 +116,15 @@ class Widgets(generics.ListAPIView):
     queryset = Widget.objects.all()
 
 
+class VersionedWidget(Open):
+    def put(self, request, pk):
+        expected = require_if_match(request)
+        widget = get_object_or_404(Widget, pk=pk)
+        widget.name = request.data["name"]
+        widget.save_with_version(expected)
+        return Response({"name": widget.name}, headers={"ETag": etag(widget.version)})
+
+
 def plain_boom(request: HttpRequest):
     raise RuntimeError("super-secret-internal-detail")
 
@@ -131,6 +142,7 @@ urlpatterns = [
     path("api/v1/_t/admin-only", AdminOnly.as_view()),
     path("api/v1/_t/no-actor", NoActor.as_view()),
     path("api/v1/_t/widgets", Widgets.as_view()),
+    path("api/v1/_t/versioned-widget/<uuid:pk>", VersionedWidget.as_view()),
     path("api/v1/_t/plain-boom", plain_boom),
     *real_patterns,
 ]

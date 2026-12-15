@@ -17,6 +17,7 @@ from rest_framework.views import APIView, set_rollback
 
 from apps.kernel.context import get_context
 from apps.kernel.errors import ApiError
+from apps.kernel.models import StaleVersion
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,8 @@ def _classify(exc: Exception) -> tuple[str, int, str, dict]:
     """Map an exception to `(code, status, detail, extra body fields)`."""
     if isinstance(exc, ApiError):
         return exc.code, exc.status, exc.detail, {}
+    if isinstance(exc, StaleVersion):
+        return "VERSION_CONFLICT", 412, "The resource was modified by someone else.", {}
     if isinstance(exc, drf.ValidationError):
         errors = _plain(exc.detail)
         if not isinstance(errors, dict):
