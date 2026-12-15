@@ -1,0 +1,117 @@
+"""Idempotent execution of state-changing requests, keyed by (scope, key).
+
+Lifecycle of a key: absent -> `in_progress` (committed in its own short transaction BEFORE the
+work runs, so a concurrent request sees it) -> `completed` (response stored, replayed on retry).
+If the work raises, the key is deleted so the client can retry. Rows expire after 24 hours and
+expired rows count as absent.
+"""
+
+import hashlib
+from collections.abc import Callable
+from datetime import timedelta
+
+from django.db import IntegrityError, models, transaction
+from django.utils import timezone
+
+from apps.kernel.errors import ApiError
+
+IN_PROGRESS = "in_progress"
+COMPLETED = "completed"
+KEY_TTL = timedelta(hours=24)
+SCOPE_MAX_LENGTH = 255
+KEY_MAX_LENGTH = 255
+
+
+class IdempotencyConflict(ApiError):
+    def __init__(
+        self, detail: str = "Idempotency key was already used with a different request."
+    ) -> None:
+        super().__init__("IDEMPOTENCY_KEY_REUSED", 409, detail)
+
+
+class IdempotencyInProgress(ApiError):
+    def __init__(
+        self, detail: str = "A request with this idempotency key is still in progress."
+    ) -> None:
+        super().__init__("IDEMPOTENCY_IN_PROGRESS", 409, detail)
+
+
+class IdempotencyKey(models.Model):
+    STATES = [(IN_PROGRESS, "In progress"), (COMPLETED, "Completed")]
+
+    scope = models.CharField(max_length=SCOPE_MAX_LENGTH)
+    key = models.CharField(max_length=KEY_MAX_LENGTH)
+    request_hash = models.CharField(max_length=64)
+    state = models.CharField(max_length=16, choices=STATES, default=IN_PROGRESS)
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_body = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        app_label = "kernel"
+        constraints = [
+            models.UniqueConstraint(fields=["scope", "key"], name="uniq_idempotency_scope_key"),
+        ]
+        indexes = [models.Index(fields=["expires_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.scope} {self.key} [{self.state}]"
+
+
+def hash_request(method: str, path: str, body: bytes) -> str:
+    digest = hashlib.sha256()
+    for part in (method.encode(), path.encode(), body):
+        digest.update(len(part).to_bytes(8, "big"))  # length-prefix: no ambiguous concatenation
+        digest.update(part)
+    return digest.hexdigest()
+
+
+def run_idempotent(
+    scope: str,
+    key: str,
+    request_hash: str,
+    fn: Callable[[], tuple[int, dict]],
+) -> tuple[int, dict]:
+    """Run `fn` at most once per (scope, key); replay its stored response on retries."""
+    claimed, replay = _claim(scope, key, request_hash)
+    if replay is not None:
+        return replay
+    try:
+        status, body = fn()
+    except BaseException:
+        claimed.delete()
+        raise
+    IdempotencyKey.objects.filter(pk=claimed.pk).update(
+        state=COMPLETED, response_status=status, response_body=body
+    )
+    return status, body
+
+
+def _claim(
+    scope: str, key: str, request_hash: str
+) -> tuple[IdempotencyKey | None, tuple[int, dict] | None]:
+    """Insert the in_progress row (committed on its own) and return `(row, None)`.
+
+    For an existing key return `(None, stored_response)` when completed, else raise.
+    """
+    while True:
+        IdempotencyKey.objects.filter(scope=scope, key=key, expires_at__lte=timezone.now()).delete()
+        try:
+            with transaction.atomic():
+                row = IdempotencyKey.objects.create(
+                    scope=scope,
+                    key=key,
+                    request_hash=request_hash,
+                    expires_at=timezone.now() + KEY_TTL,
+                )
+                return row, None
+        except IntegrityError:
+            existing = IdempotencyKey.objects.filter(scope=scope, key=key).first()
+            if existing is None:  # released between our insert and read: try again
+                continue
+            if existing.request_hash != request_hash:
+                raise IdempotencyConflict() from None
+            if existing.state == COMPLETED:
+                return None, (existing.response_status, existing.response_body)
+            raise IdempotencyInProgress() from None

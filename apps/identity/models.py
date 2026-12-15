@@ -1,0 +1,159 @@
+import hashlib
+
+from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.models import PermissionsMixin
+from django.db import models
+from django.utils import timezone
+
+from apps.identity.phone import normalize_mobile
+from apps.kernel.models import BaseModel
+
+
+class UserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def get_by_natural_key(self, mobile: str):
+        """Look up by any mobile format; an invalid number is simply "no such user"."""
+        try:
+            normalized = normalize_mobile(mobile)
+        except ValueError as exc:
+            raise self.model.DoesNotExist("no user with this mobile number") from exc
+        return self.get(mobile=normalized)
+
+    def _create(self, mobile: str, password: str | None, email: str | None, **extra):
+        user = self.model(mobile=normalize_mobile(mobile), email=email, **extra)
+        user.set_password(password)  # None -> unusable password
+        user.save(using=self._db)
+        return user
+
+    def create_user(
+        self, mobile: str, password: str | None = None, email: str | None = None, **extra
+    ):
+        extra.setdefault("is_superuser", False)
+        return self._create(mobile, password, email, **extra)
+
+    def create_superuser(
+        self, mobile: str, password: str | None = None, email: str | None = None, **extra
+    ):
+        extra.setdefault("kind", User.Kind.STAFF)
+        extra["is_superuser"] = True
+        return self._create(mobile, password, email, **extra)
+
+
+class User(BaseModel, AbstractBaseUser, PermissionsMixin):
+    """A customer or staff member, identified by a normalised E.164 mobile number.
+
+    `is_active` and `is_staff` are derived properties (from `status` / `kind`) rather than
+    columns, so there is a single source of truth. Django's auth backends and admin only read
+    them as attributes. The trade-off: `User.objects.filter(is_active=True)` does not work;
+    filter on `status` instead.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        SUSPENDED = "suspended"
+
+    class Kind(models.TextChoices):
+        CUSTOMER = "customer"
+        STAFF = "staff"
+
+    mobile = models.CharField(max_length=16, unique=True)  # E.164: "+" and at most 15 digits
+    email = models.EmailField(null=True, blank=True, unique=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.CUSTOMER)
+    locale = models.CharField(max_length=8, default="en")
+
+    USERNAME_FIELD = "mobile"
+    REQUIRED_FIELDS: list[str] = []
+
+    objects = UserManager()
+
+    @property
+    def is_active(self) -> bool:  # type: ignore[override]
+        return self.status == self.Status.ACTIVE
+
+    @property
+    def is_staff(self) -> bool:
+        return self.kind == self.Kind.STAFF
+
+    def save(self, *args, **kwargs):
+        # Blank email must be NULL, not "": the unique index would otherwise allow only one.
+        self.email = (self.email or "").strip().lower() or None
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return self.mobile
+
+
+class Role(BaseModel):
+    name = models.CharField(max_length=32, unique=True)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StaffScope(BaseModel):
+    """Grants `role` to `user` for `store_ids` while `valid_from <= now < valid_to`.
+
+    `valid_to` null means open-ended. `store_ids` is a JSON list of UUID strings.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="staff_scopes")
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="+")
+    store_ids = models.JSONField(default=list)
+    valid_from = models.DateTimeField(default=timezone.now)
+    valid_to = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "valid_from"], name="identity_scope_user_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} {self.role_id}"
+
+
+class LoginEvent(models.Model):
+    """One authentication attempt. Written by the auth API (Task 9)."""
+
+    class Outcome(models.TextChoices):
+        SUCCESS = "success"
+        BAD_CREDENTIALS = "bad_credentials"
+        SUSPENDED = "suspended"
+        THROTTLED = "throttled"
+
+    user = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    mobile = models.CharField(max_length=32, blank=True)  # as submitted/normalised; may be unknown
+    ip = models.CharField(max_length=45, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    outcome = models.CharField(max_length=24, choices=Outcome.choices)
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["mobile", "at"], name="identity_login_mobile_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.outcome} {self.mobile}"
+
+
+class RefreshToken(BaseModel):
+    """One issued refresh token. Only the sha256 of the raw token is stored.
+
+    Tokens form a *family* (one login session): each rotation issues a successor in the same
+    family and stamps `rotated_at` on its predecessor. `revoked_at` ends a token (or, via
+    `tokens.revoke_family`, the whole family).
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    family_id = models.UUIDField(db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)  # hex sha256
+    expires_at = models.DateTimeField()
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    @staticmethod
+    def hash(raw: str) -> str:
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def __str__(self) -> str:
+        return f"{self.user_id} family={self.family_id}"

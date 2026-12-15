@@ -11,13 +11,13 @@ from rest_framework.exceptions import NotAuthenticated, Throttled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.kernel.actor import Actor
+from apps.kernel.api.idempotency import IdempotentMixin
+from apps.kernel.api.pagination import DefaultCursorPagination
+from apps.kernel.api.permissions import RolePermission
+from apps.kernel.errors import ApiError
 from config.urls import handler500  # noqa: F401
 from config.urls import urlpatterns as real_patterns
-from kernel.actor import Actor
-from kernel.api.idempotency import IdempotentMixin
-from kernel.api.pagination import DefaultCursorPagination
-from kernel.api.permissions import RolePermission
-from kernel.errors import ApiError
 from tests.kernel.models import Widget
 
 

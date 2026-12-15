@@ -6,9 +6,9 @@ from uuid import UUID
 import pytest
 from django.utils import timezone
 
-from kernel.actor import Actor
-from modules.identity import contracts, services
-from modules.identity.models import Role, StaffScope
+from apps.identity import contracts, services
+from apps.identity.models import Role, StaffScope
+from apps.kernel.actor import Actor
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 

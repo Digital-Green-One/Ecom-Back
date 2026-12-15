@@ -2,13 +2,13 @@
 # tests/architecture/test_boundaries.py.
 #
 # Scope: only application code is analysed (root_packages below). `tests` is deliberately NOT a
-# root package: tests may reach into module internals. Migrations (`modules.<m>.migrations`) ARE
+# root package: tests may reach into module internals. Migrations (`apps.<m>.migrations`) ARE
 # analysed like any other code: a migration may import its own module's internals (e.g. identity's
-# 0001 references modules.identity.models validators) but never another module's. `modules.<m>.apps`
+# 0001 references apps.identity.models validators) but never another module's. `apps.<m>.apps`
 # is covered by the same contracts (it only imports django). Imports are analysed per direct
 # edge unless a contract sets allow_indirect_imports (see below).
 #
-# Adding a module `modules/<m>/`: copy the "other modules may only import <m>.contracts" contract
+# Adding a module `apps/<m>/`: copy the "other modules may only import <m>.contracts" contract
 # (and, if it has an api/ package, the "api must not import <m>.models" one) and name <m>.
 # test_every_module_is_covered_by_importlinter fails until you do.
 #
@@ -17,8 +17,7 @@
 
 [importlinter]
 root_packages =
-    kernel
-    modules
+    apps
     config
 include_external_packages = False
 
@@ -27,38 +26,39 @@ include_external_packages = False
 name = kernel must not import modules
 type = forbidden
 source_modules =
-    kernel
+    apps.kernel
 forbidden_modules =
-    modules
+    apps.audit
+    apps.identity
 
 # (b) A module is reachable from other modules only through its contracts package.
-# `modules.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
+# `apps.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
 # tasks, migrations, ...) so new layers are protected automatically; the single allowed edge is
-# `-> modules.<m>.contracts`. allow_indirect_imports: contracts itself delegates to <m>.services
+# `-> apps.<m>.contracts`. allow_indirect_imports: contracts itself delegates to <m>.services
 # and <m>.selectors, which is the whole point of the facade.
 [importlinter:contract:audit-contracts-only]
 name = audit: other modules may only import audit.contracts
 type = forbidden
 source_modules =
-    modules.identity
+    apps.identity
 forbidden_modules =
-    modules.audit.**
+    apps.audit.**
 allow_indirect_imports = True
 ignore_imports =
-    modules.identity.** -> modules.audit.contracts
+    apps.identity.** -> apps.audit.contracts
 
 [importlinter:contract:identity-contracts-only]
 name = identity: other modules may only import identity.contracts
 type = forbidden
 source_modules =
-    modules.audit
+    apps.audit
 forbidden_modules =
-    modules.identity.**
+    apps.identity.**
 allow_indirect_imports = True
 # audit does not import identity today, so this exemption matches nothing yet.
 unmatched_ignore_imports_alerting = none
 ignore_imports =
-    modules.audit.** -> modules.identity.contracts
+    apps.audit.** -> apps.identity.contracts
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
 # Indirect imports (api -> services -> models) are the intended path, hence allow_indirect_imports.
@@ -68,7 +68,7 @@ ignore_imports =
 name = identity: api must not import identity.models
 type = forbidden
 source_modules =
-    modules.identity.api
+    apps.identity.api
 forbidden_modules =
-    modules.identity.models
+    apps.identity.models
 allow_indirect_imports = True

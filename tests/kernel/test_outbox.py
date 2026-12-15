@@ -7,9 +7,9 @@ from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from kernel import tasks
-from kernel.events import EventEnvelope, clear_subscribers, subscribe
-from kernel.outbox import (
+from apps.kernel import tasks
+from apps.kernel.events import EventEnvelope, clear_subscribers, subscribe
+from apps.kernel.outbox import (
     InboxEvent,
     NotInTransaction,
     OutboxEvent,
@@ -264,7 +264,7 @@ def test_broker_error_in_kick_is_swallowed_and_logged(
 
     monkeypatch.setattr(tasks.relay_outbox, "delay", broken, raising=False)
 
-    with caplog.at_level(logging.WARNING, logger="kernel.outbox"):
+    with caplog.at_level(logging.WARNING, logger="apps.kernel.outbox"):
         with django_capture_on_commit_callbacks(execute=True):
             event = publish()
 

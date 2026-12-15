@@ -7,11 +7,11 @@ import pytest
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
-from kernel.context import reset_context
-from kernel.errors import ApiError
-from modules.audit.models import AuditLog
-from modules.identity import services, tokens
-from modules.identity.models import RefreshToken
+from apps.audit.models import AuditLog
+from apps.identity import services, tokens
+from apps.identity.models import RefreshToken
+from apps.kernel.context import reset_context
+from apps.kernel.errors import ApiError
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 

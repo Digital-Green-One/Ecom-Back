@@ -19,15 +19,16 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
-    "kernel.apps.KernelConfig",
-    "modules.audit.apps.AuditConfig",
-    "modules.identity.apps.IdentityConfig",
+    "apps.kernel.apps.KernelConfig",
+    "apps.audit.apps.AuditConfig",
+    "apps.identity.apps.IdentityConfig",
     "rest_framework",
     "drf_spectacular",
 ]
 
 MIDDLEWARE = [
-    "kernel.api.middleware.RequestContextMiddleware",  # first: every response gets X-Request-ID
+    # first: every response gets X-Request-ID
+    "apps.kernel.api.middleware.RequestContextMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -97,9 +98,9 @@ USE_TZ = True
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
-    "DEFAULT_PAGINATION_CLASS": "kernel.api.pagination.DefaultCursorPagination",
-    "EXCEPTION_HANDLER": "kernel.api.exceptions.problem_exception_handler",
-    "DEFAULT_AUTHENTICATION_CLASSES": ["modules.identity.api.authentication.ActorAuthentication"],
+    "DEFAULT_PAGINATION_CLASS": "apps.kernel.api.pagination.DefaultCursorPagination",
+    "EXCEPTION_HANDLER": "apps.kernel.api.exceptions.problem_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.identity.api.authentication.ActorAuthentication"],
     # Secure by default: a view that forgets `permission_classes` denies anonymous callers. Public
     # endpoints (health, auth/*, schema, the /api/ catch-all) declare their own explicitly.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -135,6 +136,6 @@ SPECTACULAR_SETTINGS = {
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
-        "kernel.api.schema.add_problem_component",
+        "apps.kernel.api.schema.add_problem_component",
     ],
 }

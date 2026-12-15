@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from kernel.actor import Actor
+from apps.kernel.actor import Actor
 
 pytestmark = pytest.mark.unit
 

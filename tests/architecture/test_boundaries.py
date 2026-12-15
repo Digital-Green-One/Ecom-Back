@@ -7,13 +7,17 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 CONFIG = BACKEND / ".importlinter"
-MODULES_DIR = BACKEND / "modules"
+MODULES_DIR = BACKEND / "apps"
 # Temp files created by the violation probes; git-ignored (see the repo .gitignore).
 PROBE_NAME = "_tmp_violation.py"
 
 
 def _module_names() -> list[str]:
-    return sorted(p.name for p in MODULES_DIR.iterdir() if (p / "__init__.py").is_file())
+    return sorted(
+        p.name
+        for p in MODULES_DIR.iterdir()
+        if p.name != "kernel" and (p / "__init__.py").is_file()
+    )
 
 
 def _lint_imports() -> subprocess.CompletedProcess:
@@ -46,14 +50,14 @@ def test_every_module_is_covered_by_importlinter():
     assert CONFIG.is_file(), ".importlinter is missing"
     text = CONFIG.read_text()
     names = _module_names()
-    assert names, "no modules found under modules/"
+    assert names, "no modules found under apps/"
     for name in names:
-        assert f"modules.{name}" in text, f"module {name!r} is not covered by .importlinter"
+        assert f"apps.{name}" in text, f"module {name!r} is not covered by .importlinter"
         assert re.search(rf"^name\s*=.*\b{name}\b.*$", text, re.MULTILINE), (
             f"module {name!r} has no named contract in .importlinter"
         )
         if (MODULES_DIR / name / "api").is_dir():
-            assert f"modules.{name}.api" in text, f"{name!r} has an api/ layer but no api contract"
+            assert f"apps.{name}.api" in text, f"{name!r} has an api/ layer but no api contract"
 
 
 def test_lint_imports_passes():
@@ -65,7 +69,7 @@ def test_cross_module_internal_import_is_rejected():
     probe = MODULES_DIR / "identity" / PROBE_NAME
     _assert_probe_is_rejected(
         probe,
-        "from modules.audit.models import AuditLog  # noqa: F401\n",
+        "from apps.audit.models import AuditLog  # noqa: F401\n",
         "audit: other modules may only import audit.contracts",
     )
 
@@ -74,7 +78,7 @@ def test_other_direction_cross_module_import_is_rejected():
     probe = MODULES_DIR / "audit" / PROBE_NAME
     _assert_probe_is_rejected(
         probe,
-        "from modules.identity.selectors import get_user  # noqa: F401\n",
+        "from apps.identity.selectors import get_user  # noqa: F401\n",
         "identity: other modules may only import identity.contracts",
     )
 
@@ -83,16 +87,16 @@ def test_api_layer_cannot_import_own_models():
     probe = MODULES_DIR / "identity" / "api" / PROBE_NAME
     _assert_probe_is_rejected(
         probe,
-        "from modules.identity.models import User  # noqa: F401\n",
+        "from apps.identity.models import User  # noqa: F401\n",
         "identity: api must not import identity.models",
     )
 
 
 def test_kernel_cannot_import_modules():
-    probe = BACKEND / "kernel" / PROBE_NAME
+    probe = MODULES_DIR / "kernel" / PROBE_NAME
     _assert_probe_is_rejected(
         probe,
-        "from modules.audit import contracts  # noqa: F401\n",
+        "from apps.audit import contracts  # noqa: F401\n",
         "kernel must not import modules",
     )
 

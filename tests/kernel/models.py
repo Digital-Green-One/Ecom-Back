@@ -1,6 +1,6 @@
 from django.db import models
 
-from kernel.models import VersionedModel
+from apps.kernel.models import VersionedModel
 
 
 class Widget(VersionedModel):

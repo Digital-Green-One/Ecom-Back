@@ -13,7 +13,7 @@ from celery.signals import (
     worker_process_init,
 )
 
-from kernel.context import get_context, reset_context, set_context
+from apps.kernel.context import get_context, reset_context, set_context
 
 # `config/__init__.py` imports this module first, so this default wins for EVERY entry point
 # (wsgi, asgi, celery worker/beat) that starts without DJANGO_SETTINGS_MODULE. It must therefore
@@ -76,7 +76,7 @@ def discover_handlers(**kwargs) -> None:
     """Register event handlers in every worker/beat process (see `autodiscover_handlers`)."""
     import django
 
-    from kernel.events import autodiscover_handlers
+    from apps.kernel.events import autodiscover_handlers
 
     django.setup()
     autodiscover_handlers()

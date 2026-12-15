@@ -64,8 +64,8 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
 
 # a staff user (roles: admin, manager, finance, support, warehouse, cashier)
 uv run python manage.py shell
->>> from modules.identity.models import User
->>> from modules.identity.services import assign_staff_role
+>>> from apps.identity.models import User
+>>> from apps.identity.services import assign_staff_role
 >>> u = User.objects.create_superuser("01799999999", "Admin-Pass-12345")
 >>> assign_staff_role(u, "admin", [])
 ```
@@ -130,15 +130,15 @@ make openapi    # regenerate docs/openapi.json after changing the API (then: cd 
 ```
 backend/
   config/            settings (base/dev/prod/test), urls, asgi/wsgi, celery app
-  kernel/            shared kernel: Money, idempotency, outbox/inbox, errors, request context
-  modules/
+  apps/
+    kernel/          shared kernel: Money, idempotency, outbox/inbox, errors, request context
     audit/           append-only audit log (DB triggers) and entity revisions
     identity/        users, roles, staff scope, auth + refresh tokens, seed_dev_data
   tests/             pytest suite (identity, audit, kernel, api, architecture)
   docs/openapi.json  committed API schema (source of the frontend's typed client)
 ```
 
-Modules may import each other **only** through `modules.<name>.contracts`; this is enforced by
+Modules may import each other **only** through `apps.<name>.contracts`; this is enforced by
 import-linter (`make imports`). To add a module, follow the checklist in the root
 [`README.md`](../README.md).
 

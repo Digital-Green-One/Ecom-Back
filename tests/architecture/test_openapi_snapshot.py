@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from kernel.api.schema import render_openapi
+from apps.kernel.api.schema import render_openapi
 
 SNAPSHOT = Path(__file__).resolve().parents[2] / "docs" / "openapi.json"
 

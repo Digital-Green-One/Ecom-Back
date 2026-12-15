@@ -7,9 +7,9 @@ from django.db import connection
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory
 
-from kernel.api.idempotency import IdempotentMixin, build_scope
-from kernel.errors import ApiError
-from kernel.idempotency import (
+from apps.kernel.api.idempotency import IdempotentMixin, build_scope
+from apps.kernel.errors import ApiError
+from apps.kernel.idempotency import (
     IdempotencyConflict,
     IdempotencyInProgress,
     IdempotencyKey,

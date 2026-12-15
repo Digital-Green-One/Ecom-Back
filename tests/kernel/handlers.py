@@ -1,6 +1,6 @@
 """Test-only event handlers module, found by `autodiscover_handlers()` (installed test app)."""
 
-from kernel.events import EventEnvelope, subscribe
+from apps.kernel.events import EventEnvelope, subscribe
 
 AUTODISCOVER_EVENT = "autodiscover.probe"
 received: list[EventEnvelope] = []

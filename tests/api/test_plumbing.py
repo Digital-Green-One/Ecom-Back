@@ -6,11 +6,11 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 from rest_framework.exceptions import NotAuthenticated
 
-from kernel.actor import Actor
-from kernel.api.middleware import RequestContextMiddleware
-from kernel.api.pagination import DefaultCursorPagination
-from kernel.api.permissions import RolePermission
-from kernel.context import get_context
+from apps.kernel.actor import Actor
+from apps.kernel.api.middleware import RequestContextMiddleware
+from apps.kernel.api.pagination import DefaultCursorPagination
+from apps.kernel.api.permissions import RolePermission
+from apps.kernel.context import get_context
 from tests.kernel.models import Widget
 
 pytestmark = [pytest.mark.db, pytest.mark.urls("tests.api.plumbing_urls")]

@@ -1,6 +1,6 @@
 import pytest
 
-from modules.identity.phone import normalize_mobile
+from apps.identity.phone import normalize_mobile
 
 pytestmark = pytest.mark.unit
 

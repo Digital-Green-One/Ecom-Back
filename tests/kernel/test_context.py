@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from kernel.context import RequestContext, get_context, reset_context, set_context
+from apps.kernel.context import RequestContext, get_context, reset_context, set_context
 
 pytestmark = pytest.mark.unit
 

@@ -7,11 +7,11 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from kernel.context import reset_context
-from kernel.errors import ApiError
-from modules.audit.models import AuditLog
-from modules.identity import selectors, services
-from modules.identity.models import Role, StaffScope, User
+from apps.audit.models import AuditLog
+from apps.identity import selectors, services
+from apps.identity.models import Role, StaffScope, User
+from apps.kernel.context import reset_context
+from apps.kernel.errors import ApiError
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 

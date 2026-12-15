@@ -9,10 +9,10 @@ from rest_framework.request import Request
 from rest_framework.test import APIClient, APIRequestFactory
 from rest_framework_simplejwt.tokens import AccessToken
 
-from kernel.context import get_context, reset_context
-from modules.identity import services, tokens
-from modules.identity.api.authentication import ActorAuthentication, primary_role
-from modules.identity.models import LoginEvent, Role, StaffScope, User
+from apps.identity import services, tokens
+from apps.identity.api.authentication import ActorAuthentication, primary_role
+from apps.identity.models import LoginEvent, Role, StaffScope, User
+from apps.kernel.context import get_context, reset_context
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 
@@ -601,7 +601,7 @@ def test_many_different_refresh_tokens_from_one_ip_are_fine_up_to_the_ip_cap(api
 
 
 def test_refresh_per_ip_cap_is_generous_but_finite(api, monkeypatch):
-    from modules.identity.api.throttles import RefreshIpThrottle
+    from apps.identity.api.throttles import RefreshIpThrottle
 
     monkeypatch.setitem(RefreshIpThrottle.THROTTLE_RATES, "auth_refresh_ip", "5/minute")
     for n in range(5):
@@ -616,7 +616,7 @@ def test_refresh_per_ip_cap_is_generous_but_finite(api, monkeypatch):
 
 
 def test_refresh_without_a_usable_token_is_still_bounded_by_the_ip_cap(api, monkeypatch):
-    from modules.identity.api.throttles import RefreshIpThrottle
+    from apps.identity.api.throttles import RefreshIpThrottle
 
     monkeypatch.setitem(RefreshIpThrottle.THROTTLE_RATES, "auth_refresh_ip", "4/minute")
     for body in ({}, {"refresh": ""}, {}, {"refresh": ""}):
@@ -631,7 +631,7 @@ def test_valid_refresh_still_works_under_its_own_throttle(api, user):
 
 
 def test_logout_has_its_own_generous_per_ip_scope(api, monkeypatch):
-    from modules.identity.api.throttles import LogoutIpThrottle
+    from apps.identity.api.throttles import LogoutIpThrottle
 
     # separate from the 10/min register/`auth` bucket ...
     for n in range(15):
@@ -668,7 +668,7 @@ def test_forged_forwarded_for_does_not_dodge_the_throttle(api, user):
 
 
 def test_roles_seeded_for_priority_list():
-    from modules.identity.api.authentication import ROLE_PRIORITY
+    from apps.identity.api.authentication import ROLE_PRIORITY
 
     assert set(ROLE_PRIORITY) == set(Role.objects.values_list("name", flat=True))
 

@@ -2,9 +2,9 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from kernel.context import reset_context
-from modules.identity import contracts, seeds
-from modules.identity.models import User
+from apps.identity import contracts, seeds
+from apps.identity.models import User
+from apps.kernel.context import reset_context
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 

@@ -3,9 +3,9 @@ import uuid
 import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 
-from kernel.context import reset_context, set_context
-from modules.audit import contracts
-from modules.audit.models import AuditLog, EntityRevision
+from apps.audit import contracts
+from apps.audit.models import AuditLog, EntityRevision
+from apps.kernel.context import reset_context, set_context
 
 pytestmark = [pytest.mark.db, pytest.mark.django_db]
 
@@ -149,7 +149,7 @@ def test_migration_revokes_mutation_privileges_from_app_role():
     """The guarded REVOKE in migration 0002 strips UPDATE/DELETE/TRUNCATE from role `app`."""
     from importlib import import_module
 
-    migration = import_module("modules.audit.migrations.0002_append_only_triggers")
+    migration = import_module("apps.audit.migrations.0002_append_only_triggers")
     revoke = migration.POSTGRES_INSTALL[-1]
 
     def privileges(table):

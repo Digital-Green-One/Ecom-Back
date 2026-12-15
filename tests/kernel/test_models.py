@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from kernel.models import StaleVersion
+from apps.kernel.models import StaleVersion
 from tests.kernel.models import Widget
 
 pytestmark = pytest.mark.db

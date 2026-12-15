@@ -8,16 +8,16 @@ import pytest
 from celery.signals import before_task_publish, task_postrun, task_prerun
 from django.db import transaction
 
-from config.celery import app, inject_request_id, reset_task_context, restore_request_id
-from kernel.context import get_context, reset_context, set_context
-from kernel.events import (
+from apps.kernel.context import get_context, reset_context, set_context
+from apps.kernel.events import (
     autodiscover_handlers,
     clear_subscribers,
     subscribe,
     subscribers_for,
 )
-from kernel.outbox import InboxEvent, OutboxEvent, publish_event
-from kernel.tasks import relay_outbox
+from apps.kernel.outbox import InboxEvent, OutboxEvent, publish_event
+from apps.kernel.tasks import relay_outbox
+from config.celery import app, inject_request_id, reset_task_context, restore_request_id
 
 HANDLERS_MODULE = "tests.kernel.handlers"
 PROBE = "autodiscover.probe"
@@ -273,11 +273,11 @@ def test_broken_handlers_module_is_logged_and_leaves_the_event_pending(monkeypat
     def broken(*args, **kwargs):
         raise ImportError("handlers.py failed to import")
 
-    monkeypatch.setattr("kernel.tasks.autodiscover_handlers", broken)
+    monkeypatch.setattr("apps.kernel.tasks.autodiscover_handlers", broken)
 
-    with caplog.at_level(logging.WARNING, logger="kernel.outbox"):
+    with caplog.at_level(logging.WARNING, logger="apps.kernel.outbox"):
         event = _publish()  # the commit must not fail
 
     assert OutboxEvent.objects.get(pk=event.pk).status == "pending"
     assert any("handlers.py failed to import" in r.getMessage() for r in caplog.records)
-    assert any(r.exc_info for r in caplog.records if r.name == "kernel.outbox")
+    assert any(r.exc_info for r in caplog.records if r.name == "apps.kernel.outbox")

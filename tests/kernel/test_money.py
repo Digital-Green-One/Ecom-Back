@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from kernel.money import CURRENCY_EXPONENTS, CurrencyMismatch, Money
+from apps.kernel.money import CURRENCY_EXPONENTS, CurrencyMismatch, Money
 
 pytestmark = pytest.mark.unit
 
