@@ -28,7 +28,7 @@ db-down:
 # Celery worker / beat against the compose Redis (needs REDIS_URL, e.g. redis://127.0.0.1:56379/0,
 # and DATABASE_URL as the `app` role). Without DJANGO_SETTINGS_MODULE, celery -A config uses prod.
 worker:
-	DJANGO_SETTINGS_MODULE=config.settings.dev uv run celery -A config worker -Q critical,default -l info
+	DJANGO_SETTINGS_MODULE=config.settings.dev uv run celery -A config worker -Q critical,default,notifications -l info
 
 beat:
 	DJANGO_SETTINGS_MODULE=config.settings.dev uv run celery -A config beat -l info

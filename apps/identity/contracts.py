@@ -5,7 +5,7 @@ from uuid import UUID
 from apps.identity import selectors, services
 from apps.kernel.actor import Actor
 
-__all__ = ["change_password", "get_actor", "suspend_user"]
+__all__ = ["change_password", "get_actor", "get_email", "suspend_user"]
 
 
 def get_actor(user_id: UUID) -> Actor:
@@ -43,3 +43,11 @@ def change_password(user_id: UUID, new_password: str) -> None:
 def suspend_user(user_id: UUID) -> None:
     """Suspend `user_id` and revoke all their sessions. Raises `LookupError` for an unknown id."""
     services.suspend_user(selectors.get_user(user_id))
+
+
+def get_email(user_id: UUID) -> str | None:
+    """The user's email address, or None if they have none or do not exist."""
+    try:
+        return selectors.get_user(user_id).email
+    except LookupError:
+        return None

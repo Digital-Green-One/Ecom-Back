@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "apps.wallet.apps.WalletConfig",
     "apps.payments.apps.PaymentsConfig",
     "apps.accounting.apps.AccountingConfig",
+    "apps.notifications.apps.NotificationsConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -125,7 +126,10 @@ CELERY_TASK_QUEUES = (
     Queue("ai"),
     Queue("exports"),
 )
-CELERY_TASK_ROUTES = {"kernel.relay_outbox": {"queue": "critical"}}
+CELERY_TASK_ROUTES = {
+    "kernel.relay_outbox": {"queue": "critical"},
+    "notifications.*": {"queue": "notifications"},
+}
 CELERY_BEAT_SCHEDULE = {
     "outbox-relay": {
         "task": "kernel.relay_outbox",
