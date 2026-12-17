@@ -211,3 +211,68 @@ class BarcodeCounter(models.Model):
 
     def __str__(self) -> str:
         return f"next barcode serial {self.next_value}"
+
+
+class PriceList(BaseModel):
+    name = models.CharField(max_length=100, unique=True)
+    currency = models.CharField(max_length=3, default="BDT")
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            # at most one default; `pricing.default_price_list` and the migration provide it
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="catalog_pricelist_single_default",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PriceQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValidationError("Prices are append-only.")
+
+    def delete(self):
+        raise ValidationError("Prices are append-only.")
+
+
+class Price(BaseModel):
+    """One row per price change. Never updated or deleted: history is the data."""
+
+    price_list = models.ForeignKey(PriceList, on_delete=models.PROTECT, related_name="prices")
+    variant = models.ForeignKey(ProductVariant, on_delete=models.PROTECT, related_name="prices")
+    amount = models.DecimalField(max_digits=19, decimal_places=4)
+    currency = models.CharField(max_length=3, default="BDT")
+    effective_from = models.DateTimeField()
+    created_by = models.UUIDField(null=True, blank=True)
+
+    objects = PriceQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["price_list", "variant", "effective_from"],
+                name="catalog_price_unique_instant",
+            ),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="catalog_price_positive"),
+        ]
+        indexes = [
+            models.Index(
+                fields=["variant", "price_list", "-effective_from"], name="catalog_price_lookup_idx"
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Prices are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Prices are append-only.")
+
+    def __str__(self) -> str:
+        return f"{self.variant_id} {self.amount} {self.currency} from {self.effective_from}"
