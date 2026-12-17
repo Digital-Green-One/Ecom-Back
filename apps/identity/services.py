@@ -286,3 +286,68 @@ def import_customer(mobile: str, email: str | None = None) -> tuple[User, bool]:
             after={"id": str(user.id), "mobile": user.mobile, "kind": user.kind},
         )
     return user, True
+
+
+def _user_not_found(exc: Exception) -> ApiError:
+    return ApiError("USER_NOT_FOUND", 404, "User not found.")
+
+
+def admin_get_user(user_id: UUID) -> User:
+    try:
+        return selectors.get_user(user_id)
+    except LookupError as exc:
+        raise _user_not_found(exc) from None
+
+
+def reactivate_user(user: User) -> None:
+    with transaction.atomic():
+        before = user.status
+        user.status = User.Status.ACTIVE
+        user.save(update_fields=["status", "updated_at"])
+        audit.record(
+            "identity.user_reactivated",
+            "user",
+            str(user.id),
+            before={"status": before},
+            after={"status": user.status},
+        )
+
+
+def admin_suspend(user: User) -> None:
+    """Suspend from the admin; staff cannot suspend themselves (checked by the caller)."""
+    suspend_user(user)
+
+
+def revoke_sessions(user: User) -> int:
+    with transaction.atomic():
+        revoked = tokens.revoke_all_for_user(user.id)
+        audit.record(
+            "identity.sessions_revoked", "user", str(user.id), after={"sessions_revoked": revoked}
+        )
+    return revoked
+
+
+def grant_role(user: User, role: str, store_ids: Iterable) -> StaffScope:
+    try:
+        return assign_staff_role(user, role, store_ids)
+    except LookupError:
+        raise ApiError("ROLE_NOT_FOUND", 404, f"Unknown role: {role}.") from None
+    except ValueError:
+        raise ApiError("VALIDATION_ERROR", 400, "store_ids must be UUIDs.") from None
+
+
+def end_scope(user: User, scope_id: UUID) -> StaffScope:
+    try:
+        scope = selectors.get_scope(user.id, scope_id)
+    except LookupError:
+        raise ApiError("SCOPE_NOT_FOUND", 404, "Role grant not found.") from None
+    with transaction.atomic():
+        scope.valid_to = timezone.now()
+        scope.save(update_fields=["valid_to", "updated_at"])
+        audit.record(
+            "identity.staff_scope.ended",
+            "staff_scope",
+            str(scope.id),
+            after={"user_id": str(user.id), "role": scope.role.name},
+        )
+    return scope

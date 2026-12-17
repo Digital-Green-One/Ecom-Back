@@ -75,3 +75,44 @@ class MeSerializer(serializers.Serializer):
     roles = serializers.ListField(child=serializers.CharField())
     store_ids = serializers.ListField(child=serializers.UUIDField())
     locale = serializers.CharField()
+
+
+class AdminUserSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    mobile = serializers.CharField()
+    email = serializers.EmailField(allow_null=True)
+    kind = serializers.CharField()
+    status = serializers.CharField()
+    roles = serializers.ListField(child=serializers.CharField())
+    created_at = serializers.DateTimeField()
+
+
+class ScopeSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    role = serializers.CharField(source="role.name")
+    store_ids = serializers.ListField(child=serializers.CharField())
+    valid_from = serializers.DateTimeField()
+    valid_to = serializers.DateTimeField(allow_null=True)
+
+
+class AdminUserDetailSerializer(AdminUserSerializer):
+    scopes = ScopeSerializer(many=True)
+    active_sessions = serializers.IntegerField()
+    last_login_at = serializers.DateTimeField(allow_null=True)
+
+
+class AdminUserQuerySerializer(serializers.Serializer):
+    search = serializers.CharField(required=False)
+    kind = serializers.CharField(required=False)
+    status = serializers.CharField(required=False)
+
+
+class GrantRoleSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(
+        choices=["cashier", "warehouse", "support", "manager", "finance", "admin"]
+    )
+    store_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
+
+
+class SessionsRevokedSerializer(serializers.Serializer):
+    sessions_revoked = serializers.IntegerField()

@@ -183,3 +183,12 @@ def test_delivery_log_is_staff_only():
     assert client_for("manager").get(API).status_code == 403
     r = client_for("support").get(f"{API}?status=pending")
     assert r.status_code == 200 and len(r.json()["results"]) == 1
+
+
+def test_template_catalog_is_staff_only():
+    from tests.catalog.conftest import client_for
+
+    r = client_for("support").get("/api/v1/notifications/templates")
+    assert r.status_code == 200 and "order_placed" in {t["name"] for t in r.json()}
+    assert client_for("manager").get("/api/v1/notifications/templates").status_code == 403
+    assert client_for(None).get("/api/v1/notifications/templates").status_code == 401

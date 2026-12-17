@@ -6,7 +6,7 @@ from uuid import UUID
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.identity.models import RefreshToken, StaffScope, User
+from apps.identity.models import LoginEvent, RefreshToken, StaffScope, User
 
 logger = logging.getLogger(__name__)
 
@@ -62,3 +62,66 @@ def scope_store_ids(scope: StaffScope) -> set[UUID]:
         except ValueError:
             logger.warning("staff scope %s has malformed store id %r; skipping", scope.id, entry)
     return result
+
+
+def list_users(search: str = "", kind: str | None = None, status: str | None = None):
+    qs = User.objects.all()
+    if search:
+        qs = qs.filter(Q(mobile__icontains=search) | Q(email__icontains=search))
+    if kind:
+        qs = qs.filter(kind=kind)
+    if status:
+        qs = qs.filter(status=status)
+    return qs
+
+
+def roles_by_user(user_ids) -> dict[UUID, list[str]]:
+    """Currently valid role names per user id."""
+    now = timezone.now()
+    rows = (
+        StaffScope.objects.filter(user_id__in=list(user_ids), valid_from__lte=now)
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+        .values_list("user_id", "role__name")
+    )
+    out: dict[UUID, list[str]] = {}
+    for uid, name in rows:
+        out.setdefault(uid, [])
+        if name not in out[uid]:
+            out[uid].append(name)
+    return out
+
+
+def all_scopes(user_id: UUID) -> list[StaffScope]:
+    return list(
+        StaffScope.objects.filter(user_id=user_id).select_related("role").order_by("-valid_from")
+    )
+
+
+def get_scope(user_id: UUID, scope_id: UUID) -> StaffScope:
+    try:
+        return StaffScope.objects.select_related("role").get(pk=scope_id, user_id=user_id)
+    except StaffScope.DoesNotExist as exc:
+        raise LookupError(f"scope {scope_id} not found") from exc
+
+
+def active_session_count(user_id: UUID) -> int:
+    return (
+        RefreshToken.objects.filter(
+            user_id=user_id,
+            revoked_at__isnull=True,
+            rotated_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        )
+        .values("family_id")
+        .distinct()
+        .count()
+    )
+
+
+def last_login(user_id: UUID):
+    return (
+        LoginEvent.objects.filter(user_id=user_id, outcome=LoginEvent.Outcome.SUCCESS)
+        .order_by("-at")
+        .values_list("at", flat=True)
+        .first()
+    )

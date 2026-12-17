@@ -48,3 +48,15 @@ def test_staff_write_needs_role_and_if_match():
     stale = mgr.patch(url, {"title": "M"}, format="json", HTTP_IF_MATCH='"1"')
     assert stale.status_code == 412
     assert mgr.get(f"{API}/admin/pages").status_code == 200
+
+
+def test_delete_content_needs_role_and_is_audited():
+    from apps.audit.models import AuditLog
+
+    mgr = client_for("manager")
+    page = mgr.post(f"{API}/admin/pages", {"slug": "bye", "title": "Bye"}, format="json").json()
+    url = f"{API}/admin/pages/{page['id']}"
+    assert client_for("support").delete(url).status_code == 403
+    assert mgr.delete(url).status_code == 204
+    assert mgr.delete(url).status_code == 404
+    assert AuditLog.objects.filter(action="content.pages.deleted").exists()

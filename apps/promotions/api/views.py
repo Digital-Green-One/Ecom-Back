@@ -22,7 +22,7 @@ CODES = {
     401: "UNAUTHENTICATED",
     403: "FORBIDDEN",
     404: "PROMOTION_NOT_FOUND",
-    409: "PROMOTION_CODE_TAKEN",
+    409: "PROMOTION_CODE_TAKEN, PROMOTION_IN_USE",
     412: "VERSION_CONFLICT",
     428: "IF_MATCH_REQUIRED",
 }
@@ -111,3 +111,12 @@ class PromotionDetailView(GenericAPIView):
         promotion = selectors.get_promotion(pk)
         promotion = services.update_promotion(promotion, version, dict(serializer.validated_data))
         return promotion_response(promotion)
+
+    @extend_schema(
+        operation_id="promotions_delete",
+        summary="Delete a never-redeemed promotion (manager/admin)",
+        responses={204: OpenApiResponse(description="Deleted."), **problems(401, 403, 404, 409)},
+    )
+    def delete(self, request, pk):
+        services.delete_promotion(selectors.get_promotion(pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -136,3 +136,16 @@ def release(order_ref: uuid.UUID) -> int:
             )
         Redemption.objects.filter(pk__in=[r.pk for r in rows]).delete()
         return len(rows)
+
+
+def delete_promotion(promotion: Promotion) -> None:
+    """Hard delete; a promotion that was ever redeemed is kept (deactivate it instead)."""
+    if promotion.redemptions.exists():
+        raise ApiError(
+            "PROMOTION_IN_USE", 409, "This promotion was redeemed; deactivate it instead."
+        )
+    with transaction.atomic():
+        before = _snapshot(promotion)
+        pk = str(promotion.pk)
+        promotion.delete()
+        audit.record("promotions.promotion.deleted", "promotion", pk, before=before)

@@ -148,3 +148,18 @@ def test_admin_api_roles_and_if_match():
         f"{API}/promotions", {"name": "x", "kind": "percentage", "value": "150"}, format="json"
     )
     assert bad.status_code == 400
+
+
+def test_delete_promotion_audited_and_blocked_when_redeemed():
+    from apps.audit.models import AuditLog
+
+    manager = client_for("manager")
+    free = make(code="GONE")
+    assert client_for("support").delete(f"{API}/promotions/{free.pk}").status_code == 403
+    assert manager.delete(f"{API}/promotions/{free.pk}").status_code == 204
+    assert manager.delete(f"{API}/promotions/{free.pk}").status_code == 404
+    assert AuditLog.objects.filter(action="promotions.promotion.deleted").count() == 1
+    used = make(code="USED")
+    promotions.redeem(uuid.uuid4(), promotions.apply([line(P1, "100.00")], "USED"), None)
+    r = manager.delete(f"{API}/promotions/{used.pk}")
+    assert r.status_code == 409 and r.json()["code"] == "PROMOTION_IN_USE"

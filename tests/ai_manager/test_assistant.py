@@ -134,3 +134,14 @@ def test_rate_limit(fake, settings):
         assert codes == [200, 200, 429]
     finally:
         del throttles.AssistantThrottle.THROTTLE_RATES
+
+
+def test_conversation_detail_lists_tool_calls(fake):
+    fake(
+        llm.LLMReply(tool_calls=[llm.ToolCall("t1", "get_report", {"name": "wallet-liability"})]),
+        llm.LLMReply("ok"),
+    )
+    staff = client_for("finance")
+    conv, _ = ask(staff, "total?")
+    detail = staff.get(f"{API}/conversations/{conv['id']}").json()
+    assert [(c["tool"], c["status"]) for c in detail["tool_calls"]] == [("get_report", "ok")]

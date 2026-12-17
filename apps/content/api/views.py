@@ -105,6 +105,20 @@ def make_views(key: str):
             row = services.update(request.actor, key, pk, version, dict(s.validated_data))
             return Response(ser(row).data, headers={"ETag": etag(row.version)})
 
+        @extend_schema(
+            operation_id=f"content_{key}_delete",
+            summary=f"Delete ({key})",
+            responses={
+                204: OpenApiResponse(description="Deleted."),
+                401: problem("UNAUTHENTICATED"),
+                403: problem("FORBIDDEN"),
+                404: problem("CONTENT_NOT_FOUND"),
+            },
+        )
+        def delete(self, request, pk):
+            services.delete(request.actor, key, pk)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
     for cls, label in ((PublicList, "Public"), (AdminList, "Admin"), (AdminDetail, "Detail")):
         cls.__name__ = cls.__qualname__ = f"{name}{label}"
     return PublicList, AdminList, AdminDetail

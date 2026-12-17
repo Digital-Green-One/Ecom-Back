@@ -63,6 +63,7 @@ class ConversationView(Base):
             "title": conv.title,
             "created_at": conv.created_at,
             "messages": conv.messages.all(),
+            "tool_calls": services.conversation_tool_calls(conv),
         }
         return Response(sz.AssistantConversationDetailSerializer(data).data)
 

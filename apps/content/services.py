@@ -41,3 +41,13 @@ def update(actor: Actor, key: str, pk, version: int, changes: dict):
 
 def _plain(data: dict) -> dict:
     return {k: str(v) for k, v in data.items()}
+
+
+def delete(actor: Actor, key: str, pk) -> None:
+    row = selectors.get(key, pk=pk)
+    if row is None:
+        raise ApiError("CONTENT_NOT_FOUND", 404, "Content not found.")
+    with transaction.atomic():
+        before = _plain({f.attname: getattr(row, f.attname) for f in row._meta.concrete_fields})
+        row.delete()
+        audit.record(f"content.{key}.deleted", key, str(pk), before=before)

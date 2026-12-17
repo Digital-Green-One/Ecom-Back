@@ -40,3 +40,10 @@ class UnsubscribeQuerySerializer(serializers.Serializer):
 
 class UnsubscribeAckSerializer(serializers.Serializer):
     status = serializers.CharField()
+
+
+class TemplateSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    category = serializers.CharField()
+    subject = serializers.CharField()
+    body = serializers.CharField()

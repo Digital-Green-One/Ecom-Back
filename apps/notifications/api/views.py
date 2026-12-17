@@ -70,6 +70,24 @@ class LogView(GenericAPIView):
         return self.get_paginated_response(sz.NotificationSerializer(rows, many=True).data)
 
 
+class TemplatesView(GenericAPIView):
+    permission_classes = [RolePermission.for_roles("admin", "support")]
+    serializer_class = sz.TemplateSerializer
+    pagination_class = None
+
+    @extend_schema(
+        operation_id="notifications_templates",
+        summary="Email templates with their placeholders (admin, support; read-only)",
+        responses={
+            200: sz.TemplateSerializer(many=True),
+            401: problem("UNAUTHENTICATED"),
+            403: problem("FORBIDDEN"),
+        },
+    )
+    def get(self, request):
+        return Response(sz.TemplateSerializer(selectors.template_catalog(), many=True).data)
+
+
 class UnsubscribeView(GenericAPIView):
     permission_classes = [AllowAny]
     authentication_classes: list = []

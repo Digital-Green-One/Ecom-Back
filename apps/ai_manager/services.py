@@ -134,3 +134,8 @@ def send_message(actor: Actor, conversation: Conversation, content: str) -> Mess
         return Message.objects.create(
             conversation=conversation, role="assistant", content=reply.text or "(no answer)"
         )
+
+
+def conversation_tool_calls(conversation: Conversation) -> list[ToolCallLog]:
+    """Tool invocations of this (already owner-checked) conversation, in order."""
+    return list(ToolCallLog.objects.filter(conversation_id=conversation.pk).order_by("created_at"))
