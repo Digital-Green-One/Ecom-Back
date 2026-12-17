@@ -262,3 +262,27 @@ def suspend_user(user: User) -> None:
             before={"status": before},
             after={"status": user.status, "sessions_revoked": revoked},
         )
+
+
+def import_customer(mobile: str, email: str | None = None) -> tuple[User, bool]:
+    """Create a customer WITHOUT a usable password (they must use password reset) for the one-time
+    importer. Returns `(user, created)`; an existing mobile returns the existing user. Never audits
+    credentials."""
+    normalized = normalize_mobile(mobile)
+    with transaction.atomic():
+        existing = User.objects.filter(mobile=normalized).first()
+        if existing is not None:
+            return existing, False
+        cleaned = (email or "").strip().lower() or None
+        if cleaned and User.objects.filter(email=cleaned).exists():
+            cleaned = None  # keep the account, drop the clashing email (reported by the importer)
+        user = User.objects.create_user(normalized, None, email=cleaned)
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+        audit.record(
+            "identity.user.imported",
+            "user",
+            str(user.id),
+            after={"id": str(user.id), "mobile": user.mobile, "kind": user.kind},
+        )
+    return user, True

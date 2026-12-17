@@ -51,3 +51,9 @@ def get_email(user_id: UUID) -> str | None:
         return selectors.get_user(user_id).email
     except LookupError:
         return None
+
+
+def import_customer(mobile: str, email: str | None = None) -> tuple[UUID, bool]:
+    """One-time import: `(user_id, created)`; no usable password. `ValueError` for a bad mobile."""
+    user, created = services.import_customer(mobile, email)
+    return user.id, created

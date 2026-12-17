@@ -22,3 +22,17 @@ class ImportMapping(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.source}:{self.target_type}:{self.source_pk} -> {self.target_id}"
+
+
+class ArchivedOrder(BaseModel):
+    """Read-only history of an old-shop order (as received; never re-created as a live order)."""
+
+    source = models.CharField(max_length=40)
+    source_pk = models.CharField(max_length=100)
+    user_id = models.UUIDField(null=True, blank=True)
+    payload = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["source", "source_pk"], name="uniq_archived_order")
+        ]
