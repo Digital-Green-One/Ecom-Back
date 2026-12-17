@@ -75,7 +75,11 @@ def create_shipment(actor, order_id, courier: str, *, tracking_code: str = "", n
         raise ApiError("ORDER_NOT_FOUND", 404, "Order not found.")
     if info.status != "packed":
         raise ApiError("ORDER_NOT_PACKED", 409, "Only packed orders can be shipped.")
-    cod = info.grand_total if info.payment_status == "unpaid" else Decimal("0.00")
+    cod = (
+        info.grand_total - info.wallet_amount
+        if info.payment_status == "unpaid"
+        else Decimal("0.00")
+    )
     try:
         with transaction.atomic():
             shipment = Shipment.objects.create(

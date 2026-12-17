@@ -25,6 +25,7 @@ class OrderInfo:
     phone: str = ""
     address: str = ""
     store_ids: tuple[uuid.UUID, ...] = ()
+    wallet_amount: Decimal = Decimal("0.00")
 
 
 def get_order_info(order_id: uuid.UUID) -> OrderInfo | None:
@@ -48,6 +49,7 @@ def get_order_info(order_id: uuid.UUID) -> OrderInfo | None:
             if p
         ),
         tuple(sorted({line.store_id for line in order.lines.all()}, key=str)),
+        order.wallet_amount,
     )
 
 

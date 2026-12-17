@@ -24,6 +24,7 @@ from apps.kernel.outbox import publish_event
 from apps.ordering import numbering
 from apps.ordering.models import Order, OrderLine, OrderStatusEvent
 from apps.promotions import contracts as promotions
+from apps.wallet import contracts as wallet
 
 ADDRESS_FIELDS = (
     "customer_name",
@@ -43,6 +44,7 @@ class CheckoutRequest:
     contact: dict  # the ADDRESS_FIELDS
     coupon_code: str | None = None
     payment_method: str = "cod"
+    use_wallet: Decimal | None = None  # wallet funds to pay with; the rest is cash on delivery
 
 
 def delivery_fee_for(total_after_discount: Money, free_delivery: bool) -> Money:
@@ -121,6 +123,12 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
                 vat_amount=vat.amount,
             )
         )
+    grand = breakdown.total + fee
+    wallet_part = zero
+    if request.use_wallet is not None and request.use_wallet > 0:
+        if owner.user_id is None:
+            raise ApiError("WALLET_LOGIN_REQUIRED", 401, "Sign in to pay with your wallet.")
+        wallet_part = min(Money.of(request.use_wallet), grand)  # never more than the order
     coupon = next((a.code for a in breakdown.applied if a.code), "")
     order = Order(
         id=order_id,
@@ -129,7 +137,8 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
         discount_total=breakdown.discount_total.amount,
         delivery_fee=fee.amount,
         vat_total=vat_total.amount,
-        grand_total=(breakdown.total + fee).amount,
+        grand_total=grand.amount,
+        wallet_amount=wallet_part.amount,
         coupon_code=coupon,
         **{k: request.contact.get(k, "") for k in ADDRESS_FIELDS},
     )
@@ -137,6 +146,8 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
     OrderLine.objects.bulk_create(line_rows)
     OrderStatusEvent.objects.create(order=order, to_status="pending", actor_id=owner.user_id)
     promotions.redeem(order_id, breakdown, owner.user_id)
+    if wallet_part.amount > 0:  # funds stay held until the order is confirmed
+        wallet.hold(owner.user_id, wallet_part, f"order:{order_id}")
     cart.clear_cart(snap.cart_id)
 
     audit.record(
@@ -161,6 +172,7 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
             "delivery_fee": order.delivery_fee,
             "vat_total": order.vat_total,
             "grand_total": order.grand_total,
+            "wallet_amount": order.wallet_amount,
             "coupon_code": order.coupon_code,
             "lines": [
                 {

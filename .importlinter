@@ -37,6 +37,7 @@ forbidden_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
 
 # (b) A module is reachable from other modules only through its contracts package.
 # `apps.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
@@ -55,6 +56,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.audit.**
@@ -71,6 +73,7 @@ ignore_imports =
     apps.cart.** -> apps.audit.contracts
     apps.ordering.** -> apps.audit.contracts
     apps.fulfillment.** -> apps.audit.contracts
+    apps.wallet.** -> apps.audit.contracts
     config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
@@ -85,6 +88,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.identity.**
@@ -101,6 +105,7 @@ ignore_imports =
     apps.cart.** -> apps.identity.contracts
     apps.ordering.** -> apps.identity.contracts
     apps.fulfillment.** -> apps.identity.contracts
+    apps.wallet.** -> apps.identity.contracts
     config.urls -> apps.identity.api.urls
 
 [importlinter:contract:catalog-contracts-only]
@@ -115,6 +120,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.catalog.**
@@ -129,6 +135,7 @@ ignore_imports =
     apps.cart.** -> apps.catalog.contracts
     apps.ordering.** -> apps.catalog.contracts
     apps.fulfillment.** -> apps.catalog.contracts
+    apps.wallet.** -> apps.catalog.contracts
     config.urls -> apps.catalog.api.urls
 
 [importlinter:contract:inventory-contracts-only]
@@ -143,6 +150,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.inventory.**
@@ -157,6 +165,7 @@ ignore_imports =
     apps.cart.** -> apps.inventory.contracts
     apps.ordering.** -> apps.inventory.contracts
     apps.fulfillment.** -> apps.inventory.contracts
+    apps.wallet.** -> apps.inventory.contracts
     config.urls -> apps.inventory.api.urls
 
 [importlinter:contract:importer-contracts-only]
@@ -171,6 +180,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.importer.**
@@ -185,6 +195,7 @@ ignore_imports =
     apps.cart.** -> apps.importer.contracts
     apps.ordering.** -> apps.importer.contracts
     apps.fulfillment.** -> apps.importer.contracts
+    apps.wallet.** -> apps.importer.contracts
     config.urls -> apps.importer.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
@@ -230,6 +241,7 @@ source_modules =
     apps.cart
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.promotions.**
@@ -244,6 +256,7 @@ ignore_imports =
     apps.cart.** -> apps.promotions.contracts
     apps.ordering.** -> apps.promotions.contracts
     apps.fulfillment.** -> apps.promotions.contracts
+    apps.wallet.** -> apps.promotions.contracts
     config.urls -> apps.promotions.api.urls
 
 [importlinter:contract:promotions-api-no-models]
@@ -267,6 +280,7 @@ source_modules =
     apps.promotions
     apps.ordering
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.cart.**
@@ -281,6 +295,7 @@ ignore_imports =
     apps.promotions.** -> apps.cart.contracts
     apps.ordering.** -> apps.cart.contracts
     apps.fulfillment.** -> apps.cart.contracts
+    apps.wallet.** -> apps.cart.contracts
     config.urls -> apps.cart.api.urls
 
 [importlinter:contract:cart-api-no-models]
@@ -304,6 +319,7 @@ source_modules =
     apps.promotions
     apps.cart
     apps.fulfillment
+    apps.wallet
     config
 forbidden_modules =
     apps.ordering.**
@@ -318,6 +334,7 @@ ignore_imports =
     apps.promotions.** -> apps.ordering.contracts
     apps.cart.** -> apps.ordering.contracts
     apps.fulfillment.** -> apps.ordering.contracts
+    apps.wallet.** -> apps.ordering.contracts
     config.urls -> apps.ordering.api.urls
 
 [importlinter:contract:ordering-api-no-models]
@@ -341,6 +358,7 @@ source_modules =
     apps.promotions
     apps.cart
     apps.ordering
+    apps.wallet
     config
 forbidden_modules =
     apps.fulfillment.**
@@ -355,6 +373,7 @@ ignore_imports =
     apps.promotions.** -> apps.fulfillment.contracts
     apps.cart.** -> apps.fulfillment.contracts
     apps.ordering.** -> apps.fulfillment.contracts
+    apps.wallet.** -> apps.fulfillment.contracts
     config.urls -> apps.fulfillment.api.urls
 
 [importlinter:contract:fulfillment-api-no-models]
@@ -364,4 +383,43 @@ source_modules =
     apps.fulfillment.api
 forbidden_modules =
     apps.fulfillment.models
+allow_indirect_imports = True
+
+[importlinter:contract:wallet-contracts-only]
+name = wallet: other modules may only import wallet.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
+    apps.fulfillment
+    config
+forbidden_modules =
+    apps.wallet.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.wallet.contracts
+    apps.identity.** -> apps.wallet.contracts
+    apps.catalog.** -> apps.wallet.contracts
+    apps.inventory.** -> apps.wallet.contracts
+    apps.importer.** -> apps.wallet.contracts
+    apps.promotions.** -> apps.wallet.contracts
+    apps.cart.** -> apps.wallet.contracts
+    apps.ordering.** -> apps.wallet.contracts
+    apps.fulfillment.** -> apps.wallet.contracts
+    config.urls -> apps.wallet.api.urls
+
+[importlinter:contract:wallet-api-no-models]
+name = wallet: api must not import wallet.models
+type = forbidden
+source_modules =
+    apps.wallet.api
+forbidden_modules =
+    apps.wallet.models
 allow_indirect_imports = True

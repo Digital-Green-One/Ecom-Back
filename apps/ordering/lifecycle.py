@@ -16,9 +16,11 @@ from apps.inventory import contracts as inventory
 from apps.kernel.actor import Actor
 from apps.kernel.errors import ApiError
 from apps.kernel.models import StaleVersion
+from apps.kernel.money import Money
 from apps.kernel.outbox import publish_event
 from apps.ordering.models import Order, OrderStatusEvent
 from apps.promotions import contracts as promotions
+from apps.wallet import contracts as wallet
 
 TRANSITIONS: dict[str, frozenset[str]] = {
     "pending": frozenset({"confirmed", "cancelled"}),
@@ -74,6 +76,22 @@ def _stock_effects(order: Order, current: str, target: str) -> None:
         promotions.release(order.pk)
 
 
+def _wallet_effects(order: Order, current: str, target: str) -> None:
+    """Hold at checkout -> captured on confirm; released (pending) or refunded (later) on end."""
+    if order.wallet_amount <= 0 or order.user_id is None:
+        return
+    ref = f"order:{order.pk}"
+    if target == "confirmed":
+        wallet.capture(ref)
+    elif target in ("cancelled", "returned"):
+        if current == "pending":
+            wallet.release(ref)
+        else:
+            wallet.credit(
+                order.user_id, Money.of(order.wallet_amount), "refund", ref, f"refund:{ref}"
+            )
+
+
 def transition(
     order_id,
     target: str,
@@ -96,6 +114,7 @@ def transition(
         if target not in TRANSITIONS.get(current, ()):
             raise InvalidTransition(current, target)
         _stock_effects(order, current, target)
+        _wallet_effects(order, current, target)
         order.status = target
         if target == "delivered":
             order.payment_status = Order.PaymentStatus.PAID  # cash collected by the courier

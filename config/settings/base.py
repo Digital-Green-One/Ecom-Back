@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.cart.apps.CartConfig",
     "apps.ordering.apps.OrderingConfig",
     "apps.fulfillment.apps.FulfillmentConfig",
+    "apps.wallet.apps.WalletConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",

@@ -20,6 +20,9 @@ class CheckoutSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     coupon_code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
     payment_method = serializers.ChoiceField(choices=["cod"], default="cod")
+    use_wallet = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=0, required=False, allow_null=True, default=None
+    )
 
 
 class OrderLineSerializer(serializers.Serializer):
@@ -66,6 +69,7 @@ class OrderSerializer(serializers.Serializer):
     delivery_fee = serializers.DecimalField(max_digits=12, decimal_places=2)
     vat_total = serializers.DecimalField(max_digits=12, decimal_places=2)
     grand_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    wallet_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     coupon_code = serializers.CharField(allow_blank=True)
     cancel_reason = serializers.CharField(allow_blank=True)
     lines = OrderLineSerializer(many=True)

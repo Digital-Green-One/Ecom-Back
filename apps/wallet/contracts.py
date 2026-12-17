@@ -1,0 +1,43 @@
+"""Public surface of wallet for other modules (ordering at checkout, later payments/accounting).
+Amounts are `Money`; keys/references make every call safe to repeat."""
+
+import uuid
+from dataclasses import dataclass
+from decimal import Decimal
+
+from apps.kernel.money import Money
+from apps.wallet import services
+from apps.wallet.models import Wallet
+
+
+@dataclass(frozen=True)
+class WalletBalance:
+    balance: Decimal
+    held: Decimal
+    available: Decimal
+    currency: str
+
+
+def balance(user_id: uuid.UUID) -> WalletBalance:
+    w = Wallet.objects.filter(user_id=user_id).first()
+    if w is None:
+        return WalletBalance(Decimal("0.00"), Decimal("0.00"), Decimal("0.00"), "BDT")
+    return WalletBalance(w.balance, w.held, w.balance - w.held, w.currency)
+
+
+def hold(user_id: uuid.UUID, amount: Money, reference: str) -> None:
+    """Reserve funds; INSUFFICIENT_WALLET_BALANCE (409) when available is too low."""
+    services.hold(user_id, amount, reference)
+
+
+def capture(reference: str) -> None:
+    services.capture(reference)
+
+
+def release(reference: str) -> None:
+    services.release(reference)
+
+
+def credit(user_id: uuid.UUID, amount: Money, reason: str, reference: str, key: str) -> None:
+    """Add funds (refund, top-up). Idempotent by `key`."""
+    services.credit(user_id, amount, reason, reference, key)

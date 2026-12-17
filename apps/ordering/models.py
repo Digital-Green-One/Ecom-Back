@@ -53,6 +53,9 @@ class Order(VersionedModel):
     delivery_fee = models.DecimalField(max_digits=12, decimal_places=2)
     vat_total = models.DecimalField(max_digits=12, decimal_places=2)  # included in the prices
     grand_total = models.DecimalField(max_digits=12, decimal_places=2)
+    wallet_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0
+    )  # paid by wallet
     coupon_code = models.CharField(max_length=40, blank=True, default="")
     cancel_reason = models.CharField(max_length=255, blank=True, default="")
     placed_at = models.DateTimeField(auto_now_add=True)
@@ -76,6 +79,10 @@ class Order(VersionedModel):
             models.CheckConstraint(
                 condition=Q(grand_total=F("subtotal") - F("discount_total") + F("delivery_fee")),
                 name="order_grand_total_adds_up",
+            ),
+            models.CheckConstraint(
+                condition=Q(wallet_amount__gte=0, wallet_amount__lte=F("grand_total")),
+                name="order_wallet_amount_sane",
             ),
         ]
 
