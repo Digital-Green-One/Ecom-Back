@@ -572,6 +572,39 @@
         ],
         "type": "string"
       },
+      "CourierEnum": {
+        "description": "* `steadfast` - steadfast\n* `pathao` - pathao\n* `manual` - manual",
+        "enum": [
+          "steadfast",
+          "pathao",
+          "manual"
+        ],
+        "type": "string"
+      },
+      "Event": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "note",
+          "source",
+          "status"
+        ],
+        "type": "object"
+      },
       "FabricType": {
         "properties": {
           "created_at": {
@@ -747,6 +780,33 @@
           "password"
         ],
         "type": "object"
+      },
+      "ManualStatusRequest": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ManualStatusStatusEnum"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "ManualStatusStatusEnum": {
+        "description": "* `in_transit` - in_transit\n* `on_hold` - on_hold\n* `delivered` - delivered\n* `returned` - returned\n* `cancelled` - cancelled",
+        "enum": [
+          "in_transit",
+          "on_hold",
+          "delivered",
+          "returned",
+          "cancelled"
+        ],
+        "type": "string"
       },
       "Me": {
         "properties": {
@@ -1671,6 +1731,32 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/Review"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedShipmentList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Shipment"
             },
             "type": "array"
           }
@@ -2757,6 +2843,24 @@
         ],
         "type": "object"
       },
+      "RemittanceRequest": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "type": "object"
+      },
       "Review": {
         "properties": {
           "body": {
@@ -2818,6 +2922,138 @@
           "rating"
         ],
         "type": "object"
+      },
+      "Shipment": {
+        "properties": {
+          "cod_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "cod_collected": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "cod_remitted": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "consignment_id": {
+            "type": "string"
+          },
+          "courier": {
+            "$ref": "#/components/schemas/CourierEnum"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array"
+          },
+          "failure_reason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "recipient_address": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "recipient_phone": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatusEnum"
+          },
+          "tracking_code": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cod_amount",
+          "cod_collected",
+          "cod_remitted",
+          "consignment_id",
+          "courier",
+          "created_at",
+          "events",
+          "failure_reason",
+          "id",
+          "order_id",
+          "order_number",
+          "recipient_address",
+          "recipient_name",
+          "recipient_phone",
+          "status",
+          "tracking_code",
+          "updated_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ShipmentCreateRequest": {
+        "properties": {
+          "courier": {
+            "$ref": "#/components/schemas/CourierEnum"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tracking_code": {
+            "default": "",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "courier",
+          "order_id"
+        ],
+        "type": "object"
+      },
+      "ShipmentStatusEnum": {
+        "description": "* `pending` - pending\n* `booked` - booked\n* `in_transit` - in_transit\n* `on_hold` - on_hold\n* `delivered` - delivered\n* `returned` - returned\n* `cancelled` - cancelled\n* `failed` - failed",
+        "enum": [
+          "pending",
+          "booked",
+          "in_transit",
+          "on_hold",
+          "delivered",
+          "returned",
+          "cancelled",
+          "failed"
+        ],
+        "type": "string"
       },
       "StackingEnum": {
         "description": "* `exclusive` - exclusive\n* `highest` - highest\n* `cumulative` - cumulative",
@@ -3507,6 +3743,17 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "WebhookAck": {
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     },
@@ -8664,6 +8911,501 @@
         ]
       }
     },
+    "/api/v1/shipments": {
+      "get": {
+        "operationId": "shipments_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "* `pending` - pending\n* `booked` - booked\n* `in_transit` - in_transit\n* `on_hold` - on_hold\n* `delivered` - delivered\n* `returned` - returned\n* `cancelled` - cancelled\n* `failed` - failed",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "booked",
+                "in_transit",
+                "on_hold",
+                "delivered",
+                "returned",
+                "cancelled",
+                "failed"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedShipmentList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List shipments (customers: their own tracking; warehouse: own stores)",
+        "tags": [
+          "shipments"
+        ]
+      },
+      "post": {
+        "operationId": "shipments_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentCreateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SHIPMENT_NOT_FOUND, ORDER_NOT_FOUND, COURIER_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_PACKED, SHIPMENT_EXISTS, SHIPMENT_NOT_MANUAL, COD_REMITTANCE_EXCEEDS_COLLECTED"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "COURIER_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "COURIER_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Ship a packed order with Steadfast, Pathao or manually",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/v1/shipments/{id}": {
+      "get": {
+        "operationId": "shipments_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SHIPMENT_NOT_FOUND, ORDER_NOT_FOUND, COURIER_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a shipment with its tracking history (404 outside your scope)",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/v1/shipments/{id}/cod-remittance": {
+      "post": {
+        "operationId": "shipments_record_remittance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemittanceRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RemittanceRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RemittanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SHIPMENT_NOT_FOUND, ORDER_NOT_FOUND, COURIER_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_PACKED, SHIPMENT_EXISTS, SHIPMENT_NOT_MANUAL, COD_REMITTANCE_EXCEEDS_COLLECTED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record COD cash the courier paid out to the shop",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/v1/shipments/{id}/status": {
+      "post": {
+        "operationId": "shipments_set_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualStatusRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualStatusRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SHIPMENT_NOT_FOUND, ORDER_NOT_FOUND, COURIER_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_PACKED, SHIPMENT_EXISTS, SHIPMENT_NOT_MANUAL, COD_REMITTANCE_EXCEEDS_COLLECTED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update a manual shipment's status (courier shipments follow the courier)",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
     "/api/v1/stock/adjustments": {
       "post": {
         "description": "GET for readers; idempotent POST for stock writers.",
@@ -12439,6 +13181,80 @@
         "summary": "Append a price (history is never edited)",
         "tags": [
           "variants"
+        ]
+      }
+    },
+    "/api/v1/webhooks/couriers/{courier}": {
+      "post": {
+        "description": "Courier status callbacks. Secret in a header; replays are acknowledged and ignored.",
+        "operationId": "courier_webhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "courier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SHIPMENT_NOT_FOUND, ORDER_NOT_FOUND, COURIER_NOT_FOUND"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Receive a courier status webhook (shared-secret authenticated, idempotent)",
+        "tags": [
+          "webhooks"
         ]
       }
     }

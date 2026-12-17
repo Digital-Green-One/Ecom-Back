@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "apps.promotions.apps.PromotionsConfig",
     "apps.cart.apps.CartConfig",
     "apps.ordering.apps.OrderingConfig",
+    "apps.fulfillment.apps.FulfillmentConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -68,6 +69,21 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 ORDERING_DELIVERY_FEE = env("ORDERING_DELIVERY_FEE", default="100.00")
 ORDERING_FREE_DELIVERY_THRESHOLD = env("ORDERING_FREE_DELIVERY_THRESHOLD", default="0.00")
 ORDERING_RESERVATION_TTL_HOURS = int(env("ORDERING_RESERVATION_TTL_HOURS", default="72"))
+
+# Fulfillment couriers. Credentials come from the environment only; a blank value means the
+# courier is not configured (booking fails with COURIER_NOT_CONFIGURED, webhooks are rejected).
+STEADFAST_BASE_URL = env("STEADFAST_BASE_URL", default="https://portal.packzy.com/api/v1")
+STEADFAST_API_KEY = env("STEADFAST_API_KEY", default="")
+STEADFAST_SECRET_KEY = env("STEADFAST_SECRET_KEY", default="")
+STEADFAST_WEBHOOK_TOKEN = env("STEADFAST_WEBHOOK_TOKEN", default="")
+PATHAO_BASE_URL = env("PATHAO_BASE_URL", default="https://api-hermes.pathao.com")
+PATHAO_CLIENT_ID = env("PATHAO_CLIENT_ID", default="")
+PATHAO_CLIENT_SECRET = env("PATHAO_CLIENT_SECRET", default="")
+PATHAO_USERNAME = env("PATHAO_USERNAME", default="")
+PATHAO_PASSWORD = env("PATHAO_PASSWORD", default="")
+PATHAO_STORE_ID = env("PATHAO_STORE_ID", default="")
+PATHAO_WEBHOOK_SECRET = env("PATHAO_WEBHOOK_SECRET", default="")
+COURIER_HTTP_TIMEOUT_SECONDS = int(env("COURIER_HTTP_TIMEOUT_SECONDS", default="15"))
 
 REDIS_URL = env("REDIS_URL", default="")
 
