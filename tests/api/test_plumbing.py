@@ -283,3 +283,18 @@ def test_pagination_class_settings():
 def test_api_error_extra_is_merged_into_problem_body(client):
     body = _assert_problem(client.get("/api/v1/_t/conflict-extra"), 409, "X_EXTRA")
     assert body["variant_ids"] == ["a", "b"]
+
+
+def test_django_validation_error_maps_to_400_validation_error():
+    from django.core.exceptions import ValidationError
+
+    from apps.kernel.api.exceptions import _classify
+
+    code, status, _, extra = _classify(ValidationError({"name": ["bad"]}))
+    assert (code, status, extra) == ("VALIDATION_ERROR", 400, {"errors": {"name": ["bad"]}})
+    code, status, _, extra = _classify(ValidationError("nope"))
+    assert (code, status, extra) == (
+        "VALIDATION_ERROR",
+        400,
+        {"errors": {"non_field_errors": ["nope"]}},
+    )

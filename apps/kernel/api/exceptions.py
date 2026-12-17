@@ -9,6 +9,7 @@ from http import HTTPStatus
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import RequestDataTooBig
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404, HttpRequest, JsonResponse
 from django.views.defaults import server_error as django_server_error
 from rest_framework import exceptions as drf
@@ -61,6 +62,12 @@ def _classify(exc: Exception) -> tuple[str, int, str, dict]:
         return exc.code, exc.status, exc.detail, exc.extra
     if isinstance(exc, StaleVersion):
         return "VERSION_CONFLICT", 412, "The resource was modified by someone else.", {}
+    if isinstance(exc, DjangoValidationError):
+        # Domain/model validation raised by services: same shape as serializer errors.
+        errors = (
+            exc.message_dict if hasattr(exc, "error_dict") else {"non_field_errors": exc.messages}
+        )
+        return "VALIDATION_ERROR", 400, "Request validation failed.", {"errors": _plain(errors)}
     if isinstance(exc, drf.ValidationError):
         errors = _plain(exc.detail)
         if not isinstance(errors, dict):
