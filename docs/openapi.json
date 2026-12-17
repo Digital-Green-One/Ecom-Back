@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "BarcodeVariant": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "barcode": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "price": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "nullable": true
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "product_status": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "tax_percent": {
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attributes",
+          "barcode",
+          "color",
+          "is_active",
+          "price",
+          "product_id",
+          "product_name",
+          "product_status",
+          "size",
+          "sku",
+          "tax_percent",
+          "variant_id"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "properties": {
           "created_at": {
@@ -257,14 +320,6 @@
         ],
         "type": "string"
       },
-      "KindEnum": {
-        "description": "* `customer` - customer\n* `staff` - staff",
-        "enum": [
-          "customer",
-          "staff"
-        ],
-        "type": "string"
-      },
       "LoginRequest": {
         "properties": {
           "mobile": {
@@ -297,7 +352,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/KindEnum"
+            "$ref": "#/components/schemas/MeKindEnum"
           },
           "locale": {
             "type": "string"
@@ -327,6 +382,115 @@
           "mobile",
           "roles",
           "store_ids"
+        ],
+        "type": "object"
+      },
+      "MeKindEnum": {
+        "description": "* `customer` - customer\n* `staff` - staff",
+        "enum": [
+          "customer",
+          "staff"
+        ],
+        "type": "string"
+      },
+      "Media": {
+        "properties": {
+          "alt_text": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "product": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "variant": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "alt_text",
+          "id",
+          "is_primary",
+          "kind",
+          "product",
+          "sort_order",
+          "url",
+          "variant"
+        ],
+        "type": "object"
+      },
+      "MediaInputKindEnum": {
+        "description": "* `image` - image\n* `video` - video",
+        "enum": [
+          "image",
+          "video"
+        ],
+        "type": "string"
+      },
+      "MediaInputRequest": {
+        "properties": {
+          "alt_text": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaInputKindEnum"
+          },
+          "sort_order": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "variant": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "Money": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
         ],
         "type": "object"
       },
@@ -399,6 +563,58 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/FabricType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedPriceList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedProductListList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ProductList"
             },
             "type": "array"
           }
@@ -523,6 +739,67 @@
         },
         "type": "object"
       },
+      "PatchedProductUpdateRequest": {
+        "description": "PATCH body (partial). `slug`, `product_code` and `status` are not editable here.",
+        "properties": {
+          "brand": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fabric_type": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "seo_description": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_keywords": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "seo_title": {
+            "maxLength": 70,
+            "type": "string"
+          },
+          "style": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "tax_rate": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "video_url": {
+            "oneOf": [
+              {
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "PatchedStyleRequest": {
         "properties": {
           "display_order": {
@@ -568,6 +845,84 @@
         },
         "type": "object"
       },
+      "PatchedVariantUpdateRequest": {
+        "description": "PATCH body: `sku` and `barcode` are read-only after creation (ignored if sent).",
+        "properties": {
+          "attributes": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "color": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_customizable": {
+            "type": "boolean"
+          },
+          "size": {
+            "maxLength": 50,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Price": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "effective_from",
+          "id",
+          "variant"
+        ],
+        "type": "object"
+      },
+      "PriceInputRequest": {
+        "properties": {
+          "amount": {
+            "description": "Tax-inclusive, BDT.",
+            "format": "decimal",
+            "pattern": "^-?\\d{0,13}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "effective_from": {
+            "description": "Defaults to now; a future time schedules the price.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "description": "RFC 7807 problem details, served as application/problem+json on errors.",
         "properties": {
@@ -604,6 +959,264 @@
           "code",
           "detail",
           "request_id"
+        ],
+        "type": "object"
+      },
+      "Product": {
+        "properties": {
+          "archived_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "brand": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fabric_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              }
+            ],
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/Media"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "product_code": {
+            "type": "string"
+          },
+          "seo_description": {
+            "type": "string"
+          },
+          "seo_keywords": {
+            "type": "string"
+          },
+          "seo_title": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "style": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              }
+            ],
+            "nullable": true
+          },
+          "tax_rate": {
+            "$ref": "#/components/schemas/TaxRef"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            },
+            "type": "array"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "video_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "archived_at",
+          "brand",
+          "category",
+          "created_at",
+          "description",
+          "fabric_type",
+          "id",
+          "media",
+          "name",
+          "product_code",
+          "seo_description",
+          "seo_keywords",
+          "seo_title",
+          "slug",
+          "status",
+          "style",
+          "tax_rate",
+          "updated_at",
+          "variants",
+          "version",
+          "video_url"
+        ],
+        "type": "object"
+      },
+      "ProductCreateRequest": {
+        "description": "Fields common to create and update. Master references must be active.",
+        "properties": {
+          "brand": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "category": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "fabric_type": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "seo_description": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_keywords": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "seo_title": {
+            "maxLength": 70,
+            "type": "string"
+          },
+          "style": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "tax_rate": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantInputRequest"
+            },
+            "type": "array"
+          },
+          "video_url": {
+            "oneOf": [
+              {
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "brand",
+          "category",
+          "name",
+          "tax_rate"
+        ],
+        "type": "object"
+      },
+      "ProductList": {
+        "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "description": "Lowest current price of active variants.",
+            "nullable": true
+          },
+          "primary_image": {
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "product_code": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "category",
+          "created_at",
+          "id",
+          "name",
+          "price",
+          "primary_image",
+          "product_code",
+          "slug",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Ref": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -826,6 +1439,26 @@
         ],
         "type": "object"
       },
+      "TaxRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percent"
+        ],
+        "type": "object"
+      },
       "TokenPair": {
         "properties": {
           "access": {
@@ -844,6 +1477,98 @@
           "expires_in",
           "refresh"
         ],
+        "type": "object"
+      },
+      "Variant": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "barcode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_customizable": {
+            "type": "boolean"
+          },
+          "price": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "nullable": true
+          },
+          "product": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attributes",
+          "barcode",
+          "color",
+          "id",
+          "is_active",
+          "is_customizable",
+          "price",
+          "product",
+          "size",
+          "sku",
+          "version"
+        ],
+        "type": "object"
+      },
+      "VariantInputRequest": {
+        "description": "Create body; `sku` and `barcode` are generated when omitted and never change afterwards.",
+        "properties": {
+          "attributes": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "barcode": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_customizable": {
+            "type": "boolean"
+          },
+          "size": {
+            "maxLength": 50,
+            "type": "string"
+          },
+          "sku": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
         "type": "object"
       }
     },
@@ -1158,6 +1883,72 @@
         "summary": "Register a customer account (does not log in)",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/barcodes/{code}": {
+      "get": {
+        "operationId": "barcodes_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeVariant"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Resolve a barcode to its variant (staff only)",
+        "tags": [
+          "barcodes"
         ]
       }
     },
@@ -3074,6 +3865,1273 @@
         ]
       }
     },
+    "/api/v1/media/{id}/remove": {
+      "post": {
+        "operationId": "media_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove media (hard delete; media is the only deletable catalog data)",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/media/{id}/set-primary": {
+      "post": {
+        "operationId": "media_set_primary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Make this media the product's primary image",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "description": "Public callers see `active` products only. Staff may pass `status` and `include_archived`. `price` is the lowest current default-list price among active variants; `in_stock` is accepted and ignored until inventory is wired in.",
+        "operationId": "products_list",
+        "parameters": [
+          {
+            "description": "Comma list of ids.",
+            "in": "query",
+            "name": "brand",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma list of ids.",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "color",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Accepted; ignored until inventory is wired in.",
+            "in": "query",
+            "name": "in_stock",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Staff only.",
+            "in": "query",
+            "name": "include_archived",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_price",
+            "schema": {
+              "format": "decimal",
+              "pattern": "^-?\\d{0,13}(?:\\.\\d{0,2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_price",
+            "schema": {
+              "format": "decimal",
+              "pattern": "^-?\\d{0,13}(?:\\.\\d{0,2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "* `name` - name\n* `-name` - -name\n* `created_at` - created_at\n* `-created_at` - -created_at\n* `price` - price\n* `-price` - -price",
+            "in": "query",
+            "name": "ordering",
+            "schema": {
+              "enum": [
+                "name",
+                "-name",
+                "created_at",
+                "-created_at",
+                "price",
+                "-price"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Name, slug, product code, variant SKU or barcode contains.",
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Staff only.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma list of ids.",
+            "in": "query",
+            "name": "style",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedProductListList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "List products",
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "description": "Public reads, manager/admin writes; subclasses override `write_permission`.",
+        "operationId": "products_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A conflict: PRODUCT_NOT_PUBLISHABLE, PRICE_CONFLICT, SKU_CONFLICT, BARCODE_CONFLICT, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a draft product (optionally with variants) atomically",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/archive": {
+      "post": {
+        "operationId": "products_archive",
+        "parameters": [
+          {
+            "description": "The `version` being edited, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A conflict: PRODUCT_NOT_PUBLISHABLE, PRICE_CONFLICT, SKU_CONFLICT, BARCODE_CONFLICT, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Archive a product and deactivate its variants",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/media": {
+      "post": {
+        "operationId": "products_media_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Attach media; a new primary demotes the old one",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/publish": {
+      "post": {
+        "operationId": "products_publish",
+        "parameters": [
+          {
+            "description": "The `version` being edited, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A conflict: PRODUCT_NOT_PUBLISHABLE, PRICE_CONFLICT, SKU_CONFLICT, BARCODE_CONFLICT, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Publish a product (needs an active, priced variant)",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{id}/variants": {
+      "post": {
+        "operationId": "products_variants_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantInputRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Variant"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A conflict: PRODUCT_NOT_PUBLISHABLE, PRICE_CONFLICT, SKU_CONFLICT, BARCODE_CONFLICT, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add a variant (SKU and barcode are generated unless given)",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{ref}": {
+      "get": {
+        "description": "Public reads, manager/admin writes; subclasses override `write_permission`.",
+        "operationId": "products_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Get a product by id or slug",
+        "tags": [
+          "products"
+        ]
+      },
+      "patch": {
+        "description": "Public reads, manager/admin writes; subclasses override `write_permission`.",
+        "operationId": "products_update",
+        "parameters": [
+          {
+            "description": "The `version` being edited, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProductUpdateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProductUpdateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProductUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a product (partial; code, slug and status are not editable here)",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/styles": {
       "get": {
         "description": "Public callers see active rows only; staff may pass `include_inactive`.",
@@ -4297,6 +6355,388 @@
         "summary": "Deactivate a tax_rate (masters are never deleted)",
         "tags": [
           "tax-rates"
+        ]
+      }
+    },
+    "/api/v1/variants/{id}": {
+      "patch": {
+        "operationId": "variants_update",
+        "parameters": [
+          {
+            "description": "The `version` being edited, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedVariantUpdateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedVariantUpdateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedVariantUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Variant"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a variant (SKU and barcode are read-only)",
+        "tags": [
+          "variants"
+        ]
+      }
+    },
+    "/api/v1/variants/{id}/prices": {
+      "get": {
+        "description": "`GET` the price history (staff readers); `POST` appends a price (manager/admin).",
+        "operationId": "variants_prices_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedPriceList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Price history of a variant, newest first",
+        "tags": [
+          "variants"
+        ]
+      },
+      "post": {
+        "description": "`GET` the price history (staff readers); `POST` appends a price (manager/admin).",
+        "operationId": "variants_prices_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 128 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Price"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND (or PRODUCT_NOT_FOUND, VARIANT_NOT_FOUND, MEDIA_NOT_FOUND, BARCODE_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A conflict: PRODUCT_NOT_PUBLISHABLE, PRICE_CONFLICT, SKU_CONFLICT, BARCODE_CONFLICT, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Append a price (history is never edited)",
+        "tags": [
+          "variants"
         ]
       }
     }

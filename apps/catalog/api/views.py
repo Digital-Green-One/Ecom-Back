@@ -10,11 +10,13 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import SAFE_METHODS, AllowAny
 from rest_framework.response import Response
 
-from apps.catalog import masters, selectors
+from apps.catalog import masters, pricing, publishing, selectors, services
 from apps.catalog.api import filters, serializers
 from apps.catalog.api.pagination import CatalogCursorPagination
 from apps.kernel.api.concurrency import etag, require_if_match
+from apps.kernel.api.idempotency import IdempotentMixin
 from apps.kernel.api.permissions import RolePermission
+from apps.kernel.money import Money
 
 WRITERS = RolePermission.for_roles("manager", "admin")
 BARCODE_READERS = RolePermission.for_roles("manager", "admin", "warehouse", "cashier")
@@ -189,3 +191,316 @@ def build_master_views(spec: selectors.MasterSpec):
 
     Deactivate.post = deactivate
     return ListCreate, Detail, Deactivate
+
+
+# --- products ---------------------------------------------------------------------------------
+
+PRODUCT_ORDER_FIELDS = {"name": "name", "created_at": "created_at", "price": "price_sort"}
+
+
+def _product_ordering(value: str | None) -> tuple[str, ...]:
+    if not value:
+        return ("name",)
+    descending = value.startswith("-")
+    field = PRODUCT_ORDER_FIELDS[value.lstrip("-")]
+    return (f"-{field}" if descending else field,)
+
+
+def product_response(product_id, http_status: int = status.HTTP_200_OK) -> Response:
+    product = selectors.get_product(product_id, staff=True)
+    return versioned(serializers.ProductSerializer(product).data, product.version, http_status)
+
+
+class ProductListCreateView(CatalogView):
+    serializer_class = serializers.ProductSerializer
+
+    @extend_schema(
+        operation_id="products_list",
+        summary="List products",
+        description=(
+            "Public callers see `active` products only. Staff may pass `status` and "
+            "`include_archived`. `price` is the lowest current default-list price among active "
+            "variants; `in_stock` is accepted and ignored until inventory is wired in."
+        ),
+        parameters=[serializers.ProductQuerySerializer],
+        responses={200: serializers.ProductListSerializer(many=True), **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        params = filters.parse_query(request, serializers.ProductQuerySerializer)
+        staff = filters.require_staff_params(request, ("status", "include_archived"))
+        self.resolved_ordering = _product_ordering(params.get("ordering"))
+        queryset = selectors.list_products(
+            staff=staff,
+            statuses=params.get("status", ()),
+            include_archived=params.get("include_archived", False),
+            category_ids=params.get("category", ()),
+            brand_ids=params.get("brand", ()),
+            style_ids=params.get("style", ()),
+            colors=params.get("color", ()),
+            sizes=params.get("size", ()),
+            min_price=params.get("min_price"),
+            max_price=params.get("max_price"),
+            variant_ids=(filters.in_stock_variant_ids(None) if params.get("in_stock") else None),
+            search=params.get("search", ""),
+        )
+        page = self.paginate_queryset(queryset)
+        return self.get_paginated_response(serializers.ProductListSerializer(page, many=True).data)
+
+    @extend_schema(
+        operation_id="products_create",
+        summary="Create a draft product (optionally with variants) atomically",
+        request=serializers.ProductCreateSerializer,
+        parameters=[ETAG],
+        responses={201: serializers.ProductSerializer, **problems(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        serializer = serializers.ProductCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        variants = [dict(v) for v in data.pop("variants", [])]
+        product = services.create_product(data, variants)
+        return product_response(product.pk, status.HTTP_201_CREATED)
+
+
+class ProductDetailView(CatalogView):
+    pagination_class = None
+    serializer_class = serializers.ProductSerializer
+
+    @extend_schema(
+        operation_id="products_retrieve",
+        summary="Get a product by id or slug",
+        responses={200: serializers.ProductSerializer, **problems(404)},
+        parameters=[ETAG, OpenApiParameter("ref", OpenApiTypes.STR, OpenApiParameter.PATH)],
+    )
+    def get(self, request, ref):
+        product = selectors.get_product(ref, staff=filters.is_staff_reader(request))
+        return versioned(serializers.ProductSerializer(product).data, product.version)
+
+    @extend_schema(
+        operation_id="products_update",
+        summary="Edit a product (partial; code, slug and status are not editable here)",
+        request=serializers.ProductUpdateSerializer,
+        parameters=[
+            IF_MATCH,
+            ETAG,
+            OpenApiParameter("ref", OpenApiTypes.STR, OpenApiParameter.PATH),
+        ],
+        responses={200: serializers.ProductSerializer, **problems(400, 401, 403, 404, 412, 428)},
+    )
+    def patch(self, request, ref):
+        version = require_if_match(request)
+        serializer = serializers.ProductUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        product = selectors.get_product(ref, staff=True)
+        services.update_product(product.pk, version, dict(serializer.validated_data))
+        return product_response(product.pk)
+
+
+class ProductCommandView(StaffWriteView):
+    serializer_class = serializers.ProductSerializer
+    command = staticmethod(publishing.publish_product)
+
+    def post(self, request, pk):
+        version = require_if_match(request)
+        selectors.get_product(pk, staff=True)  # 404 before 412
+        self.command(pk, version)
+        return product_response(pk)
+
+
+class ProductPublishView(ProductCommandView):
+    command = staticmethod(publishing.publish_product)
+
+    @extend_schema(
+        operation_id="products_publish",
+        summary="Publish a product (needs an active, priced variant)",
+        request=None,
+        parameters=[IF_MATCH, ETAG],
+        responses={200: serializers.ProductSerializer, **problems(401, 403, 404, 409, 412, 428)},
+    )
+    def post(self, request, pk):
+        return super().post(request, pk)
+
+
+class ProductArchiveView(ProductCommandView):
+    command = staticmethod(publishing.archive_product)
+
+    @extend_schema(
+        operation_id="products_archive",
+        summary="Archive a product and deactivate its variants",
+        request=None,
+        parameters=[IF_MATCH, ETAG],
+        responses={200: serializers.ProductSerializer, **problems(401, 403, 404, 409, 412, 428)},
+    )
+    def post(self, request, pk):
+        return super().post(request, pk)
+
+
+# --- variants ---------------------------------------------------------------------------------
+
+
+def variant_response(variant_id, http_status: int = status.HTTP_200_OK) -> Response:
+    variant = selectors.get_variant(variant_id)
+    prices = selectors.prices_for([variant])
+    data = serializers.VariantSerializer(variant, context={"prices": prices}).data
+    return versioned(data, variant.version, http_status)
+
+
+class ProductVariantCreateView(StaffWriteView):
+    serializer_class = serializers.VariantSerializer
+
+    @extend_schema(
+        operation_id="products_variants_create",
+        summary="Add a variant (SKU and barcode are generated unless given)",
+        request=serializers.VariantInputSerializer,
+        parameters=[ETAG],
+        responses={201: serializers.VariantSerializer, **problems(400, 401, 403, 404, 409)},
+    )
+    def post(self, request, pk):
+        serializer = serializers.VariantInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        variant = services.add_variant(pk, dict(serializer.validated_data))
+        return variant_response(variant.pk, status.HTTP_201_CREATED)
+
+
+class VariantDetailView(StaffWriteView):
+    serializer_class = serializers.VariantSerializer
+
+    @extend_schema(
+        operation_id="variants_update",
+        summary="Edit a variant (SKU and barcode are read-only)",
+        request=serializers.VariantUpdateSerializer,
+        parameters=[IF_MATCH, ETAG],
+        responses={200: serializers.VariantSerializer, **problems(400, 401, 403, 404, 412, 428)},
+    )
+    def patch(self, request, pk):
+        version = require_if_match(request)
+        serializer = serializers.VariantUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        services.update_variant(pk, version, dict(serializer.validated_data))
+        return variant_response(pk)
+
+
+class VariantPriceView(IdempotentMixin, CatalogView):
+    """`GET` the price history (staff readers); `POST` appends a price (manager/admin)."""
+
+    serializer_class = serializers.PriceSerializer
+    allow_anonymous = False
+
+    def get_permissions(self):
+        if self.request.method in SAFE_METHODS:
+            return [STAFF_READERS()]
+        return [WRITERS()]
+
+    @extend_schema(
+        operation_id="variants_prices_list",
+        summary="Price history of a variant, newest first",
+        responses={200: serializers.PriceSerializer(many=True), **problems(401, 403, 404)},
+    )
+    def get(self, request, pk):
+        self.resolved_ordering = ("-effective_from",)
+        page = self.paginate_queryset(selectors.price_history(pk))
+        return self.get_paginated_response(serializers.PriceSerializer(page, many=True).data)
+
+    @extend_schema(
+        operation_id="variants_prices_create",
+        summary="Append a price (history is never edited)",
+        request=serializers.PriceInputSerializer,
+        parameters=[IDEMPOTENCY_KEY],
+        responses={201: serializers.PriceSerializer, **problems(400, 401, 403, 404, 409)},
+    )
+    def post(self, request, pk):
+        return super().post(request, pk)
+
+    def handle_idempotent(self, request):
+        serializer = serializers.PriceInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        price = pricing.set_price(
+            self.kwargs["pk"],
+            Money.of(data["amount"]),
+            data.get("effective_from"),
+        )
+        return Response(serializers.PriceSerializer(price).data, status=status.HTTP_201_CREATED)
+
+
+# --- media ------------------------------------------------------------------------------------
+
+
+class ProductMediaCreateView(StaffWriteView):
+    serializer_class = serializers.MediaSerializer
+
+    @extend_schema(
+        operation_id="products_media_create",
+        summary="Attach media; a new primary demotes the old one",
+        request=serializers.MediaInputSerializer,
+        responses={201: serializers.MediaSerializer, **problems(400, 401, 403, 404)},
+    )
+    def post(self, request, pk):
+        serializer = serializers.MediaInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        media = services.add_media(pk, **data)
+        return Response(serializers.MediaSerializer(media).data, status=status.HTTP_201_CREATED)
+
+
+class MediaSetPrimaryView(StaffWriteView):
+    serializer_class = serializers.MediaSerializer
+
+    @extend_schema(
+        operation_id="media_set_primary",
+        summary="Make this media the product's primary image",
+        request=None,
+        responses={200: serializers.MediaSerializer, **problems(400, 401, 403, 404)},
+    )
+    def post(self, request, pk):
+        media = services.set_primary_media(pk)
+        return Response(serializers.MediaSerializer(media).data)
+
+
+class MediaRemoveView(StaffWriteView):
+    serializer_class = serializers.MediaSerializer
+
+    @extend_schema(
+        operation_id="media_remove",
+        summary="Remove media (hard delete; media is the only deletable catalog data)",
+        request=None,
+        responses={204: OpenApiResponse(description="Removed."), **problems(401, 403, 404)},
+    )
+    def post(self, request, pk):
+        services.remove_media(pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# --- barcode lookup ---------------------------------------------------------------------------
+
+
+class BarcodeLookupView(GenericAPIView):
+    permission_classes = [BARCODE_READERS]
+    serializer_class = serializers.BarcodeVariantSerializer
+    pagination_class = None
+
+    @extend_schema(
+        operation_id="barcodes_retrieve",
+        summary="Resolve a barcode to its variant (staff only)",
+        responses={200: serializers.BarcodeVariantSerializer, **problems(401, 403, 404)},
+    )
+    def get(self, request, code):
+        variant = selectors.variant_by_barcode(code)
+        if variant is None:
+            raise selectors.BarcodeNotFound(f"no variant has barcode {code!r}")
+        price = selectors.prices_for([variant]).get(variant.pk)
+        data = {
+            "variant_id": variant.pk,
+            "product_id": variant.product_id,
+            "product_name": variant.product.name,
+            "product_status": variant.product.status,
+            "sku": variant.sku,
+            "barcode": variant.barcode,
+            "color": variant.color,
+            "size": variant.size,
+            "attributes": variant.attributes,
+            "is_active": variant.is_active,
+            "tax_percent": str(variant.product.tax_rate.percent),
+            "price": serializers.money_dict(price.amount, price.currency) if price else None,
+        }
+        return Response(serializers.BarcodeVariantSerializer(data).data)

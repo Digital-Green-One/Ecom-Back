@@ -3,19 +3,36 @@
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
 
 from django.db.models import (
+    DecimalField,
+    Exists,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
     QuerySet,
+    Subquery,
+    Value,
 )
+from django.db.models.functions import Coalesce
+from django.utils import timezone
 
+from apps.catalog import pricing
 from apps.catalog.models import (
     Brand,
     Category,
     FabricType,
+    Price,
+    Product,
+    ProductMedia,
     ProductVariant,
     Style,
     TaxRate,
 )
+from apps.catalog.services import ProductNotFound
 from apps.kernel.errors import ApiError
 from apps.kernel.models import VersionedModel
 
@@ -106,6 +123,161 @@ def get_master(spec: MasterSpec, pk, *, include_inactive: bool) -> VersionedMode
     found = queryset.first()
     if found is None:
         raise NotFound(f"{spec.entity_type} {pk} does not exist")
+    return found
+
+
+# --- products ---------------------------------------------------------------------------------
+
+PRICE_SORT_SENTINEL = Decimal("999999999999")  # unpriced products sort after every real price
+
+
+def _current_price_subquery(at: datetime):
+    latest = (
+        Price.objects.filter(
+            price_list_id=OuterRef("price_list_id"),
+            variant_id=OuterRef("variant_id"),
+            effective_from__lte=at,
+        )
+        .order_by("-effective_from")
+        .values("effective_from")[:1]
+    )
+    return Subquery(
+        Price.objects.filter(
+            variant__product_id=OuterRef("pk"),
+            variant__is_active=True,
+            price_list__is_default=True,
+            effective_from__lte=at,
+            effective_from=Subquery(latest),
+        )
+        .order_by("amount")
+        .values("amount")[:1],
+        output_field=DecimalField(max_digits=19, decimal_places=4),
+    )
+
+
+def list_products(
+    *,
+    staff: bool,
+    statuses: Iterable[str] = (),
+    include_archived: bool = False,
+    category_ids: Iterable[uuid.UUID] = (),
+    brand_ids: Iterable[uuid.UUID] = (),
+    style_ids: Iterable[uuid.UUID] = (),
+    colors: Iterable[str] = (),
+    sizes: Iterable[str] = (),
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
+    variant_ids: Iterable[uuid.UUID] | None = None,
+    search: str = "",
+) -> QuerySet:
+    """Product rows with `price_amount` (lowest current default-list price of active variants),
+    `price_sort` and `primary_image_url` annotated: a constant number of queries for any page."""
+    statuses, categories = list(statuses), list(category_ids)
+    queryset = Product.objects.select_related("brand", "category").annotate(
+        price_amount=_current_price_subquery(timezone.now()),
+        primary_image_url=Subquery(
+            ProductMedia.objects.filter(
+                product_id=OuterRef("pk"), is_primary=True, variant__isnull=True
+            ).values("url")[:1]
+        ),
+    )
+    queryset = queryset.annotate(
+        price_sort=Coalesce(
+            F("price_amount"),
+            Value(PRICE_SORT_SENTINEL),
+            output_field=DecimalField(max_digits=19, decimal_places=4),
+        )
+    )
+    if not staff:
+        queryset = queryset.filter(status=Product.Status.ACTIVE)
+    elif statuses:
+        queryset = queryset.filter(status__in=statuses)
+    elif not include_archived:
+        queryset = queryset.exclude(status=Product.Status.ARCHIVED)
+    if categories:  # a root category also matches its children
+        queryset = queryset.filter(
+            Q(category_id__in=categories) | Q(category__parent_id__in=categories)
+        )
+    if brand_ids := list(brand_ids):
+        queryset = queryset.filter(brand_id__in=brand_ids)
+    if style_ids := list(style_ids):
+        queryset = queryset.filter(style_id__in=style_ids)
+    if colors := list(colors):
+        queryset = queryset.filter(Exists(_variants(staff).filter(color__in=colors)))
+    if sizes := list(sizes):
+        queryset = queryset.filter(Exists(_variants(staff).filter(size__in=sizes)))
+    if min_price is not None:
+        queryset = queryset.filter(price_amount__gte=min_price)
+    if max_price is not None:
+        queryset = queryset.filter(price_amount__lte=max_price)
+    if variant_ids is not None:
+        queryset = queryset.filter(Exists(_variants(staff).filter(pk__in=list(variant_ids))))
+    if search:
+        queryset = queryset.filter(
+            Q(name__icontains=search)
+            | Q(slug__icontains=search)
+            | Q(product_code__icontains=search)
+            | Exists(
+                _variants(staff).filter(Q(sku__icontains=search) | Q(barcode__icontains=search))
+            )
+        )
+    return queryset.order_by("name", "id")
+
+
+def _variants(staff: bool) -> QuerySet:
+    queryset = ProductVariant.objects.filter(product_id=OuterRef("pk"))
+    return queryset if staff else queryset.filter(is_active=True)
+
+
+def get_product(ref, *, staff: bool) -> Product:
+    """A product by UUID or slug with variants, media and master refs loaded.
+
+    Non-staff only see `active` products (a draft or archived one is 404, never 403).
+    """
+    try:
+        lookup = Q(pk=ref if isinstance(ref, uuid.UUID) else uuid.UUID(str(ref)))
+    except ValueError:
+        lookup = Q(slug=str(ref))
+    variants = ProductVariant.objects.order_by("created_at", "id")
+    if not staff:
+        variants = variants.filter(is_active=True)
+    queryset = (
+        Product.objects.filter(lookup)
+        .select_related("brand", "category", "style", "fabric_type", "tax_rate")
+        .prefetch_related(Prefetch("variants", queryset=variants), "media")
+    )
+    if not staff:
+        queryset = queryset.filter(status=Product.Status.ACTIVE)
+    product = queryset.first()
+    if product is None:
+        raise ProductNotFound(f"product {ref} does not exist")
+    return product
+
+
+def prices_for(variants: Iterable[ProductVariant]) -> dict:
+    """Current default-list price per variant id in one query (see `pricing.current_prices`)."""
+    return pricing.current_prices([v.pk for v in variants])
+
+
+def get_variant(variant_id) -> ProductVariant:
+    found = ProductVariant.objects.filter(pk=variant_id).select_related("product").first()
+    if found is None:
+        raise VariantNotFound(f"variant {variant_id} does not exist")
+    return found
+
+
+def price_history(variant_id) -> QuerySet:
+    """Every price of the variant on the default list, newest first (404 if no such variant)."""
+    get_variant(variant_id)
+    return Price.objects.filter(variant_id=variant_id, price_list__is_default=True).order_by(
+        "-effective_from", "id"
+    )
+
+
+def get_media(media_id) -> ProductMedia:
+    found = ProductMedia.objects.filter(pk=media_id).first()
+    if found is None:
+        raise MediaNotFound(f"media {media_id} does not exist")
     return found
 
 

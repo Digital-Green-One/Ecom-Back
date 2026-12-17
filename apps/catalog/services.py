@@ -305,6 +305,19 @@ def set_primary_media(media_id) -> ProductMedia:
     return media
 
 
+def remove_media(media_id) -> None:
+    """Hard-delete one media row (media is the only catalog data that may be deleted)."""
+    with transaction.atomic():
+        try:
+            media = ProductMedia.objects.get(pk=media_id)
+        except ProductMedia.DoesNotExist:
+            raise ApiError("MEDIA_NOT_FOUND", 404, f"media {media_id} does not exist") from None
+        _get_product(media.product_id, lock=True)  # serialises with primary changes
+        before = _media(media)
+        media.delete()
+        audit.record("catalog.media.removed", "product_media", str(media_id), before=before)
+
+
 def _demote_primary(product_id) -> None:
     ProductMedia.objects.filter(
         product_id=product_id, variant__isnull=True, is_primary=True

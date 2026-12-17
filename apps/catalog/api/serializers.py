@@ -2,10 +2,12 @@
 
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from apps.catalog import selectors
-from apps.catalog.api.filters import UuidOrNullField
+from apps.catalog.api.filters import CsvField, UuidOrNullField
+from apps.catalog.services import validate_attributes  # re-exported model validator
 from apps.kernel.money import DEFAULT_CURRENCY, Money
 
 # --- shared -----------------------------------------------------------------------------------
@@ -140,3 +142,286 @@ MASTER_SERIALIZERS = {
     "fabric-types": (FabricTypeSerializer, FabricTypeQuerySerializer),
     "tax-rates": (TaxRateSerializer, TaxRateQuerySerializer),
 }
+
+# --- products ----------------------------------------------------------------------------------
+
+PRODUCT_ORDERINGS = ("name", "created_at", "price")
+PRODUCT_STATUSES = ("draft", "active", "archived")
+
+
+class ProductQuerySerializer(serializers.Serializer):
+    category = CsvField(serializers.UUIDField(), required=False, help_text="Comma list of ids.")
+    brand = CsvField(serializers.UUIDField(), required=False, help_text="Comma list of ids.")
+    style = CsvField(serializers.UUIDField(), required=False, help_text="Comma list of ids.")
+    color = CsvField(serializers.CharField(max_length=50), required=False)
+    size = CsvField(serializers.CharField(max_length=50), required=False)
+    min_price = serializers.DecimalField(
+        max_digits=15, decimal_places=2, min_value=Decimal("0"), required=False
+    )
+    max_price = serializers.DecimalField(
+        max_digits=15, decimal_places=2, min_value=Decimal("0"), required=False
+    )
+    in_stock = serializers.BooleanField(
+        required=False, help_text="Accepted; ignored until inventory is wired in."
+    )
+    search = serializers.CharField(
+        required=False,
+        max_length=200,
+        help_text="Name, slug, product code, variant SKU or barcode contains.",
+    )
+    status = CsvField(
+        serializers.ChoiceField(choices=PRODUCT_STATUSES), required=False, help_text="Staff only."
+    )
+    include_archived = serializers.BooleanField(required=False, help_text="Staff only.")
+    ordering = serializers.ChoiceField(choices=_ordering_choices(PRODUCT_ORDERINGS), required=False)
+
+    def validate(self, attrs):
+        low, high = attrs.get("min_price"), attrs.get("max_price")
+        if low is not None and high is not None and low > high:
+            raise serializers.ValidationError("min_price must not exceed max_price.")
+        return attrs
+
+
+class RefSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+
+
+class TaxRefSerializer(RefSerializer):
+    percent = serializers.CharField()
+
+
+class ProductListSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    product_code = serializers.CharField()
+    name = serializers.CharField()
+    slug = serializers.CharField()
+    status = serializers.CharField()
+    brand = RefSerializer()
+    category = RefSerializer()
+    price = MoneySerializer(allow_null=True, help_text="Lowest current price of active variants.")
+    primary_image = serializers.URLField(allow_null=True)
+    created_at = serializers.DateTimeField()
+
+    def to_representation(self, product):
+        return {
+            "id": product.pk,
+            "product_code": product.product_code,
+            "name": product.name,
+            "slug": product.slug,
+            "status": product.status,
+            "brand": {"id": product.brand_id, "name": product.brand.name},
+            "category": {"id": product.category_id, "name": product.category.name},
+            "price": money_dict(product.price_amount),
+            "primary_image": product.primary_image_url,
+            "created_at": serializers.DateTimeField().to_representation(product.created_at),
+        }
+
+
+class VariantInputSerializer(serializers.Serializer):
+    """Create body; `sku` and `barcode` are generated when omitted and never change afterwards."""
+
+    sku = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    barcode = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    color = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    size = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    attributes = serializers.DictField(required=False)
+    is_customizable = serializers.BooleanField(required=False)
+    is_active = serializers.BooleanField(required=False)
+
+    def validate_attributes(self, value):
+        try:
+            validate_attributes(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages)) from None
+        return value
+
+
+class VariantUpdateSerializer(VariantInputSerializer):
+    """PATCH body: `sku` and `barcode` are read-only after creation (ignored if sent)."""
+
+    sku = serializers.CharField(read_only=True)
+    barcode = serializers.CharField(read_only=True)
+
+
+class VariantSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    product = serializers.UUIDField(source="product_id")
+    sku = serializers.CharField()
+    barcode = serializers.CharField(allow_null=True)
+    color = serializers.CharField()
+    size = serializers.CharField()
+    attributes = serializers.DictField()
+    is_customizable = serializers.BooleanField()
+    is_active = serializers.BooleanField()
+    version = serializers.IntegerField()
+    price = MoneySerializer(allow_null=True)
+
+    def to_representation(self, variant):
+        data = super().to_representation(variant)
+        prices = self.context.get("prices", {})
+        price = prices.get(variant.pk)
+        data["price"] = None if price is None else money_dict(price.amount, price.currency)
+        return data
+
+
+class MediaSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    product = serializers.UUIDField(source="product_id")
+    variant = serializers.UUIDField(source="variant_id", allow_null=True)
+    kind = serializers.CharField()
+    url = serializers.URLField()
+    alt_text = serializers.CharField()
+    is_primary = serializers.BooleanField()
+    sort_order = serializers.IntegerField()
+
+
+class MediaInputSerializer(serializers.Serializer):
+    url = serializers.URLField(max_length=500)
+    kind = serializers.ChoiceField(choices=["image", "video"], required=False)
+    alt_text = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    is_primary = serializers.BooleanField(required=False)
+    sort_order = serializers.IntegerField(required=False, min_value=0, max_value=2**31 - 1)
+    variant = serializers.UUIDField(source="variant_id", required=False, allow_null=True)
+
+
+class ProductBodySerializer(serializers.Serializer):
+    """Fields common to create and update. Master references must be active."""
+
+    name = serializers.CharField(max_length=255)
+    brand = serializers.UUIDField()
+    category = serializers.UUIDField()
+    style = serializers.UUIDField(required=False, allow_null=True)
+    fabric_type = serializers.UUIDField(required=False, allow_null=True)
+    tax_rate = serializers.UUIDField()
+    description = serializers.CharField(required=False, allow_blank=True)
+    seo_title = serializers.CharField(max_length=70, required=False, allow_blank=True)
+    seo_description = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    seo_keywords = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    video_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
+
+    _MASTER_FIELDS = {
+        "brand": selectors.BRAND,
+        "category": selectors.CATEGORY,
+        "style": selectors.STYLE,
+        "fabric_type": selectors.FABRIC_TYPE,
+        "tax_rate": selectors.TAX_RATE,
+    }
+
+    def validate(self, attrs):
+        """Swap each master id for its (active) row, collecting every unknown reference."""
+        errors = {}
+        for field, spec in self._MASTER_FIELDS.items():
+            if attrs.get(field) is None:
+                continue
+            try:
+                attrs[field] = resolve_master(spec, attrs[field])
+            except serializers.ValidationError as exc:
+                errors[field] = exc.detail
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class ProductCreateSerializer(ProductBodySerializer):
+    variants = VariantInputSerializer(many=True, required=False)
+
+
+class ProductUpdateSerializer(ProductBodySerializer):
+    """PATCH body (partial). `slug`, `product_code` and `status` are not editable here."""
+
+
+class ProductSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    product_code = serializers.CharField()
+    name = serializers.CharField()
+    slug = serializers.CharField()
+    status = serializers.CharField()
+    description = serializers.CharField()
+    brand = RefSerializer()
+    category = RefSerializer()
+    style = RefSerializer(allow_null=True)
+    fabric_type = RefSerializer(allow_null=True)
+    tax_rate = TaxRefSerializer()
+    seo_title = serializers.CharField()
+    seo_description = serializers.CharField()
+    seo_keywords = serializers.CharField()
+    video_url = serializers.CharField()
+    archived_at = serializers.DateTimeField(allow_null=True)
+    version = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+    variants = VariantSerializer(many=True)
+    media = MediaSerializer(many=True)
+
+    def to_representation(self, product):
+        variants = list(product.variants.all())
+        prices = selectors.prices_for(variants)
+
+        def ref(obj):
+            return None if obj is None else {"id": obj.pk, "name": obj.name}
+
+        def dt(value):
+            return None if value is None else serializers.DateTimeField().to_representation(value)
+
+        return {
+            "id": product.pk,
+            "product_code": product.product_code,
+            "name": product.name,
+            "slug": product.slug,
+            "status": product.status,
+            "description": product.description,
+            "brand": ref(product.brand),
+            "category": ref(product.category),
+            "style": ref(product.style),
+            "fabric_type": ref(product.fabric_type),
+            "tax_rate": {**ref(product.tax_rate), "percent": str(product.tax_rate.percent)},
+            "seo_title": product.seo_title,
+            "seo_description": product.seo_description,
+            "seo_keywords": product.seo_keywords,
+            "video_url": product.video_url,
+            "archived_at": dt(product.archived_at),
+            "version": product.version,
+            "created_at": dt(product.created_at),
+            "updated_at": dt(product.updated_at),
+            "variants": VariantSerializer(variants, many=True, context={"prices": prices}).data,
+            "media": MediaSerializer(product.media.all(), many=True).data,
+        }
+
+
+class PriceInputSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(
+        max_digits=15, decimal_places=2, min_value=Decimal("0.01"), help_text="Tax-inclusive, BDT."
+    )
+    effective_from = serializers.DateTimeField(
+        required=False, help_text="Defaults to now; a future time schedules the price."
+    )
+
+
+class PriceSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    variant = serializers.UUIDField(source="variant_id")
+    amount = serializers.CharField()
+    currency = serializers.CharField()
+    effective_from = serializers.DateTimeField()
+    created_at = serializers.DateTimeField()
+
+    def to_representation(self, price):
+        data = super().to_representation(price)
+        data["amount"] = str(Money.of(price.amount, price.currency).amount)
+        return data
+
+
+class BarcodeVariantSerializer(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    product_name = serializers.CharField()
+    product_status = serializers.CharField()
+    sku = serializers.CharField()
+    barcode = serializers.CharField()
+    color = serializers.CharField()
+    size = serializers.CharField()
+    attributes = serializers.DictField()
+    is_active = serializers.BooleanField()
+    tax_percent = serializers.CharField()
+    price = MoneySerializer(allow_null=True)
