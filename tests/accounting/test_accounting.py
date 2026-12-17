@@ -1,3 +1,4 @@
+import importlib
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -124,6 +125,7 @@ def test_event_postings_and_reports():
 
 
 def test_outbox_delivery_posts_once():
+    importlib.reload(handlers)  # other tests clear the subscriber registry
     with transaction.atomic():
         publish_event("order.delivered", 1, "order", uuid.uuid4(),
                       {"grand_total": D("80.00"), "number": "N2"})  # fmt: skip

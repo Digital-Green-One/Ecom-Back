@@ -1,6 +1,77 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "properties": {
+          "active": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "code": {
+            "pattern": "^[0-9]{3,10}$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AccountTypeEnum"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "code",
+          "id",
+          "name",
+          "type",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AccountRequest": {
+        "properties": {
+          "code": {
+            "minLength": 1,
+            "pattern": "^[0-9]{3,10}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AccountTypeEnum"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "AccountTypeEnum": {
+        "description": "* `asset` - asset\n* `liability` - liability\n* `equity` - equity\n* `revenue` - revenue\n* `expense` - expense",
+        "enum": [
+          "asset",
+          "liability",
+          "equity",
+          "revenue",
+          "expense"
+        ],
+        "type": "string"
+      },
       "AddLineRequest": {
         "properties": {
           "qty": {
@@ -110,6 +181,132 @@
           "currency",
           "held",
           "user_id"
+        ],
+        "type": "object"
+      },
+      "Banner": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "image_url": {
+            "format": "uri",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "link_url": {
+            "oneOf": [
+              {
+                "default": "",
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "placement": {
+            "default": "home_hero",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "image_url",
+          "title",
+          "version"
+        ],
+        "type": "object"
+      },
+      "BannerRequest": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "image_url": {
+            "format": "uri",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "link_url": {
+            "oneOf": [
+              {
+                "default": "",
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "placement": {
+            "default": "home_hero",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_url",
+          "title"
         ],
         "type": "object"
       },
@@ -615,6 +812,136 @@
         ],
         "type": "string"
       },
+      "DailyCash": {
+        "properties": {
+          "closing": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "inflow": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "opening": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "outflow": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closing",
+          "date",
+          "inflow",
+          "opening",
+          "outflow"
+        ],
+        "type": "object"
+      },
+      "Employee": {
+        "properties": {
+          "active": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "joined_on": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "monthly_salary": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "position": {
+            "default": "",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "code",
+          "id",
+          "monthly_salary",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "EmployeeInRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "joined_on": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "monthly_salary": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "default": "",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "monthly_salary",
+          "name"
+        ],
+        "type": "object"
+      },
       "Entry": {
         "properties": {
           "amount": {
@@ -738,6 +1065,83 @@
         ],
         "type": "object"
       },
+      "Expense": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "memo": {
+            "type": "string"
+          },
+          "spent_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "amount",
+          "entry_id",
+          "id",
+          "memo",
+          "spent_on",
+          "vendor_id"
+        ],
+        "type": "object"
+      },
+      "ExpenseInRequest": {
+        "properties": {
+          "account": {
+            "maxLength": 10,
+            "minLength": 1,
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "memo": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "spent_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "amount",
+          "spent_on"
+        ],
+        "type": "object"
+      },
       "FabricType": {
         "properties": {
           "created_at": {
@@ -797,6 +1201,79 @@
         ],
         "type": "object"
       },
+      "Faq": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "question": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "id",
+          "question",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FaqRequest": {
+        "properties": {
+          "answer": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "question": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "question"
+        ],
+        "type": "object"
+      },
       "GatewayEnum": {
         "description": "* `sslcommerz` - sslcommerz\n* `stripe` - stripe",
         "enum": [
@@ -850,6 +1327,155 @@
         },
         "required": [
           "gateway"
+        ],
+        "type": "object"
+      },
+      "JournalEntry": {
+        "properties": {
+          "credit_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            },
+            "type": "array"
+          },
+          "memo": {
+            "type": "string"
+          },
+          "reverses_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "source_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "credit_total",
+          "debit_total",
+          "entry_date",
+          "id",
+          "lines",
+          "memo",
+          "reverses_id",
+          "source_key"
+        ],
+        "type": "object"
+      },
+      "JournalEntryRequest": {
+        "properties": {
+          "credit_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "entry_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/JournalLineRequest"
+            },
+            "type": "array"
+          },
+          "memo": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "reverses_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "source_key": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "credit_total",
+          "debit_total",
+          "entry_date",
+          "id",
+          "lines",
+          "memo",
+          "reverses_id",
+          "source_key"
+        ],
+        "type": "object"
+      },
+      "JournalLine": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "credit",
+          "debit"
+        ],
+        "type": "object"
+      },
+      "JournalLineRequest": {
+        "properties": {
+          "account": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "credit",
+          "debit"
         ],
         "type": "object"
       },
@@ -1105,6 +1731,58 @@
         ],
         "type": "object"
       },
+      "Message": {
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from_staff": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "internal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "author_id",
+          "body",
+          "created_at",
+          "from_staff",
+          "id",
+          "internal"
+        ],
+        "type": "object"
+      },
+      "MessageCreateRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "internal": {
+            "default": false,
+            "description": "Staff-only note.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
       "MethodEnum": {
         "description": "* `gateway` - gateway\n* `wallet` - wallet",
         "enum": [
@@ -1161,7 +1839,7 @@
             "$ref": "#/components/schemas/StoreRef"
           },
           "type": {
-            "$ref": "#/components/schemas/TypeEnum"
+            "$ref": "#/components/schemas/MovementTypeEnum"
           },
           "variant_id": {
             "format": "uuid",
@@ -1181,6 +1859,87 @@
           "variant_id"
         ],
         "type": "object"
+      },
+      "MovementTypeEnum": {
+        "description": "* `receipt` - receipt\n* `sale` - sale\n* `return` - return\n* `adjustment` - adjustment\n* `transfer_out` - transfer_out\n* `transfer_in` - transfer_in",
+        "enum": [
+          "receipt",
+          "sale",
+          "return",
+          "adjustment",
+          "transfer_out",
+          "transfer_in"
+        ],
+        "type": "string"
+      },
+      "Notification": {
+        "properties": {
+          "attempts": {
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NotificationStatusEnum"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          },
+          "to_email": {
+            "format": "email",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "category",
+          "created_at",
+          "id",
+          "last_error",
+          "sent_at",
+          "status",
+          "subject",
+          "template",
+          "to_email",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "NotificationStatusEnum": {
+        "description": "* `pending` - pending\n* `sent` - sent\n* `failed` - failed\n* `skipped` - skipped\n* `disabled` - disabled",
+        "enum": [
+          "pending",
+          "sent",
+          "failed",
+          "skipped",
+          "disabled"
+        ],
+        "type": "string"
       },
       "Order": {
         "properties": {
@@ -1632,6 +2391,103 @@
         ],
         "type": "string"
       },
+      "Page": {
+        "properties": {
+          "body": {
+            "default": "",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "slug": {
+            "maxLength": 80,
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "updated_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PageRequest": {
+        "properties": {
+          "body": {
+            "default": "",
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "type": "object"
+      },
+      "PaginatedBannerList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Banner"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedBrandList": {
         "properties": {
           "next": {
@@ -1710,6 +2566,32 @@
         ],
         "type": "object"
       },
+      "PaginatedEmployeeList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Employee"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedEntryList": {
         "properties": {
           "next": {
@@ -1736,6 +2618,32 @@
         ],
         "type": "object"
       },
+      "PaginatedExpenseList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedFabricTypeList": {
         "properties": {
           "next": {
@@ -1753,6 +2661,58 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/FabricType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedFaqList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Faq"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedJournalEntryList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
             },
             "type": "array"
           }
@@ -1814,6 +2774,32 @@
         ],
         "type": "object"
       },
+      "PaginatedNotificationList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedOrderList": {
         "properties": {
           "next": {
@@ -1840,6 +2826,32 @@
         ],
         "type": "object"
       },
+      "PaginatedPageList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedPaymentList": {
         "properties": {
           "next": {
@@ -1857,6 +2869,32 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/Payment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedPayrollList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Payroll"
             },
             "type": "array"
           }
@@ -1935,6 +2973,32 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/Promotion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedPurchaseList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
             },
             "type": "array"
           }
@@ -2074,6 +3138,32 @@
         ],
         "type": "object"
       },
+      "PaginatedTicketList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Ticket"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedTransferList": {
         "properties": {
           "next": {
@@ -2098,6 +3188,87 @@
         "required": [
           "results"
         ],
+        "type": "object"
+      },
+      "PaginatedVendorList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Vendor"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PatchedBannerRequest": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "image_url": {
+            "format": "uri",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "link_url": {
+            "oneOf": [
+              {
+                "default": "",
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "placement": {
+            "default": "home_hero",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PatchedBrandRequest": {
@@ -2150,6 +3321,28 @@
         },
         "type": "object"
       },
+      "PatchedEmployeePatchRequest": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "monthly_salary": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "position": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PatchedFabricTypeRequest": {
         "properties": {
           "is_active": {
@@ -2159,6 +3352,72 @@
             "maxLength": 200,
             "minLength": 1,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedFaqRequest": {
+        "properties": {
+          "answer": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "question": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sort_order": {
+            "default": 0,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedPageRequest": {
+        "properties": {
+          "body": {
+            "default": "",
+            "type": "string"
+          },
+          "published": {
+            "default": false,
+            "type": "boolean"
+          },
+          "slug": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedPreferencePatchRequest": {
+        "properties": {
+          "order_updates": {
+            "type": "boolean"
+          },
+          "payment_updates": {
+            "type": "boolean"
+          },
+          "promotions": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -2381,6 +3640,22 @@
             "format": "date",
             "nullable": true,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedTicketPatchRequest": {
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/PriorityEnum"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatusEnum"
           }
         },
         "type": "object"
@@ -2733,6 +4008,119 @@
         ],
         "type": "object"
       },
+      "Payroll": {
+        "properties": {
+          "deductions_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "gross_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "net_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/SalaryRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deductions_total",
+          "entry_id",
+          "gross_total",
+          "id",
+          "month",
+          "net_total",
+          "records"
+        ],
+        "type": "object"
+      },
+      "PayrollInRequest": {
+        "properties": {
+          "deductions": {
+            "additionalProperties": {
+              "format": "decimal",
+              "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+              "type": "string"
+            },
+            "description": "Employee id -> deduction amount.",
+            "type": "object"
+          },
+          "month": {
+            "description": "Any date in the month to pay.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "type": "object"
+      },
+      "PnlRow": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "code",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "Preference": {
+        "properties": {
+          "order_updates": {
+            "type": "boolean"
+          },
+          "payment_updates": {
+            "type": "boolean"
+          },
+          "promotions": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_updates",
+          "payment_updates",
+          "promotions"
+        ],
+        "type": "object"
+      },
       "Price": {
         "properties": {
           "amount": {
@@ -2786,6 +4174,15 @@
           "amount"
         ],
         "type": "object"
+      },
+      "PriorityEnum": {
+        "description": "* `low` - low\n* `normal` - normal\n* `high` - high",
+        "enum": [
+          "low",
+          "normal",
+          "high"
+        ],
+        "type": "string"
       },
       "Problem": {
         "description": "RFC 7807 problem details, served as application/problem+json on errors.",
@@ -3074,6 +4471,48 @@
         ],
         "type": "object"
       },
+      "ProfitLoss": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "type": "string"
+          },
+          "expenses": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "net_profit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "revenue": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PnlRow"
+            },
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "end",
+          "expenses",
+          "net_profit",
+          "revenue",
+          "rows",
+          "start"
+        ],
+        "type": "object"
+      },
       "Promotion": {
         "properties": {
           "code": {
@@ -3267,6 +4706,79 @@
         ],
         "type": "object"
       },
+      "Purchase": {
+        "properties": {
+          "entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "purchased_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry_id",
+          "id",
+          "paid",
+          "purchased_on",
+          "reference",
+          "total",
+          "vendor_id"
+        ],
+        "type": "object"
+      },
+      "PurchaseInRequest": {
+        "properties": {
+          "paid": {
+            "default": false,
+            "type": "boolean"
+          },
+          "purchased_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "reference": {
+            "default": "",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "vendor_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchased_on",
+          "total",
+          "vendor_id"
+        ],
+        "type": "object"
+      },
       "ReasonRequest": {
         "properties": {
           "reason": {
@@ -3415,6 +4927,19 @@
         ],
         "type": "object"
       },
+      "ReversalInRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "Review": {
         "properties": {
           "body": {
@@ -3474,6 +4999,36 @@
         },
         "required": [
           "rating"
+        ],
+        "type": "object"
+      },
+      "SalaryRecord": {
+        "properties": {
+          "deductions": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "employee_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "gross": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "net": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deductions",
+          "employee_id",
+          "gross",
+          "net"
         ],
         "type": "object"
       },
@@ -3963,6 +5518,203 @@
         ],
         "type": "object"
       },
+      "Ticket": {
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatusEnum"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned_to",
+          "created_at",
+          "id",
+          "number",
+          "order_id",
+          "priority",
+          "status",
+          "subject",
+          "updated_at",
+          "user_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TicketDetail": {
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "number": {
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatusEnum"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned_to",
+          "created_at",
+          "id",
+          "messages",
+          "number",
+          "order_id",
+          "priority",
+          "status",
+          "subject",
+          "updated_at",
+          "user_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TicketRequest": {
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatusEnum"
+          },
+          "subject": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assigned_to",
+          "created_at",
+          "id",
+          "number",
+          "order_id",
+          "priority",
+          "status",
+          "subject",
+          "updated_at",
+          "user_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TicketStatusEnum": {
+        "description": "* `open` - open\n* `pending` - pending\n* `resolved` - resolved\n* `closed` - closed",
+        "enum": [
+          "open",
+          "pending",
+          "resolved",
+          "closed"
+        ],
+        "type": "string"
+      },
       "ToEnum": {
         "description": "* `confirmed` - confirmed\n* `packed` - packed\n* `shipped` - shipped\n* `delivered` - delivered\n* `cancelled` - cancelled\n* `returned` - returned",
         "enum": [
@@ -4195,17 +5947,74 @@
         ],
         "type": "object"
       },
-      "TypeEnum": {
-        "description": "* `receipt` - receipt\n* `sale` - sale\n* `return` - return\n* `adjustment` - adjustment\n* `transfer_out` - transfer_out\n* `transfer_in` - transfer_in",
-        "enum": [
-          "receipt",
-          "sale",
-          "return",
-          "adjustment",
-          "transfer_out",
-          "transfer_in"
+      "TrialBalance": {
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TrialRow"
+            },
+            "type": "array"
+          },
+          "total_credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "total_debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "rows",
+          "total_credit",
+          "total_debit"
         ],
-        "type": "string"
+        "type": "object"
+      },
+      "TrialRow": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "credit",
+          "debit",
+          "name"
+        ],
+        "type": "object"
+      },
+      "UnsubscribeAck": {
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
       },
       "Variant": {
         "properties": {
@@ -4299,6 +6108,78 @@
         },
         "type": "object"
       },
+      "Vendor": {
+        "properties": {
+          "active": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "email": {
+            "oneOf": [
+              {
+                "default": "",
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 30,
+            "type": "string"
+          }
+        },
+        "required": [
+          "active",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "VendorInRequest": {
+        "properties": {
+          "email": {
+            "oneOf": [
+              {
+                "default": "",
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 30,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "WebhookAck": {
         "properties": {
           "status": {
@@ -4326,6 +6207,1503 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/accounting/accounts": {
+      "get": {
+        "operationId": "accounting_accounts_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Account"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Chart of accounts",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_accounts_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add an account",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/employees": {
+      "get": {
+        "operationId": "accounting_employees_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedEmployeeList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List employees",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_employees_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Employee"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record employees",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/employees/{employee_id}": {
+      "patch": {
+        "operationId": "accounting_employees_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "employee_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedEmployeePatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedEmployeePatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedEmployeePatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Employee"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit an employee",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/entries": {
+      "get": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "accounting_entries_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedJournalEntryList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Journal entries, newest first",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "accounting_entries_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/JournalEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/entries/{entry_id}/reversal": {
+      "post": {
+        "operationId": "accounting_entries_reverse",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversalInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntry"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reverse a posted entry (posted entries are never edited)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/expenses": {
+      "get": {
+        "operationId": "accounting_expenses_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedExpenseList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List an expense (Dr expense, Cr cash)",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_expenses_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record an expense (Dr expense, Cr cash)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/payroll-runs": {
+      "get": {
+        "operationId": "accounting_payroll_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedPayrollList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Payroll runs",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_payroll_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PayrollInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payroll"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Run payroll for a month (once per month; posts to the journal)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/purchases": {
+      "get": {
+        "operationId": "accounting_purchases_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedPurchaseList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a stock purchase",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_purchases_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Purchase"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record a stock purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/reports/daily-cash": {
+      "get": {
+        "operationId": "accounting_daily_cash",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyCash"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cash and gateway movement for a day",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/reports/profit-loss": {
+      "get": {
+        "operationId": "accounting_profit_loss",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfitLoss"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Profit and loss for a period",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/reports/trial-balance": {
+      "get": {
+        "operationId": "accounting_trial_balance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalance"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Trial balance as of a date",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/vendors": {
+      "get": {
+        "operationId": "accounting_vendors_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedVendorList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List vendors",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_vendors_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vendor"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record vendors",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "auth_login",
@@ -6309,6 +9687,983 @@
         ]
       }
     },
+    "/api/v1/content/admin/banners": {
+      "get": {
+        "operationId": "content_banners_admin_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedBannerList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All banners (staff)",
+        "tags": [
+          "content"
+        ]
+      },
+      "post": {
+        "operationId": "content_banners_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Banner"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create (banners)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/admin/banners/{id}": {
+      "patch": {
+        "operationId": "content_banners_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedBannerRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedBannerRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedBannerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Banner"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit (banners)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/admin/faqs": {
+      "get": {
+        "operationId": "content_faqs_admin_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedFaqList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All faqs (staff)",
+        "tags": [
+          "content"
+        ]
+      },
+      "post": {
+        "operationId": "content_faqs_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Faq"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create (faqs)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/admin/faqs/{id}": {
+      "patch": {
+        "operationId": "content_faqs_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFaqRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFaqRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFaqRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Faq"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit (faqs)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/admin/pages": {
+      "get": {
+        "operationId": "content_pages_admin_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedPageList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All pages (staff)",
+        "tags": [
+          "content"
+        ]
+      },
+      "post": {
+        "operationId": "content_pages_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create (pages)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/admin/pages/{id}": {
+      "patch": {
+        "operationId": "content_pages_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPageRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPageRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_SLUG_EXISTS"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit (pages)",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/banners": {
+      "get": {
+        "operationId": "content_banners_public_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Banner"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Published banners",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/faqs": {
+      "get": {
+        "operationId": "content_faqs_public_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Faq"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Published faqs",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/pages": {
+      "get": {
+        "operationId": "content_pages_public_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Page"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Published pages",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/content/pages/{slug}": {
+      "get": {
+        "operationId": "content_pages_by_slug",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONTENT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "A published page by slug",
+        "tags": [
+          "content"
+        ]
+      }
+    },
     "/api/v1/fabric-types": {
       "get": {
         "description": "Public callers see active rows only; staff may pass `include_inactive`.",
@@ -7122,6 +11477,293 @@
         "summary": "Make this media the product's primary image",
         "tags": [
           "media"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "notifications_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "* `pending` - pending\n* `sent` - sent\n* `failed` - failed\n* `skipped` - skipped\n* `disabled` - disabled",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "sent",
+                "failed",
+                "skipped",
+                "disabled"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "template",
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedNotificationList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Email delivery log, newest first (admin, support)",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/preferences": {
+      "get": {
+        "operationId": "notifications_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "My email preferences",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "patch": {
+        "operationId": "notifications_preferences_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPreferencePatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPreferencePatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedPreferencePatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change my email preferences (security mail cannot be switched off)",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/unsubscribe": {
+      "get": {
+        "operationId": "notifications_unsubscribe",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribeAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_UNSUBSCRIBE_TOKEN"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Unsubscribe from optional emails via the signed link",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "post": {
+        "operationId": "notifications_unsubscribe_one_click",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsubscribeAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_UNSUBSCRIBE_TOKEN"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "One-click unsubscribe (RFC 8058 List-Unsubscribe-Post)",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -13289,6 +17931,541 @@
         "summary": "Deactivate a style (masters are never deleted)",
         "tags": [
           "styles"
+        ]
+      }
+    },
+    "/api/v1/support/tickets": {
+      "get": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "support_tickets_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assigned_to",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Staff: only tickets assigned to me.",
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "* `open` - open\n* `pending` - pending\n* `resolved` - resolved\n* `closed` - closed",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "open",
+                "pending",
+                "resolved",
+                "closed"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedTicketList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Tickets, newest activity first (customer: own; staff: all)",
+        "tags": [
+          "support"
+        ]
+      },
+      "post": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "support_tickets_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/support/tickets/{ticket_id}": {
+      "get": {
+        "operationId": "support_tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TICKET_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "A ticket with its messages",
+        "tags": [
+          "support"
+        ]
+      },
+      "patch": {
+        "operationId": "support_tickets_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTicketPatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTicketPatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTicketPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TICKET_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_TICKET_TRANSITION"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Staff: change status, priority or assignee (workflow-checked)",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/support/tickets/{ticket_id}/close": {
+      "post": {
+        "operationId": "support_tickets_close",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TICKET_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_TICKET_TRANSITION"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Customer closes their own ticket",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/support/tickets/{ticket_id}/messages": {
+      "post": {
+        "operationId": "support_tickets_reply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TICKET_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TICKET_CLOSED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reply on a ticket",
+        "tags": [
+          "support"
         ]
       }
     },

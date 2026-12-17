@@ -15,29 +15,29 @@ class AccountSerializer(serializers.Serializer):
     version = serializers.IntegerField(read_only=True)
 
 
-class LineInSerializer(serializers.Serializer):
+class JournalLineInSerializer(serializers.Serializer):
     account = serializers.CharField(max_length=10)
     debit = serializers.DecimalField(**MONEY, min_value=Decimal("0"), default=Decimal("0"))
     credit = serializers.DecimalField(**MONEY, min_value=Decimal("0"), default=Decimal("0"))
 
 
-class EntryInSerializer(serializers.Serializer):
+class JournalEntryInSerializer(serializers.Serializer):
     entry_date = serializers.DateField()
     memo = serializers.CharField(max_length=255)
-    lines = LineInSerializer(many=True, min_length=2)
+    lines = JournalLineInSerializer(many=True, min_length=2)
 
 
 class ReversalInSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=200)
 
 
-class LineSerializer(serializers.Serializer):
+class JournalLineSerializer(serializers.Serializer):
     account = serializers.CharField(source="account.code")
     debit = serializers.DecimalField(**MONEY)
     credit = serializers.DecimalField(**MONEY)
 
 
-class EntrySerializer(serializers.Serializer):
+class JournalEntrySerializer(serializers.Serializer):
     id = serializers.UUIDField()
     entry_date = serializers.DateField()
     memo = serializers.CharField()
@@ -45,7 +45,7 @@ class EntrySerializer(serializers.Serializer):
     debit_total = serializers.DecimalField(**MONEY)
     credit_total = serializers.DecimalField(**MONEY)
     reverses_id = serializers.UUIDField(allow_null=True)
-    lines = LineSerializer(many=True)
+    lines = JournalLineSerializer(many=True)
 
 
 class RangeQuerySerializer(serializers.Serializer):

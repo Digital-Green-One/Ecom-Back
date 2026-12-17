@@ -20,6 +20,8 @@ urlpatterns = [
     path("api/v1/", include("apps.payments.api.urls")),
     path("api/v1/", include("apps.accounting.api.urls")),
     path("api/v1/", include("apps.notifications.api.urls")),
+    path("api/v1/", include("apps.content.api.urls")),
+    path("api/v1/", include("apps.support.api.urls")),
     # Must stay last: unknown URLs under /api/ get a problem+json 404.
     re_path(r"^api/", ApiNotFoundView.as_view()),
 ]

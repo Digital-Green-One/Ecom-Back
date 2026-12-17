@@ -1,3 +1,4 @@
+import importlib
 import itertools
 import uuid
 from datetime import timedelta
@@ -129,6 +130,7 @@ def test_resend_adapter_payload(settings):
 
 
 def test_events_enqueue_once_for_account_email():
+    importlib.reload(handlers)  # other tests clear the subscriber registry
     u = user("buyer@example.com")
     oid = uuid.uuid4()
     with transaction.atomic():

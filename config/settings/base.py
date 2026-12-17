@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     "apps.payments.apps.PaymentsConfig",
     "apps.accounting.apps.AccountingConfig",
     "apps.notifications.apps.NotificationsConfig",
+    "apps.content.apps.ContentConfig",
+    "apps.support.apps.SupportConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -231,6 +233,8 @@ SPECTACULAR_SETTINGS = {
             "returned",
         ],
         "HealthDbEnum": ["ok", "error"],
+        "NotificationStatusEnum": ["pending", "sent", "failed", "skipped", "disabled"],
+        "TicketStatusEnum": ["open", "pending", "resolved", "closed"],
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",

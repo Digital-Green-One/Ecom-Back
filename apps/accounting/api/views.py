@@ -73,44 +73,44 @@ class AccountsView(Base):
 
 class EntriesView(IdempotentMixin, Base):
     pagination_class = DefaultCursorPagination
-    serializer_class = sz.EntrySerializer
+    serializer_class = sz.JournalEntrySerializer
 
     @extend_schema(
         operation_id="accounting_entries_list",
         summary="Journal entries, newest first",
         parameters=[sz.RangeQuerySerializer],
-        responses={200: sz.EntrySerializer(many=True), **problems(400, 401, 403)},
+        responses={200: sz.JournalEntrySerializer(many=True), **problems(400, 401, 403)},
     )
     def get(self, request):
         start, end = _range(request)
         rows = self.paginate_queryset(selectors.entries(start, end))
-        return self.get_paginated_response(sz.EntrySerializer(rows, many=True).data)
+        return self.get_paginated_response(sz.JournalEntrySerializer(rows, many=True).data)
 
     @extend_schema(
         operation_id="accounting_entries_post",
         summary="Post a balanced manual entry (idempotent, audited)",
-        request=sz.EntryInSerializer,
+        request=sz.JournalEntryInSerializer,
         parameters=[KEY],
-        responses={201: sz.EntrySerializer, **problems(400, 401, 403, 409)},
+        responses={201: sz.JournalEntrySerializer, **problems(400, 401, 403, 409)},
     )
     def handle_idempotent(self, request):
-        s = sz.EntryInSerializer(data=request.data)
+        s = sz.JournalEntryInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         lines = [(ln["account"], ln["debit"], ln["credit"]) for ln in v["lines"]]
         key = request.headers["Idempotency-Key"].strip()
         entry = services.post_manual(request.actor, lines, v["memo"], v["entry_date"], key)
-        return Response(sz.EntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+        return Response(sz.JournalEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
 class ReversalView(Base):
-    serializer_class = sz.EntrySerializer
+    serializer_class = sz.JournalEntrySerializer
 
     @extend_schema(
         operation_id="accounting_entries_reverse",
         summary="Reverse a posted entry (posted entries are never edited)",
         request=sz.ReversalInSerializer,
-        responses={201: sz.EntrySerializer, **problems(400, 401, 403, 404, 409)},
+        responses={201: sz.JournalEntrySerializer, **problems(400, 401, 403, 404, 409)},
     )
     def post(self, request, entry_id):
         s = sz.ReversalInSerializer(data=request.data)
@@ -118,7 +118,7 @@ class ReversalView(Base):
         entry = services.reverse_entry(
             request.actor, entry_id, s.validated_data["reason"], date.today()
         )
-        return Response(sz.EntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+        return Response(sz.JournalEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
 
 
 def _list_create(name, model_qs, out, inp, create, *, summary):
