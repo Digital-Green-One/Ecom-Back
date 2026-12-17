@@ -83,6 +83,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "identity.purge_refresh_tokens",
         "schedule": 86400.0,  # daily, default queue
     },
+    "inventory-expire-reservations": {
+        "task": "inventory.expire_reservations",
+        "schedule": 60.0,  # every minute: release reservations past their TTL
+    },
     "inventory-reconcile-levels": {
         "task": "inventory.reconcile_levels",
         "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch

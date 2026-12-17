@@ -10,7 +10,7 @@ import uuid
 from django.db import models
 from django.db.models import F, Q
 
-from apps.kernel.models import VersionedModel
+from apps.kernel.models import BaseModel, VersionedModel
 
 
 class Store(VersionedModel):
@@ -91,3 +91,32 @@ class StockLevel(VersionedModel):
 
     def __str__(self) -> str:
         return f"{self.variant_id}@{self.store_id}: {self.on_hand}/{self.reserved}"
+
+
+class Reservation(BaseModel):
+    """Units held for an order: counted in `StockLevel.reserved`, not a movement."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        COMMITTED = "committed", "Committed"
+        RELEASED = "released", "Released"
+        EXPIRED = "expired", "Expired"
+
+    order_ref = models.UUIDField()
+    variant_id = models.UUIDField()
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="reservations")
+    qty = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order_ref", "variant_id", "store"], name="uniq_reservation_line"
+            ),
+            models.CheckConstraint(condition=Q(qty__gt=0), name="reservation_qty_gt_0"),
+        ]
+        indexes = [models.Index(fields=["status", "expires_at"], name="reservation_due_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.order_ref} {self.variant_id}@{self.store_id} x{self.qty} [{self.status}]"

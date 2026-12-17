@@ -15,7 +15,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Sum
 
 from apps.audit import contracts as audit
-from apps.inventory.models import StockLevel, StockMovement
+from apps.inventory.models import Reservation, StockLevel, StockMovement
 from apps.kernel.errors import ApiError
 from apps.kernel.outbox import publish_event
 
@@ -184,7 +184,12 @@ def apply_movement(
 
 
 def _held_reservations() -> dict:
-    return {}
+    return {
+        (row["store_id"], row["variant_id"]): row["total"]
+        for row in Reservation.objects.filter(status=Reservation.Status.ACTIVE)
+        .values("store_id", "variant_id")
+        .annotate(total=Sum("qty"))
+    }
 
 
 @dataclass(frozen=True)
