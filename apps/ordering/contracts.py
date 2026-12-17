@@ -26,6 +26,7 @@ class OrderInfo:
     address: str = ""
     store_ids: tuple[uuid.UUID, ...] = ()
     wallet_amount: Decimal = Decimal("0.00")
+    email: str = ""
 
 
 def get_order_info(order_id: uuid.UUID) -> OrderInfo | None:
@@ -50,6 +51,7 @@ def get_order_info(order_id: uuid.UUID) -> OrderInfo | None:
         ),
         tuple(sorted({line.store_id for line in order.lines.all()}, key=str)),
         order.wallet_amount,
+        order.email,
     )
 
 
@@ -64,3 +66,19 @@ def transition_order(order_id: uuid.UUID, target: str, reason: str = "") -> None
     lifecycle.transition(
         order_id, target, Actor(None, frozenset({"system"}), frozenset()), reason=reason
     )
+
+
+SYSTEM = Actor(None, frozenset({"system"}), frozenset())
+
+
+def confirm_paid(order_id: uuid.UUID) -> str:
+    """Online payment succeeded: mark paid and confirm. Returns the resulting order status."""
+    return lifecycle.confirm_paid(order_id, SYSTEM).status
+
+
+def cancel_unpaid(order_id: uuid.UUID, reason: str) -> None:
+    """Online payment failed/cancelled/expired: cancel a still-pending unpaid order (releases
+    stock, coupon and wallet hold). A no-op for any other state."""
+    info = get_order_info(order_id)
+    if info and info.status == "pending" and info.payment_status == "unpaid":
+        lifecycle.transition(order_id, "cancelled", SYSTEM, reason=reason, only_from=("pending",))

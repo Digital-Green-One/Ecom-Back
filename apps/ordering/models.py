@@ -22,6 +22,7 @@ class OrderStatus(models.TextChoices):
 class Order(VersionedModel):
     class PaymentMethod(models.TextChoices):
         COD = "cod", "Cash on delivery"
+        ONLINE = "online", "Online payment"
 
     class PaymentStatus(models.TextChoices):
         UNPAID = "unpaid", "Unpaid"
@@ -68,7 +69,7 @@ class Order(VersionedModel):
         ]
         constraints = [
             models.CheckConstraint(
-                condition=Q(payment_method="cod"), name="order_payment_method_cod_only"
+                condition=Q(payment_method__in=["cod", "online"]), name="order_payment_method_valid"
             ),
             models.CheckConstraint(
                 condition=Q(subtotal__gte=0, discount_total__gte=0, delivery_fee__gte=0)

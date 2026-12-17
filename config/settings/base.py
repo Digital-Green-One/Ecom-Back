@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.ordering.apps.OrderingConfig",
     "apps.fulfillment.apps.FulfillmentConfig",
     "apps.wallet.apps.WalletConfig",
+    "apps.payments.apps.PaymentsConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -86,6 +87,20 @@ PATHAO_STORE_ID = env("PATHAO_STORE_ID", default="")
 PATHAO_WEBHOOK_SECRET = env("PATHAO_WEBHOOK_SECRET", default="")
 COURIER_HTTP_TIMEOUT_SECONDS = int(env("COURIER_HTTP_TIMEOUT_SECONDS", default="15"))
 
+# Online payments. Credentials come from the environment only; blank = gateway not configured
+# (initiation fails with GATEWAY_NOT_CONFIGURED, webhooks are rejected).
+PAYMENTS_HTTP_TIMEOUT_SECONDS = int(env("PAYMENTS_HTTP_TIMEOUT_SECONDS", default="15"))
+PAYMENTS_PUBLIC_BASE_URL = env("PAYMENTS_PUBLIC_BASE_URL", default="http://localhost:8000")
+PAYMENTS_RETURN_URL = env("PAYMENTS_RETURN_URL", default="")  # storefront page; blank = JSON
+PAYMENTS_ATTEMPT_TTL_MINUTES = int(env("PAYMENTS_ATTEMPT_TTL_MINUTES", default="60"))
+SSLCOMMERZ_BASE_URL = env("SSLCOMMERZ_BASE_URL", default="https://sandbox.sslcommerz.com")
+SSLCOMMERZ_STORE_ID = env("SSLCOMMERZ_STORE_ID", default="")
+SSLCOMMERZ_STORE_PASSWORD = env("SSLCOMMERZ_STORE_PASSWORD", default="")
+STRIPE_BASE_URL = env("STRIPE_BASE_URL", default="https://api.stripe.com")
+STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
+STRIPE_WEBHOOK_TOLERANCE_SECONDS = int(env("STRIPE_WEBHOOK_TOLERANCE_SECONDS", default="300"))
+
 REDIS_URL = env("REDIS_URL", default="")
 
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
@@ -113,6 +128,10 @@ CELERY_BEAT_SCHEDULE = {
     "inventory-expire-reservations": {
         "task": "inventory.expire_reservations",
         "schedule": 60.0,  # every minute: release reservations past their TTL
+    },
+    "payments-expire-attempts": {
+        "task": "payments.expire_attempts",
+        "schedule": 300.0,  # every 5 minutes: expire unpaid attempts and release their orders
     },
     "inventory-reconcile-levels": {
         "task": "inventory.reconcile_levels",
@@ -155,6 +174,7 @@ REST_FRAMEWORK = {
         "auth_refresh_ip": "600/minute",  # per IP, generous: shared NAT/BFF addresses
         "auth_logout_ip": "600/minute",  # per IP, generous
         "order_track": "30/minute",  # guest order tracking, per IP
+        "payments": "30/minute",  # payment initiation, per IP
     },
 }
 

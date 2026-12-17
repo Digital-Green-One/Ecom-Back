@@ -797,6 +797,14 @@
         ],
         "type": "object"
       },
+      "GatewayEnum": {
+        "description": "* `sslcommerz` - sslcommerz\n* `stripe` - stripe",
+        "enum": [
+          "sslcommerz",
+          "stripe"
+        ],
+        "type": "string"
+      },
       "Health": {
         "properties": {
           "db": {
@@ -827,6 +835,23 @@
           "degraded"
         ],
         "type": "string"
+      },
+      "InitiateRequest": {
+        "properties": {
+          "gateway": {
+            "$ref": "#/components/schemas/GatewayEnum"
+          },
+          "phone": {
+            "default": "",
+            "description": "Guest orders only: the phone on the order.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway"
+        ],
+        "type": "object"
       },
       "Level": {
         "properties": {
@@ -1079,6 +1104,14 @@
           "url"
         ],
         "type": "object"
+      },
+      "MethodEnum": {
+        "description": "* `gateway` - gateway\n* `wallet` - wallet",
+        "enum": [
+          "gateway",
+          "wallet"
+        ],
+        "type": "string"
       },
       "Money": {
         "properties": {
@@ -1807,6 +1840,32 @@
         ],
         "type": "object"
       },
+      "PaginatedPaymentList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedPriceList": {
         "properties": {
           "next": {
@@ -2348,6 +2407,330 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Payment": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "refunded_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "captured_at",
+          "created_at",
+          "currency",
+          "gateway",
+          "id",
+          "note",
+          "order_id",
+          "order_number",
+          "refunded_amount",
+          "status",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "PaymentAttempt": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "redirect_url": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "gateway",
+          "id",
+          "redirect_url",
+          "reference",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PaymentDetail": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentAttempt"
+            },
+            "type": "array"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentEvent"
+            },
+            "type": "array"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "refunded_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentRefund"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "attempts",
+          "captured_at",
+          "created_at",
+          "currency",
+          "events",
+          "gateway",
+          "id",
+          "note",
+          "order_id",
+          "order_number",
+          "refunded_amount",
+          "refunds",
+          "status",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "PaymentEvent": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from_status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "to_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "from_status",
+          "note",
+          "to_status"
+        ],
+        "type": "object"
+      },
+      "PaymentRefund": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MethodEnum"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "id",
+          "method",
+          "reason",
+          "reference"
+        ],
+        "type": "object"
+      },
+      "PaymentRefundRequest": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MethodEnum"
+          },
+          "reason": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "id",
+          "method",
+          "reason",
+          "reference"
+        ],
+        "type": "object"
+      },
+      "PaymentWebhookAck": {
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "PaymentWebhookAckRequest": {
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
         "type": "object"
       },
       "Price": {
@@ -7310,6 +7693,554 @@
         "summary": "Move an order along its lifecycle (staff; If-Match required)",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/payments": {
+      "post": {
+        "description": "Signed-in owner, or a guest naming the order's phone.",
+        "operationId": "payments_initiate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentAttempt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, GATEWAY_UNSUPPORTED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PAYMENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_ONLINE, ORDER_NOT_PAYABLE, NOTHING_TO_PAY, ALREADY_PAID, PAYMENT_NOT_CAPTURED, REFUND_EXCEEDS_PAYMENT, WALLET_REFUND_UNAVAILABLE, IDEMPOTENCY_CONFLICT"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "GATEWAY_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "GATEWAY_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Start an online payment for a pending online order; returns the gateway redirect",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/payments": {
+      "get": {
+        "operationId": "payments_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "* `sslcommerz` - sslcommerz\n* `stripe` - stripe",
+            "in": "query",
+            "name": "gateway",
+            "schema": {
+              "enum": [
+                "sslcommerz",
+                "stripe"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "* `pending` - pending\n* `succeeded` - succeeded\n* `failed` - failed\n* `cancelled` - cancelled\n* `expired` - expired\n* `flagged` - flagged",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed",
+                "cancelled",
+                "expired",
+                "flagged"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedPaymentList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, GATEWAY_UNSUPPORTED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List payments (customers: their own; staff: all)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/return/{gateway}": {
+      "get": {
+        "description": "Browser return from the gateway. SSLCommerz posts here (verified like an IPN); Stripe sends\nthe browser here after paying and the webhook is what confirms. Redirects to the storefront.",
+        "operationId": "payments_return",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gateway",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentWebhookAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "302": {
+            "description": "No response body"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PAYMENT_NOT_FOUND"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "GATEWAY_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Gateway browser return (verifies, then redirects to the storefront)",
+        "tags": [
+          "payments"
+        ]
+      },
+      "post": {
+        "description": "Browser return from the gateway. SSLCommerz posts here (verified like an IPN); Stripe sends\nthe browser here after paying and the webhook is what confirms. Redirects to the storefront.",
+        "operationId": "payments_return_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gateway",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWebhookAckRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWebhookAckRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWebhookAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentWebhookAck"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {}
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/webhooks/{gateway}": {
+      "post": {
+        "description": "Gateway server-to-server callback (Stripe webhook, SSLCommerz IPN). Replays are no-ops.",
+        "operationId": "payments_webhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gateway",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentWebhookAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, GATEWAY_UNSUPPORTED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PAYMENT_NOT_FOUND"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "GATEWAY_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Receive a gateway webhook/IPN (signature verified, idempotent)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{payment_id}": {
+      "get": {
+        "operationId": "payments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PAYMENT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "One payment with attempts, status history and refunds",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/api/v1/payments/{payment_id}/refunds": {
+      "post": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "payments_refunds_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentRefundRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentRefundRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentRefundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRefund"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "payments"
         ]
       }
     },

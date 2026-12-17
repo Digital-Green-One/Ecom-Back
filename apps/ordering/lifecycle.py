@@ -92,6 +92,19 @@ def _wallet_effects(order: Order, current: str, target: str) -> None:
             )
 
 
+def confirm_paid(order_id, actor: Actor) -> Order:
+    """Payment captured: mark the order paid and confirm it (idempotent for a paid order)."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order_id)
+        if order.payment_status == Order.PaymentStatus.PAID:
+            return order
+        order.payment_status = Order.PaymentStatus.PAID
+        order.save_with_version(order.version)
+        if order.status == "pending":
+            return transition(order_id, "confirmed", actor, reason="paid online")
+        return order  # already cancelled/expired: payments flags it for a refund
+
+
 def transition(
     order_id,
     target: str,
@@ -113,6 +126,12 @@ def transition(
             raise InvalidTransition(current, target)
         if target not in TRANSITIONS.get(current, ()):
             raise InvalidTransition(current, target)
+        if (
+            target == "confirmed"
+            and order.payment_method == "online"
+            and order.payment_status != Order.PaymentStatus.PAID
+        ):
+            raise ApiError("ORDER_NOT_PAID", 409, "An online order is confirmed only once paid.")
         _stock_effects(order, current, target)
         _wallet_effects(order, current, target)
         order.status = target

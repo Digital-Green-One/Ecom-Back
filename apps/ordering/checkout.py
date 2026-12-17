@@ -66,8 +66,8 @@ def _unavailable(lines) -> ApiError:
 
 def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Order:
     """Create the order for the owner's cart. Call inside `transaction.atomic()`."""
-    if request.payment_method != "cod":
-        raise ApiError("PAYMENT_METHOD_UNSUPPORTED", 400, "Only cash on delivery is available.")
+    if request.payment_method not in ("cod", "online"):
+        raise ApiError("PAYMENT_METHOD_UNSUPPORTED", 400, "Unsupported payment method.")
     snap = cart.checkout_snapshot(owner)
     if not snap.lines:
         raise ApiError("EMPTY_CART", 409, "The cart is empty.")
@@ -139,6 +139,7 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
         vat_total=vat_total.amount,
         grand_total=grand.amount,
         wallet_amount=wallet_part.amount,
+        payment_method=request.payment_method,
         coupon_code=coupon,
         **{k: request.contact.get(k, "") for k in ADDRESS_FIELDS},
     )
