@@ -38,6 +38,11 @@ class Conflict(Open):
         raise ApiError("X", 409, "already there")
 
 
+class ConflictWithExtra(Open):
+    def get(self, request):
+        raise ApiError("X_EXTRA", 409, "has extras", extra={"variant_ids": ["a", "b"]})
+
+
 class Invalid(Open):
     def get(self, request):
         raise serializers.ValidationError({"name": ["This field is required."]})
@@ -132,6 +137,7 @@ def plain_boom(request: HttpRequest):
 urlpatterns = [
     path("api/v1/_t/boom", Boom.as_view()),
     path("api/v1/_t/conflict", Conflict.as_view()),
+    path("api/v1/_t/conflict-extra", ConflictWithExtra.as_view()),
     path("api/v1/_t/invalid", Invalid.as_view()),
     path("api/v1/_t/unauth", Unauthenticated.as_view()),
     path("api/v1/_t/slow", Slow.as_view()),

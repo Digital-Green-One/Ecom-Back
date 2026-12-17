@@ -58,7 +58,7 @@ def _plain(detail):
 def _classify(exc: Exception) -> tuple[str, int, str, dict]:
     """Map an exception to `(code, status, detail, extra body fields)`."""
     if isinstance(exc, ApiError):
-        return exc.code, exc.status, exc.detail, {}
+        return exc.code, exc.status, exc.detail, exc.extra
     if isinstance(exc, StaleVersion):
         return "VERSION_CONFLICT", 412, "The resource was modified by someone else.", {}
     if isinstance(exc, drf.ValidationError):

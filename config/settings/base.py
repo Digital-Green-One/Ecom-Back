@@ -14,6 +14,7 @@ env = environ.Env()
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")  # no default, by design
 DEBUG = False
+SITE_NAME = env("SITE_NAME", default="Retail Platform")
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 
 INSTALLED_APPS = [

@@ -278,3 +278,8 @@ def test_pagination_class_settings():
     paginator = DefaultCursorPagination()
     assert (paginator.page_size, paginator.max_page_size) == (25, 100)
     assert paginator.page_size_query_param == "page_size"
+
+
+def test_api_error_extra_is_merged_into_problem_body(client):
+    body = _assert_problem(client.get("/api/v1/_t/conflict-extra"), 409, "X_EXTRA")
+    assert body["variant_ids"] == ["a", "b"]

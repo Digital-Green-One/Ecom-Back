@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from apps.kernel.models import VersionedModel
+from apps.kernel.models import BaseModel, VersionedModel
 
 
 class Brand(VersionedModel):
@@ -83,3 +83,131 @@ class TaxRate(VersionedModel):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.percent}%)"
+
+
+MAX_ATTRIBUTE_KEYS = 20
+MAX_ATTRIBUTE_KEY_LENGTH = 50
+
+
+def validate_attributes(value) -> None:
+    """A flat JSON object: <= 20 non-empty string keys (<= 50 chars), scalar values."""
+    if not isinstance(value, dict):
+        raise ValidationError("attributes must be a JSON object.")
+    if len(value) > MAX_ATTRIBUTE_KEYS:
+        raise ValidationError(f"attributes allows at most {MAX_ATTRIBUTE_KEYS} keys.")
+    for key, item in value.items():
+        if not isinstance(key, str) or not key or len(key) > MAX_ATTRIBUTE_KEY_LENGTH:
+            raise ValidationError(
+                f"attribute keys must be non-empty strings of at most {MAX_ATTRIBUTE_KEY_LENGTH}"
+                " characters."
+            )
+        if item is not None and not isinstance(item, str | int | float | bool):
+            raise ValidationError(f"attribute {key!r} must be a scalar value.")
+
+
+class Product(VersionedModel):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        ACTIVE = "active", "Active"
+        ARCHIVED = "archived", "Archived"
+
+    product_code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=280, unique=True, allow_unicode=True)
+    brand = models.ForeignKey(Brand, on_delete=models.PROTECT, related_name="products")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
+    style = models.ForeignKey(
+        Style, null=True, blank=True, on_delete=models.SET_NULL, related_name="products"
+    )
+    fabric_type = models.ForeignKey(
+        FabricType, null=True, blank=True, on_delete=models.SET_NULL, related_name="products"
+    )
+    tax_rate = models.ForeignKey(TaxRate, on_delete=models.PROTECT, related_name="products")
+    description = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    seo_title = models.CharField(max_length=70, blank=True)
+    seo_description = models.CharField(max_length=160, blank=True)
+    seo_keywords = models.CharField(max_length=255, blank=True)
+    video_url = models.URLField(max_length=500, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["status"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=["draft", "active", "archived"]),
+                name="catalog_product_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="archived", archived_at__isnull=False)
+                    | (~models.Q(status="archived") & models.Q(archived_at__isnull=True))
+                ),
+                name="catalog_product_archived_at_matches_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ProductVariant(VersionedModel):
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="variants")
+    sku = models.CharField(max_length=60, unique=True)
+    barcode = models.CharField(max_length=32, unique=True, null=True, blank=True)
+    color = models.CharField(max_length=50, blank=True)
+    size = models.CharField(max_length=50, blank=True)
+    attributes = models.JSONField(default=dict, blank=True, validators=[validate_attributes])
+    is_customizable = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self) -> str:
+        return self.sku
+
+
+class ProductMedia(BaseModel):
+    class Kind(models.TextChoices):
+        IMAGE = "image", "Image"
+        VIDEO = "video", "Video"
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="media")
+    variant = models.ForeignKey(
+        ProductVariant, null=True, blank=True, on_delete=models.SET_NULL, related_name="media"
+    )
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.IMAGE)
+    url = models.URLField(max_length=500)
+    alt_text = models.CharField(max_length=255, blank=True)
+    is_primary = models.BooleanField(default=False)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=models.Q(is_primary=True, variant__isnull=True),
+                name="catalog_media_one_primary_per_product",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_primary=False) | models.Q(variant__isnull=True),
+                name="catalog_media_primary_not_variant",
+            ),
+        ]
+        ordering = ["sort_order", "created_at"]
+
+
+class BarcodeCounter(models.Model):
+    """Single row (id=1): the next EAN-13 serial. Row-locked by `barcodes.allocate_barcode`."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    next_value = models.BigIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="catalog_barcodecounter_single"),
+            models.CheckConstraint(
+                condition=models.Q(next_value__gte=1), name="catalog_barcodecounter_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"next barcode serial {self.next_value}"
