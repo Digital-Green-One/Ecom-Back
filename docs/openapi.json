@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AddLineRequest": {
+        "properties": {
+          "qty": {
+            "default": 1,
+            "maximum": 99,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "type": "object"
+      },
       "AdjustmentInputRequest": {
         "properties": {
           "delta": {
@@ -27,6 +45,37 @@
           "reason",
           "store",
           "variant"
+        ],
+        "type": "object"
+      },
+      "AppliedPromotion": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "promotion_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "code",
+          "kind",
+          "name",
+          "promotion_id"
         ],
         "type": "object"
       },
@@ -175,6 +224,128 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "Cart": {
+        "properties": {
+          "applied": {
+            "items": {
+              "$ref": "#/components/schemas/AppliedPromotion"
+            },
+            "type": "array"
+          },
+          "cart_token": {
+            "description": "Guest carts only, returned once when the cart is created.",
+            "nullable": true,
+            "type": "string"
+          },
+          "checkoutable": {
+            "type": "boolean"
+          },
+          "discount_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "free_delivery": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            },
+            "type": "array"
+          },
+          "subtotal": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "applied",
+          "cart_token",
+          "checkoutable",
+          "discount_total",
+          "free_delivery",
+          "id",
+          "lines",
+          "subtotal",
+          "total"
+        ],
+        "type": "object"
+      },
+      "CartLine": {
+        "properties": {
+          "available": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "line_total": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "color",
+          "issues",
+          "line_total",
+          "product_id",
+          "product_name",
+          "qty",
+          "size",
+          "sku",
+          "unit_price",
+          "variant_id"
         ],
         "type": "object"
       },
@@ -1308,6 +1479,16 @@
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedSetQtyRequest": {
+        "properties": {
+          "qty": {
+            "maximum": 99,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -3642,6 +3823,343 @@
         "summary": "Deactivate a brand (masters are never deleted)",
         "tags": [
           "brands"
+        ]
+      }
+    },
+    "/api/v1/cart": {
+      "delete": {
+        "operationId": "cart_clear",
+        "parameters": [
+          {
+            "description": "Guest cart token (from `cart_token`); ignored for signed-in users beyond a merge.",
+            "in": "header",
+            "name": "X-Cart-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Empty the cart",
+        "tags": [
+          "cart"
+        ]
+      },
+      "get": {
+        "operationId": "cart_retrieve",
+        "parameters": [
+          {
+            "description": "Guest cart token (from `cart_token`); ignored for signed-in users beyond a merge.",
+            "in": "header",
+            "name": "X-Cart-Token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "coupon",
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "COUPON_NOT_FOUND, COUPON_EXPIRED, COUPON_EXHAUSTED, COUPON_MIN_SUBTOTAL, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "The current cart, priced; `?coupon=` previews a coupon",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/api/v1/cart/lines": {
+      "post": {
+        "operationId": "cart_lines_add",
+        "parameters": [
+          {
+            "description": "Guest cart token (from `cart_token`); ignored for signed-in users beyond a merge.",
+            "in": "header",
+            "name": "X-Cart-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLineRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLineRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Add units of a variant (creates a guest cart and token when needed)",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/api/v1/cart/lines/{variant}": {
+      "delete": {
+        "operationId": "cart_lines_remove",
+        "parameters": [
+          {
+            "description": "Guest cart token (from `cart_token`); ignored for signed-in users beyond a merge.",
+            "in": "header",
+            "name": "X-Cart-Token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variant",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Remove a line",
+        "tags": [
+          "cart"
+        ]
+      },
+      "patch": {
+        "operationId": "cart_lines_update",
+        "parameters": [
+          {
+            "description": "Guest cart token (from `cart_token`); ignored for signed-in users beyond a merge.",
+            "in": "header",
+            "name": "X-Cart-Token",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variant",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetQtyRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetQtyRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetQtyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Set a line's quantity (0 removes it)",
+        "tags": [
+          "cart"
         ]
       }
     },

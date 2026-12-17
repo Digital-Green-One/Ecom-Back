@@ -1,1 +1,214 @@
-"""Writes for the cart module. Services own transaction.atomic."""
+"""Cart writes and the priced read. Prices come from catalog, stock from inventory; the client
+only ever sends a variant id and a quantity.
+"""
+
+import hashlib
+import secrets
+import uuid
+from dataclasses import dataclass, field
+
+from django.db import IntegrityError, transaction
+
+from apps.cart.models import MAX_LINE_QTY, Cart, CartLine
+from apps.catalog import contracts as catalog
+from apps.inventory import contracts as inventory
+from apps.kernel.errors import ApiError
+from apps.kernel.money import Money
+
+TOKEN_MAX_LENGTH = 128
+
+
+@dataclass(frozen=True)
+class CartOwner:
+    user_id: uuid.UUID | None = None
+    guest_token: str | None = None
+
+
+@dataclass(frozen=True)
+class CartLineView:
+    variant_id: uuid.UUID
+    product_id: uuid.UUID | None
+    qty: int
+    product_name: str
+    sku: str
+    color: str
+    size: str
+    tax_percent: object
+    unit_price: Money | None
+    line_total: Money | None
+    available: int
+    issues: tuple[str, ...] = ()  # UNAVAILABLE, NO_PRICE, INSUFFICIENT_STOCK
+
+
+@dataclass(frozen=True)
+class CartSnapshot:
+    cart_id: uuid.UUID | None
+    lines: tuple[CartLineView, ...] = field(default_factory=tuple)
+
+    @property
+    def is_checkoutable(self) -> bool:
+        return bool(self.lines) and not any(line.issues for line in self.lines)
+
+    @property
+    def subtotal(self) -> Money:
+        return sum((ln.line_total for ln in self.lines if ln.line_total), Money.of("0"))
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _valid_token(token: str | None) -> bool:
+    return bool(token) and len(token) <= TOKEN_MAX_LENGTH and token.isascii()
+
+
+def find_cart(owner: CartOwner, *, lock: bool = False) -> Cart | None:
+    queryset = Cart.objects.select_for_update() if lock else Cart.objects
+    if owner.user_id is not None:
+        return queryset.filter(user_id=owner.user_id).first()
+    if _valid_token(owner.guest_token):
+        return queryset.filter(guest_token_hash=_digest(owner.guest_token)).first()
+    return None
+
+
+def _create_cart(owner: CartOwner) -> tuple[Cart, str | None]:
+    """The owner's cart (created if missing) and the new guest token when one was minted."""
+    if owner.user_id is not None:
+        try:
+            with transaction.atomic():
+                return Cart.objects.create(user_id=owner.user_id), None
+        except IntegrityError:  # lost a race for the same user: the winner's cart is ours
+            return Cart.objects.get(user_id=owner.user_id), None
+    token = secrets.token_urlsafe(24)
+    return Cart.objects.create(guest_token_hash=_digest(token)), token
+
+
+def _stock_error(shortages: list[dict]) -> ApiError:
+    return ApiError(
+        "STOCK_UNAVAILABLE",
+        409,
+        "Not enough stock.",
+        {"shortages": [{k: str(v) for k, v in s.items()} for s in shortages]},
+    )
+
+
+def _require_sellable(variant_id: uuid.UUID) -> None:
+    snap = catalog.get_variants([variant_id]).get(variant_id)
+    if snap is None or not snap.is_active or snap.product_status != "active":
+        raise ApiError("VARIANT_NOT_FOUND", 404, "Variant not found.")
+    if variant_id not in catalog.get_current_prices([variant_id]):
+        raise ApiError("VARIANT_NOT_FOUND", 404, "Variant is not for sale.")
+
+
+def _check_qty(variant_id: uuid.UUID, qty: int) -> None:
+    if qty > MAX_LINE_QTY:
+        raise ApiError("QTY_TOO_LARGE", 400, f"At most {MAX_LINE_QTY} units per line.")
+    available = inventory.get_availability([variant_id])[variant_id]
+    if qty > available:
+        raise _stock_error([{"variant_id": variant_id, "requested": qty, "available": available}])
+
+
+def add_line(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> tuple[Cart, str | None]:
+    """Add `qty` units (sums with an existing line). Returns the cart and a new guest token."""
+    _require_sellable(variant_id)
+    with transaction.atomic():
+        cart = find_cart(owner, lock=True)
+        token = None
+        if cart is None:
+            cart, token = _create_cart(owner)
+        line = cart.lines.filter(variant_id=variant_id).first()
+        total = (line.qty if line else 0) + qty
+        _check_qty(variant_id, total)
+        if line:
+            line.qty = total
+            line.save(update_fields=["qty", "updated_at"])
+        else:
+            CartLine.objects.create(cart=cart, variant_id=variant_id, qty=total)
+    return cart, token
+
+
+def set_qty(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> Cart | None:
+    """Set a line's quantity; 0 removes it. Unknown cart or line -> `CART_LINE_NOT_FOUND`."""
+    with transaction.atomic():
+        cart = find_cart(owner, lock=True)
+        line = cart.lines.filter(variant_id=variant_id).first() if cart else None
+        if line is None:
+            raise ApiError("CART_LINE_NOT_FOUND", 404, "Cart line not found.")
+        if qty == 0:
+            line.delete()
+        else:
+            _check_qty(variant_id, qty)
+            line.qty = qty
+            line.save(update_fields=["qty", "updated_at"])
+    return cart
+
+
+def clear(owner: CartOwner) -> None:
+    with transaction.atomic():
+        cart = find_cart(owner, lock=True)
+        if cart:
+            cart.lines.all().delete()
+
+
+def merge_guest_into_user(user_id: uuid.UUID, guest_token: str) -> None:
+    """Fold a guest cart into the user's (quantities add up, capped); the guest cart is gone."""
+    with transaction.atomic():
+        guest = find_cart(CartOwner(guest_token=guest_token), lock=True)
+        if guest is None:
+            return
+        cart = (
+            find_cart(CartOwner(user_id=user_id), lock=True)
+            or _create_cart(CartOwner(user_id=user_id))[0]
+        )
+        mine = {ln.variant_id: ln for ln in cart.lines.all()}
+        for line in guest.lines.all():
+            if line.variant_id in mine:
+                mine[line.variant_id].qty = min(MAX_LINE_QTY, mine[line.variant_id].qty + line.qty)
+                mine[line.variant_id].save(update_fields=["qty", "updated_at"])
+            else:
+                CartLine.objects.create(cart=cart, variant_id=line.variant_id, qty=line.qty)
+        guest.delete()
+
+
+def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
+    """The cart with server-side prices and per-line issues (nothing is written)."""
+    cart = find_cart(owner, lock=lock)
+    if cart is None:
+        return CartSnapshot(None)
+    rows = list(cart.lines.all())
+    ids = [r.variant_id for r in rows]
+    variants = catalog.get_variants(ids)
+    prices = catalog.get_current_prices(ids)
+    stock = inventory.get_availability(ids)
+    lines = []
+    for row in rows:
+        snap = variants.get(row.variant_id)
+        price = prices.get(row.variant_id)
+        issues = []
+        if snap is None or not snap.is_active or snap.product_status != "active":
+            issues.append("UNAVAILABLE")
+        elif price is None:
+            issues.append("NO_PRICE")
+        if stock[row.variant_id] < row.qty:
+            issues.append("INSUFFICIENT_STOCK")
+        lines.append(
+            CartLineView(
+                variant_id=row.variant_id,
+                product_id=snap.product_id if snap else None,
+                qty=row.qty,
+                product_name=snap.product_name if snap else "",
+                sku=snap.sku if snap else "",
+                color=snap.color if snap else "",
+                size=snap.size if snap else "",
+                tax_percent=snap.tax_percent if snap else 0,
+                unit_price=price,
+                line_total=Money.of(price.amount * row.qty, price.currency) if price else None,
+                available=stock[row.variant_id],
+                issues=tuple(issues),
+            )
+        )
+    return CartSnapshot(cart.pk, tuple(lines))
+
+
+def clear_cart(cart_id: uuid.UUID) -> None:
+    CartLine.objects.filter(cart_id=cart_id).delete()
