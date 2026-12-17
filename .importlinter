@@ -43,6 +43,8 @@ forbidden_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
 
 # (b) A module is reachable from other modules only through its contracts package.
 # `apps.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
@@ -67,6 +69,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.audit.**
@@ -89,6 +93,8 @@ ignore_imports =
     apps.notifications.** -> apps.audit.contracts
     apps.content.** -> apps.audit.contracts
     apps.support.** -> apps.audit.contracts
+    apps.reporting.** -> apps.audit.contracts
+    apps.ai_manager.** -> apps.audit.contracts
     config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
@@ -109,6 +115,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.identity.**
@@ -131,6 +139,8 @@ ignore_imports =
     apps.notifications.** -> apps.identity.contracts
     apps.content.** -> apps.identity.contracts
     apps.support.** -> apps.identity.contracts
+    apps.reporting.** -> apps.identity.contracts
+    apps.ai_manager.** -> apps.identity.contracts
     config.urls -> apps.identity.api.urls
 
 [importlinter:contract:catalog-contracts-only]
@@ -151,6 +161,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.catalog.**
@@ -171,6 +183,8 @@ ignore_imports =
     apps.notifications.** -> apps.catalog.contracts
     apps.content.** -> apps.catalog.contracts
     apps.support.** -> apps.catalog.contracts
+    apps.reporting.** -> apps.catalog.contracts
+    apps.ai_manager.** -> apps.catalog.contracts
     config.urls -> apps.catalog.api.urls
 
 [importlinter:contract:inventory-contracts-only]
@@ -191,6 +205,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.inventory.**
@@ -211,6 +227,8 @@ ignore_imports =
     apps.notifications.** -> apps.inventory.contracts
     apps.content.** -> apps.inventory.contracts
     apps.support.** -> apps.inventory.contracts
+    apps.reporting.** -> apps.inventory.contracts
+    apps.ai_manager.** -> apps.inventory.contracts
     config.urls -> apps.inventory.api.urls
 
 [importlinter:contract:importer-contracts-only]
@@ -231,6 +249,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.importer.**
@@ -251,6 +271,8 @@ ignore_imports =
     apps.notifications.** -> apps.importer.contracts
     apps.content.** -> apps.importer.contracts
     apps.support.** -> apps.importer.contracts
+    apps.reporting.** -> apps.importer.contracts
+    apps.ai_manager.** -> apps.importer.contracts
     config.urls -> apps.importer.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
@@ -302,6 +324,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.promotions.**
@@ -322,6 +346,8 @@ ignore_imports =
     apps.notifications.** -> apps.promotions.contracts
     apps.content.** -> apps.promotions.contracts
     apps.support.** -> apps.promotions.contracts
+    apps.reporting.** -> apps.promotions.contracts
+    apps.ai_manager.** -> apps.promotions.contracts
     config.urls -> apps.promotions.api.urls
 
 [importlinter:contract:promotions-api-no-models]
@@ -351,6 +377,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.cart.**
@@ -371,6 +399,8 @@ ignore_imports =
     apps.notifications.** -> apps.cart.contracts
     apps.content.** -> apps.cart.contracts
     apps.support.** -> apps.cart.contracts
+    apps.reporting.** -> apps.cart.contracts
+    apps.ai_manager.** -> apps.cart.contracts
     config.urls -> apps.cart.api.urls
 
 [importlinter:contract:cart-api-no-models]
@@ -400,6 +430,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.ordering.**
@@ -420,6 +452,8 @@ ignore_imports =
     apps.notifications.** -> apps.ordering.contracts
     apps.content.** -> apps.ordering.contracts
     apps.support.** -> apps.ordering.contracts
+    apps.reporting.** -> apps.ordering.contracts
+    apps.ai_manager.** -> apps.ordering.contracts
     config.urls -> apps.ordering.api.urls
 
 [importlinter:contract:ordering-api-no-models]
@@ -449,6 +483,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.fulfillment.**
@@ -469,6 +505,8 @@ ignore_imports =
     apps.notifications.** -> apps.fulfillment.contracts
     apps.content.** -> apps.fulfillment.contracts
     apps.support.** -> apps.fulfillment.contracts
+    apps.reporting.** -> apps.fulfillment.contracts
+    apps.ai_manager.** -> apps.fulfillment.contracts
     config.urls -> apps.fulfillment.api.urls
 
 [importlinter:contract:fulfillment-api-no-models]
@@ -498,6 +536,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.wallet.**
@@ -518,6 +558,8 @@ ignore_imports =
     apps.notifications.** -> apps.wallet.contracts
     apps.content.** -> apps.wallet.contracts
     apps.support.** -> apps.wallet.contracts
+    apps.reporting.** -> apps.wallet.contracts
+    apps.ai_manager.** -> apps.wallet.contracts
     config.urls -> apps.wallet.api.urls
 
 [importlinter:contract:wallet-api-no-models]
@@ -547,6 +589,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.payments.**
@@ -567,6 +611,8 @@ ignore_imports =
     apps.notifications.** -> apps.payments.contracts
     apps.content.** -> apps.payments.contracts
     apps.support.** -> apps.payments.contracts
+    apps.reporting.** -> apps.payments.contracts
+    apps.ai_manager.** -> apps.payments.contracts
     config.urls -> apps.payments.api.urls
 
 [importlinter:contract:payments-api-no-models]
@@ -596,6 +642,8 @@ source_modules =
     apps.notifications
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.accounting.**
@@ -616,6 +664,8 @@ ignore_imports =
     apps.notifications.** -> apps.accounting.contracts
     apps.content.** -> apps.accounting.contracts
     apps.support.** -> apps.accounting.contracts
+    apps.reporting.** -> apps.accounting.contracts
+    apps.ai_manager.** -> apps.accounting.contracts
     config.urls -> apps.accounting.api.urls
 
 [importlinter:contract:accounting-api-no-models]
@@ -645,6 +695,8 @@ source_modules =
     apps.accounting
     apps.content
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.notifications.**
@@ -665,6 +717,8 @@ ignore_imports =
     apps.accounting.** -> apps.notifications.contracts
     apps.content.** -> apps.notifications.contracts
     apps.support.** -> apps.notifications.contracts
+    apps.reporting.** -> apps.notifications.contracts
+    apps.ai_manager.** -> apps.notifications.contracts
     config.urls -> apps.notifications.api.urls
 
 [importlinter:contract:notifications-api-no-models]
@@ -694,6 +748,8 @@ source_modules =
     apps.accounting
     apps.notifications
     apps.support
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.content.**
@@ -714,6 +770,8 @@ ignore_imports =
     apps.accounting.** -> apps.content.contracts
     apps.notifications.** -> apps.content.contracts
     apps.support.** -> apps.content.contracts
+    apps.reporting.** -> apps.content.contracts
+    apps.ai_manager.** -> apps.content.contracts
     config.urls -> apps.content.api.urls
 
 [importlinter:contract:content-api-no-models]
@@ -743,6 +801,8 @@ source_modules =
     apps.accounting
     apps.notifications
     apps.content
+    apps.reporting
+    apps.ai_manager
     config
 forbidden_modules =
     apps.support.**
@@ -763,6 +823,8 @@ ignore_imports =
     apps.accounting.** -> apps.support.contracts
     apps.notifications.** -> apps.support.contracts
     apps.content.** -> apps.support.contracts
+    apps.reporting.** -> apps.support.contracts
+    apps.ai_manager.** -> apps.support.contracts
     config.urls -> apps.support.api.urls
 
 [importlinter:contract:support-api-no-models]
@@ -772,4 +834,110 @@ source_modules =
     apps.support.api
 forbidden_modules =
     apps.support.models
+allow_indirect_imports = True
+
+[importlinter:contract:reporting-contracts-only]
+name = reporting: other modules may only import reporting.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
+    apps.fulfillment
+    apps.wallet
+    apps.payments
+    apps.accounting
+    apps.notifications
+    apps.content
+    apps.support
+    apps.ai_manager
+    config
+forbidden_modules =
+    apps.reporting.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.reporting.contracts
+    apps.identity.** -> apps.reporting.contracts
+    apps.catalog.** -> apps.reporting.contracts
+    apps.inventory.** -> apps.reporting.contracts
+    apps.importer.** -> apps.reporting.contracts
+    apps.promotions.** -> apps.reporting.contracts
+    apps.cart.** -> apps.reporting.contracts
+    apps.ordering.** -> apps.reporting.contracts
+    apps.fulfillment.** -> apps.reporting.contracts
+    apps.wallet.** -> apps.reporting.contracts
+    apps.payments.** -> apps.reporting.contracts
+    apps.accounting.** -> apps.reporting.contracts
+    apps.notifications.** -> apps.reporting.contracts
+    apps.content.** -> apps.reporting.contracts
+    apps.support.** -> apps.reporting.contracts
+    apps.ai_manager.** -> apps.reporting.contracts
+    config.urls -> apps.reporting.api.urls
+
+[importlinter:contract:reporting-api-no-models]
+name = reporting: api must not import reporting.models
+type = forbidden
+source_modules =
+    apps.reporting.api
+forbidden_modules =
+    apps.reporting.models
+allow_indirect_imports = True
+
+[importlinter:contract:ai_manager-contracts-only]
+name = ai_manager: other modules may only import ai_manager.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
+    apps.fulfillment
+    apps.wallet
+    apps.payments
+    apps.accounting
+    apps.notifications
+    apps.content
+    apps.support
+    apps.reporting
+    config
+forbidden_modules =
+    apps.ai_manager.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.ai_manager.contracts
+    apps.identity.** -> apps.ai_manager.contracts
+    apps.catalog.** -> apps.ai_manager.contracts
+    apps.inventory.** -> apps.ai_manager.contracts
+    apps.importer.** -> apps.ai_manager.contracts
+    apps.promotions.** -> apps.ai_manager.contracts
+    apps.cart.** -> apps.ai_manager.contracts
+    apps.ordering.** -> apps.ai_manager.contracts
+    apps.fulfillment.** -> apps.ai_manager.contracts
+    apps.wallet.** -> apps.ai_manager.contracts
+    apps.payments.** -> apps.ai_manager.contracts
+    apps.accounting.** -> apps.ai_manager.contracts
+    apps.notifications.** -> apps.ai_manager.contracts
+    apps.content.** -> apps.ai_manager.contracts
+    apps.support.** -> apps.ai_manager.contracts
+    apps.reporting.** -> apps.ai_manager.contracts
+    config.urls -> apps.ai_manager.api.urls
+
+[importlinter:contract:ai_manager-api-no-models]
+name = ai_manager: api must not import ai_manager.models
+type = forbidden
+source_modules =
+    apps.ai_manager.api
+forbidden_modules =
+    apps.ai_manager.models
 allow_indirect_imports = True

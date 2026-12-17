@@ -162,3 +162,16 @@ def import_stock(payload: StockImport, *, apply: bool) -> StockImportReport:
 def seed_inventory() -> dict[str, int]:
     """Dev-only demo stores and opening stock (idempotent); needs the catalog seeded first."""
     return seeds.seed_inventory()
+
+
+def stock_by_variant(
+    store_ids: Iterable[uuid.UUID] | None = None,
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """variant_id -> (on_hand, reserved) summed over active stores (or the given ones)."""
+    from django.db.models import Sum
+
+    rows = StockLevel.objects.filter(store__is_active=True)
+    if store_ids is not None:
+        rows = rows.filter(store_id__in=_ids(store_ids))
+    rows = rows.values("variant_id").annotate(on_hand=Sum("on_hand"), reserved=Sum("reserved"))
+    return {r["variant_id"]: (r["on_hand"], r["reserved"]) for r in rows}

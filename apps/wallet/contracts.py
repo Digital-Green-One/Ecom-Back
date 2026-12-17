@@ -41,3 +41,17 @@ def release(reference: str) -> None:
 def credit(user_id: uuid.UUID, amount: Money, reason: str, reference: str, key: str) -> None:
     """Add funds (refund, top-up). Idempotent by `key`."""
     services.credit(user_id, amount, reason, reference, key)
+
+
+def liability_summary() -> dict:
+    """Total customer wallet balances (what the business owes) and the held part."""
+    from django.db.models import Count, Sum
+
+    agg = Wallet.objects.aggregate(n=Count("id"), balance=Sum("balance"), held=Sum("held"))
+    zero = Decimal("0.00")
+    return {
+        "wallets": agg["n"],
+        "balance": agg["balance"] or zero,
+        "held": agg["held"] or zero,
+        "currency": "BDT",
+    }

@@ -38,3 +38,28 @@ def shipment_for_order(order_id: uuid.UUID) -> ShipmentInfo | None:
         row.cod_collected,
         row.cod_remitted,
     )
+
+
+def cod_outstanding() -> dict:
+    """Cash collected by couriers but not yet remitted, and COD still to be collected."""
+    from django.db.models import Count, Sum
+
+    from apps.fulfillment.models import Shipment
+
+    live = Shipment.objects.exclude(status__in=["cancelled", "failed"]).filter(cod_amount__gt=0)
+    agg = live.aggregate(
+        n=Count("id"),
+        amount=Sum("cod_amount"),
+        collected=Sum("cod_collected"),
+        remitted=Sum("cod_remitted"),
+    )
+    zero = Decimal("0.00")
+    amount, collected, remitted = (agg[k] or zero for k in ("amount", "collected", "remitted"))
+    return {
+        "shipments": agg["n"],
+        "cod_total": amount,
+        "collected": collected,
+        "remitted": remitted,
+        "awaiting_remittance": collected - remitted,
+        "awaiting_collection": amount - collected,
+    }

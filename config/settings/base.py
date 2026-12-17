@@ -34,6 +34,8 @@ INSTALLED_APPS = [
     "apps.wallet.apps.WalletConfig",
     "apps.payments.apps.PaymentsConfig",
     "apps.accounting.apps.AccountingConfig",
+    "apps.reporting.apps.ReportingConfig",
+    "apps.ai_manager.apps.AiManagerConfig",
     "apps.notifications.apps.NotificationsConfig",
     "apps.content.apps.ContentConfig",
     "apps.support.apps.SupportConfig",
@@ -114,6 +116,12 @@ NOTIFICATIONS_PUBLIC_BASE_URL = env(
 )
 NOTIFICATIONS_HTTP_TIMEOUT_SECONDS = int(env("NOTIFICATIONS_HTTP_TIMEOUT_SECONDS", default="10"))
 NOTIFICATIONS_MAX_ATTEMPTS = int(env("NOTIFICATIONS_MAX_ATTEMPTS", default="5"))
+
+# Staff assistant (ai_manager). Blank ANTHROPIC_API_KEY = disabled (503 AI_DISABLED).
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+ANTHROPIC_BASE_URL = env("ANTHROPIC_BASE_URL", default="https://api.anthropic.com")
+AI_MODEL = env("AI_MODEL", default="claude-sonnet-5-5")
+AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
 
 REDIS_URL = env("REDIS_URL", default="")
 
@@ -196,6 +204,7 @@ REST_FRAMEWORK = {
         "auth_logout_ip": "600/minute",  # per IP, generous
         "order_track": "30/minute",  # guest order tracking, per IP
         "payments": "30/minute",  # payment initiation, per IP
+        "ai_chat": "20/minute",  # assistant messages, per user
     },
 }
 

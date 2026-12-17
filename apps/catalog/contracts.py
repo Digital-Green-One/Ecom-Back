@@ -167,3 +167,11 @@ def import_catalog(payload: CatalogImport, *, apply: bool) -> CatalogImportRepor
 def seed_catalog() -> dict[str, int]:
     """Dev-only demo catalog (idempotent); `seed_dev_data` calls it, never production code."""
     return seeds.seed_catalog()
+
+
+def categories_for_products(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+    """product_id -> (category_id, category name); unknown ids are omitted."""
+    from apps.catalog.models import Product
+
+    rows = Product.objects.filter(pk__in=list(ids)).select_related("category")
+    return {p.pk: (p.category_id, p.category.name) for p in rows}
