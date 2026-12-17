@@ -27,6 +27,9 @@ INSTALLED_APPS = [
     "apps.identity.apps.IdentityConfig",
     "apps.catalog.apps.CatalogConfig",
     "apps.inventory.apps.InventoryConfig",
+    "apps.promotions.apps.PromotionsConfig",
+    "apps.cart.apps.CartConfig",
+    "apps.ordering.apps.OrderingConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -60,6 +63,12 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
 # REDIS_URL is optional in base; when absent Celery uses memory://. dev/test then run tasks
 # eagerly; prod requires REDIS_URL (see prod.py).
+# Ordering (COD checkout): delivery fee in BDT, free above the threshold (0 = never free by amount),
+# and how long a pending order holds its stock reservation.
+ORDERING_DELIVERY_FEE = env("ORDERING_DELIVERY_FEE", default="100.00")
+ORDERING_FREE_DELIVERY_THRESHOLD = env("ORDERING_FREE_DELIVERY_THRESHOLD", default="0.00")
+ORDERING_RESERVATION_TTL_HOURS = int(env("ORDERING_RESERVATION_TTL_HOURS", default="72"))
+
 REDIS_URL = env("REDIS_URL", default="")
 
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.

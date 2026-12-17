@@ -33,6 +33,9 @@ forbidden_modules =
     apps.identity
     apps.importer
     apps.inventory
+    apps.promotions
+    apps.cart
+    apps.ordering
 
 # (b) A module is reachable from other modules only through its contracts package.
 # `apps.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
@@ -47,6 +50,9 @@ source_modules =
     apps.identity
     apps.inventory
     apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
     config
 forbidden_modules =
     apps.audit.**
@@ -59,6 +65,9 @@ ignore_imports =
     apps.identity.** -> apps.audit.contracts
     apps.inventory.** -> apps.audit.contracts
     apps.importer.** -> apps.audit.contracts
+    apps.promotions.** -> apps.audit.contracts
+    apps.cart.** -> apps.audit.contracts
+    apps.ordering.** -> apps.audit.contracts
     config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
@@ -69,6 +78,9 @@ source_modules =
     apps.catalog
     apps.inventory
     apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
     config
 forbidden_modules =
     apps.identity.**
@@ -81,6 +93,9 @@ ignore_imports =
     apps.catalog.** -> apps.identity.contracts
     apps.inventory.** -> apps.identity.contracts
     apps.importer.** -> apps.identity.contracts
+    apps.promotions.** -> apps.identity.contracts
+    apps.cart.** -> apps.identity.contracts
+    apps.ordering.** -> apps.identity.contracts
     config.urls -> apps.identity.api.urls
 
 [importlinter:contract:catalog-contracts-only]
@@ -91,6 +106,9 @@ source_modules =
     apps.identity
     apps.inventory
     apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
     config
 forbidden_modules =
     apps.catalog.**
@@ -101,6 +119,9 @@ ignore_imports =
     apps.identity.** -> apps.catalog.contracts
     apps.inventory.** -> apps.catalog.contracts
     apps.importer.** -> apps.catalog.contracts
+    apps.promotions.** -> apps.catalog.contracts
+    apps.cart.** -> apps.catalog.contracts
+    apps.ordering.** -> apps.catalog.contracts
     config.urls -> apps.catalog.api.urls
 
 [importlinter:contract:inventory-contracts-only]
@@ -111,6 +132,9 @@ source_modules =
     apps.catalog
     apps.identity
     apps.importer
+    apps.promotions
+    apps.cart
+    apps.ordering
     config
 forbidden_modules =
     apps.inventory.**
@@ -121,6 +145,9 @@ ignore_imports =
     apps.catalog.** -> apps.inventory.contracts
     apps.identity.** -> apps.inventory.contracts
     apps.importer.** -> apps.inventory.contracts
+    apps.promotions.** -> apps.inventory.contracts
+    apps.cart.** -> apps.inventory.contracts
+    apps.ordering.** -> apps.inventory.contracts
     config.urls -> apps.inventory.api.urls
 
 [importlinter:contract:importer-contracts-only]
@@ -131,6 +158,9 @@ source_modules =
     apps.catalog
     apps.identity
     apps.inventory
+    apps.promotions
+    apps.cart
+    apps.ordering
     config
 forbidden_modules =
     apps.importer.**
@@ -141,6 +171,9 @@ ignore_imports =
     apps.catalog.** -> apps.importer.contracts
     apps.identity.** -> apps.importer.contracts
     apps.inventory.** -> apps.importer.contracts
+    apps.promotions.** -> apps.importer.contracts
+    apps.cart.** -> apps.importer.contracts
+    apps.ordering.** -> apps.importer.contracts
     config.urls -> apps.importer.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
@@ -172,4 +205,109 @@ source_modules =
     apps.inventory.api
 forbidden_modules =
     apps.inventory.models
+allow_indirect_imports = True
+
+[importlinter:contract:promotions-contracts-only]
+name = promotions: other modules may only import promotions.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.cart
+    apps.ordering
+    config
+forbidden_modules =
+    apps.promotions.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.promotions.contracts
+    apps.identity.** -> apps.promotions.contracts
+    apps.catalog.** -> apps.promotions.contracts
+    apps.inventory.** -> apps.promotions.contracts
+    apps.importer.** -> apps.promotions.contracts
+    apps.cart.** -> apps.promotions.contracts
+    apps.ordering.** -> apps.promotions.contracts
+    config.urls -> apps.promotions.api.urls
+
+[importlinter:contract:promotions-api-no-models]
+name = promotions: api must not import promotions.models
+type = forbidden
+source_modules =
+    apps.promotions.api
+forbidden_modules =
+    apps.promotions.models
+allow_indirect_imports = True
+
+[importlinter:contract:cart-contracts-only]
+name = cart: other modules may only import cart.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.promotions
+    apps.ordering
+    config
+forbidden_modules =
+    apps.cart.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.cart.contracts
+    apps.identity.** -> apps.cart.contracts
+    apps.catalog.** -> apps.cart.contracts
+    apps.inventory.** -> apps.cart.contracts
+    apps.importer.** -> apps.cart.contracts
+    apps.promotions.** -> apps.cart.contracts
+    apps.ordering.** -> apps.cart.contracts
+    config.urls -> apps.cart.api.urls
+
+[importlinter:contract:cart-api-no-models]
+name = cart: api must not import cart.models
+type = forbidden
+source_modules =
+    apps.cart.api
+forbidden_modules =
+    apps.cart.models
+allow_indirect_imports = True
+
+[importlinter:contract:ordering-contracts-only]
+name = ordering: other modules may only import ordering.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.identity
+    apps.catalog
+    apps.inventory
+    apps.importer
+    apps.promotions
+    apps.cart
+    config
+forbidden_modules =
+    apps.ordering.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.ordering.contracts
+    apps.identity.** -> apps.ordering.contracts
+    apps.catalog.** -> apps.ordering.contracts
+    apps.inventory.** -> apps.ordering.contracts
+    apps.importer.** -> apps.ordering.contracts
+    apps.promotions.** -> apps.ordering.contracts
+    apps.cart.** -> apps.ordering.contracts
+    config.urls -> apps.ordering.api.urls
+
+[importlinter:contract:ordering-api-no-models]
+name = ordering: api must not import ordering.models
+type = forbidden
+source_modules =
+    apps.ordering.api
+forbidden_modules =
+    apps.ordering.models
 allow_indirect_imports = True

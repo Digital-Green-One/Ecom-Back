@@ -12,6 +12,7 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.catalog import contracts as catalog
 from apps.identity import seeds
 from apps.inventory import contracts as inventory
+from apps.promotions import contracts as promotions
 
 
 class Command(BaseCommand):
@@ -46,5 +47,6 @@ class Command(BaseCommand):
         for label, made in (
             ("catalog", catalog.seed_catalog()),
             ("inventory", inventory.seed_inventory()),
+            ("promotions", promotions.seed_promotions()),
         ):
             self.stdout.write(f"{label}: " + ", ".join(f"{n} {k}" for k, n in made.items()))

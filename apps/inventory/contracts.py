@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from django.db.models import F
 
 from apps.inventory import importing, reservations, seeds
-from apps.inventory.models import Reservation, StockLevel
+from apps.inventory.models import Reservation, StockLevel, Store
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,12 @@ def in_stock_variant_ids(store_ids: Iterable[uuid.UUID] | None = None) -> set[uu
     if store_ids is not None:
         queryset = queryset.filter(store_id__in=_ids(store_ids))
     return set(queryset.values_list("variant_id", flat=True).distinct())
+
+
+def online_store_ids() -> list[uuid.UUID]:
+    """Active stores that fulfil online orders, warehouses first (reservation preference)."""
+    rows = Store.objects.filter(is_active=True).order_by("-kind", "name")  # warehouse > shop
+    return [s.pk for s in rows]
 
 
 def _info(r: Reservation) -> ReservationInfo:
