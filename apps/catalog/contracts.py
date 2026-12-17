@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from apps.catalog import importing, pricing, selectors
+from apps.catalog import importing, pricing, seeds, selectors
 from apps.catalog.models import ProductVariant
 from apps.kernel.money import Money
 
@@ -67,6 +67,11 @@ def resolve_barcode(code: str) -> VariantSnapshot | None:
 
 def vat_component(price: Money, percent: Decimal) -> Money:
     return pricing.vat_component(price, percent)
+
+
+def sellable_variant_ids() -> list[uuid.UUID]:
+    """Ids of the active variants of active products."""
+    return selectors.sellable_variant_ids()
 
 
 def variant_ids_for_products(
@@ -157,3 +162,8 @@ def import_catalog(payload: CatalogImport, *, apply: bool) -> CatalogImportRepor
     """Create the payload's entities (one transaction); with `apply=False` only validate/plan."""
     created, skipped, problems = importing.run(payload, apply=apply)
     return CatalogImportReport(created, skipped, problems)
+
+
+def seed_catalog() -> dict[str, int]:
+    """Dev-only demo catalog (idempotent); `seed_dev_data` calls it, never production code."""
+    return seeds.seed_catalog()

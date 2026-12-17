@@ -308,3 +308,12 @@ def variant_ids_by_product(product_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, 
     for product_id, variant_id in rows:
         result.setdefault(product_id, []).append(variant_id)
     return result
+
+
+def sellable_variant_ids() -> list[uuid.UUID]:
+    """Active variants of active products, oldest first (seeding and diagnostics)."""
+    return list(
+        ProductVariant.objects.filter(is_active=True, product__status=Product.Status.ACTIVE)
+        .order_by("created_at", "id")
+        .values_list("id", flat=True)
+    )

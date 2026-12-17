@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 
 from django.db.models import F
 
-from apps.inventory import importing, reservations
+from apps.inventory import importing, reservations, seeds
 from apps.inventory.models import Reservation, StockLevel
 
 
@@ -151,3 +151,8 @@ def import_stock(payload: StockImport, *, apply: bool) -> StockImportReport:
     """Create stores and opening receipts (one transaction); `apply=False` writes nothing."""
     created, skipped, problems = importing.run(payload, apply=apply)
     return StockImportReport(created, skipped, problems)
+
+
+def seed_inventory() -> dict[str, int]:
+    """Dev-only demo stores and opening stock (idempotent); needs the catalog seeded first."""
+    return seeds.seed_inventory()

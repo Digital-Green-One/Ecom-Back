@@ -1,4 +1,4 @@
-"""Create demo users (and, as modules gain seeders, demo data) for local development.
+"""Create demo users and demo catalog and stock for local development.
 
     uv run python manage.py seed_dev_data [--password PASSWORD]
 
@@ -9,7 +9,9 @@ credentials in production.
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.catalog import contracts as catalog
 from apps.identity import seeds
+from apps.inventory import contracts as inventory
 
 
 class Command(BaseCommand):
@@ -40,3 +42,9 @@ class Command(BaseCommand):
         )
         if created:
             self.stdout.write(f"Password for new users: {options['password']}")
+        # dependency order: identity, catalog, inventory
+        for label, made in (
+            ("catalog", catalog.seed_catalog()),
+            ("inventory", inventory.seed_inventory()),
+        ):
+            self.stdout.write(f"{label}: " + ", ".join(f"{n} {k}" for k, n in made.items()))
