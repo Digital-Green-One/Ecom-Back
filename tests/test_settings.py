@@ -259,3 +259,24 @@ def test_prod_rejects_a_jwt_signing_key_equal_to_the_secret_key():
     r = _boot_prod({**PROD_ENV, "DJANGO_SECRET_KEY": same, "JWT_SIGNING_KEY": same})
     assert r.returncode != 0
     assert "ImproperlyConfigured" in r.stderr and "JWT_SIGNING_KEY" in r.stderr
+
+
+# --- Hardening: browser-facing headers, no CORS ------------------------------------------------
+
+
+def test_prod_security_headers_and_no_cors():
+    code = (
+        "import django; django.setup(); from django.conf import settings as s; "
+        "from django.test import Client; "
+        "r = Client().get('/api/v1/health', secure=True); "
+        "print(r.get('X-Frame-Options'), r.get('Referrer-Policy'), "
+        "r.get('X-Content-Type-Options'), r.get('Strict-Transport-Security') is not None, "
+        "r.get('Access-Control-Allow-Origin'), "
+        "[m for m in s.MIDDLEWARE if 'cors' in m.lower()])"
+    )
+    r = _boot_prod(
+        {**PROD_ENV, "DJANGO_ALLOWED_HOSTS": "testserver", "DATABASE_URL": "sqlite://:memory:"},
+        code,
+    )
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "DENY same-origin nosniff True None []"
