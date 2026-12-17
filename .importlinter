@@ -31,6 +31,7 @@ forbidden_modules =
     apps.audit
     apps.catalog
     apps.identity
+    apps.importer
     apps.inventory
 
 # (b) A module is reachable from other modules only through its contracts package.
@@ -45,6 +46,7 @@ source_modules =
     apps.catalog
     apps.identity
     apps.inventory
+    apps.importer
     config
 forbidden_modules =
     apps.audit.**
@@ -56,6 +58,7 @@ ignore_imports =
     apps.catalog.** -> apps.audit.contracts
     apps.identity.** -> apps.audit.contracts
     apps.inventory.** -> apps.audit.contracts
+    apps.importer.** -> apps.audit.contracts
     config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
@@ -65,6 +68,7 @@ source_modules =
     apps.audit
     apps.catalog
     apps.inventory
+    apps.importer
     config
 forbidden_modules =
     apps.identity.**
@@ -76,6 +80,7 @@ ignore_imports =
     apps.audit.** -> apps.identity.contracts
     apps.catalog.** -> apps.identity.contracts
     apps.inventory.** -> apps.identity.contracts
+    apps.importer.** -> apps.identity.contracts
     config.urls -> apps.identity.api.urls
 
 [importlinter:contract:catalog-contracts-only]
@@ -85,6 +90,7 @@ source_modules =
     apps.audit
     apps.identity
     apps.inventory
+    apps.importer
     config
 forbidden_modules =
     apps.catalog.**
@@ -94,6 +100,7 @@ ignore_imports =
     apps.audit.** -> apps.catalog.contracts
     apps.identity.** -> apps.catalog.contracts
     apps.inventory.** -> apps.catalog.contracts
+    apps.importer.** -> apps.catalog.contracts
     config.urls -> apps.catalog.api.urls
 
 [importlinter:contract:inventory-contracts-only]
@@ -103,6 +110,7 @@ source_modules =
     apps.audit
     apps.catalog
     apps.identity
+    apps.importer
     config
 forbidden_modules =
     apps.inventory.**
@@ -112,7 +120,28 @@ ignore_imports =
     apps.audit.** -> apps.inventory.contracts
     apps.catalog.** -> apps.inventory.contracts
     apps.identity.** -> apps.inventory.contracts
+    apps.importer.** -> apps.inventory.contracts
     config.urls -> apps.inventory.api.urls
+
+[importlinter:contract:importer-contracts-only]
+name = importer: other modules may only import importer.contracts
+type = forbidden
+source_modules =
+    apps.audit
+    apps.catalog
+    apps.identity
+    apps.inventory
+    config
+forbidden_modules =
+    apps.importer.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.audit.** -> apps.importer.contracts
+    apps.catalog.** -> apps.importer.contracts
+    apps.identity.** -> apps.importer.contracts
+    apps.inventory.** -> apps.importer.contracts
+    config.urls -> apps.importer.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
 # Indirect imports (api -> services -> models) are the intended path, hence allow_indirect_imports.

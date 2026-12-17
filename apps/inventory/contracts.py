@@ -7,12 +7,12 @@ variants are in stock. "available" is always `on_hand - reserved`. Availability 
 
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.db.models import F
 
-from apps.inventory import reservations
+from apps.inventory import importing, reservations
 from apps.inventory.models import Reservation, StockLevel
 
 
@@ -106,3 +106,48 @@ def restock_return(
 ) -> None:
     """Book returned units back on hand (never more than the order committed)."""
     reservations.restock_return(order_ref, lines, store_id)
+
+
+# --- import (used by the importer module) -------------------------------------------------------
+# Same convention as `catalog.contracts.import_catalog`: `source_id` per entity, relations as
+# "<entity>:<source_pk>" keys resolved against `known` (key -> id) and the stores created in the
+# same call; pure create-or-fail, the caller passes only what it has not imported yet.
+
+
+@dataclass(frozen=True)
+class ImportStore:
+    source_id: str
+    name: str
+    address: str = ""
+    mobile: str = ""
+    is_active: bool = True
+
+
+@dataclass(frozen=True)
+class ImportStockLine:
+    """Opening balance of one variant in one store (one `receipt` movement)."""
+
+    source_id: str
+    variant: str  # "variant:<pk>"
+    store: str  # "store:<pk>"
+    qty: int
+
+
+@dataclass(frozen=True)
+class StockImport:
+    known: dict[str, uuid.UUID] = field(default_factory=dict)
+    stores: tuple[ImportStore, ...] = ()
+    lines: tuple[ImportStockLine, ...] = ()
+
+
+@dataclass(frozen=True)
+class StockImportReport:
+    created: dict[str, uuid.UUID]
+    skipped: list[str]
+    problems: dict
+
+
+def import_stock(payload: StockImport, *, apply: bool) -> StockImportReport:
+    """Create stores and opening receipts (one transaction); `apply=False` writes nothing."""
+    created, skipped, problems = importing.run(payload, apply=apply)
+    return StockImportReport(created, skipped, problems)

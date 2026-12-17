@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "apps.identity.apps.IdentityConfig",
     "apps.catalog.apps.CatalogConfig",
     "apps.inventory.apps.InventoryConfig",
+    "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
 ]

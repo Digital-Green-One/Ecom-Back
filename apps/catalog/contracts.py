@@ -5,11 +5,11 @@ Other modules (inventory, ordering, importer) import only from here.
 
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
-from apps.catalog import pricing, selectors
+from apps.catalog import importing, pricing, selectors
 from apps.catalog.models import ProductVariant
 from apps.kernel.money import Money
 
@@ -74,3 +74,86 @@ def variant_ids_for_products(
 ) -> dict[uuid.UUID, list[uuid.UUID]]:
     """Variant ids per product (products without variants are omitted)."""
     return selectors.variant_ids_by_product(product_ids)
+
+
+# --- import (used by the importer module) -------------------------------------------------------
+# Entities carry a `source_id` (the key in the foreign system); relations are keys of the form
+# "<entity>:<source_pk>" resolved against `CatalogImport.known` (already imported, key -> id) and
+# against entities created earlier in the same call. Pure create-or-fail: de-duplication across
+# runs is the caller's job (it passes only entities it has not imported yet).
+
+
+@dataclass(frozen=True)
+class ImportMaster:
+    source_id: str
+    name: str
+    is_active: bool = True
+    parent: str | None = None  # categories only: "category:<pk>"
+    percent: Decimal | None = None  # tax rates only
+
+
+@dataclass(frozen=True)
+class ImportVariant:
+    source_id: str
+    product: str  # "product:<pk>"
+    sku: str
+    barcode: str | None = None
+    color: str = ""
+    size: str = ""
+    attributes: dict = field(default_factory=dict)
+    is_active: bool = True
+    price: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class ImportMedia:
+    source_id: str
+    product: str  # "product:<pk>"
+    url: str
+    variant: str | None = None  # "variant:<pk>"
+    alt_text: str = ""
+    is_primary: bool = False
+    sort_order: int = 0
+
+
+@dataclass(frozen=True)
+class ImportProduct:
+    source_id: str
+    name: str
+    brand: str  # "brand:<pk>"
+    category: str  # "category:<pk>"
+    tax_rate: str  # "taxrate:<percent>"
+    style: str | None = None
+    description: str = ""
+    status: str = "draft"  # draft | active | archived
+    seo_title: str = ""
+    seo_description: str = ""
+    seo_keywords: str = ""
+    video_url: str = ""
+    archived_at: datetime | None = None
+    price_effective_from: datetime | None = None
+
+
+@dataclass(frozen=True)
+class CatalogImport:
+    known: dict[str, uuid.UUID] = field(default_factory=dict)
+    brands: tuple[ImportMaster, ...] = ()
+    categories: tuple[ImportMaster, ...] = ()
+    styles: tuple[ImportMaster, ...] = ()
+    tax_rates: tuple[ImportMaster, ...] = ()
+    products: tuple[ImportProduct, ...] = ()
+    variants: tuple[ImportVariant, ...] = ()
+    media: tuple[ImportMedia, ...] = ()
+
+
+@dataclass(frozen=True)
+class CatalogImportReport:
+    created: dict[str, uuid.UUID]  # "<entity>:<source_pk>" -> new id (empty on a dry run)
+    skipped: list[str]
+    problems: dict
+
+
+def import_catalog(payload: CatalogImport, *, apply: bool) -> CatalogImportReport:
+    """Create the payload's entities (one transaction); with `apply=False` only validate/plan."""
+    created, skipped, problems = importing.run(payload, apply=apply)
+    return CatalogImportReport(created, skipped, problems)
