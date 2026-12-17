@@ -120,3 +120,87 @@ class Reservation(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.order_ref} {self.variant_id}@{self.store_id} x{self.qty} [{self.status}]"
+
+
+class StockTransfer(BaseModel):
+    """Store-to-store move. Shipped-but-unreceived units are "in transit": in neither level."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        IN_TRANSIT = "in_transit", "In transit"
+        RECEIVED = "received", "Received"
+        CANCELLED = "cancelled", "Cancelled"
+        CLOSED = "closed", "Closed"
+
+    reference = models.CharField(max_length=20, unique=True)
+    from_store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="transfers_out")
+    to_store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="transfers_in")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    note = models.CharField(max_length=255, blank=True, default="")
+    close_reason = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.UUIDField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(from_store=F("to_store")), name="transfer_distinct_stores"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.reference} [{self.status}]"
+
+
+class StockTransferLine(BaseModel):
+    transfer = models.ForeignKey(StockTransfer, on_delete=models.CASCADE, related_name="lines")
+    variant_id = models.UUIDField()
+    qty_requested = models.PositiveIntegerField()
+    qty_shipped = models.PositiveIntegerField(default=0)
+    qty_received = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["transfer", "variant_id"], name="uniq_transfer_line"),
+            models.CheckConstraint(
+                condition=Q(qty_requested__gt=0), name="transfer_line_requested_gt_0"
+            ),
+            models.CheckConstraint(
+                condition=Q(qty_received__lte=F("qty_shipped")),
+                name="transfer_line_received_lte_shipped",
+            ),
+        ]
+
+    @property
+    def in_transit(self) -> int:
+        if self.transfer.status != StockTransfer.Status.IN_TRANSIT:
+            return 0
+        return self.qty_shipped - self.qty_received
+
+
+class StockCount(BaseModel):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        FINALIZED = "finalized", "Finalized"
+        CANCELLED = "cancelled", "Cancelled"
+
+    store = models.ForeignKey(Store, on_delete=models.PROTECT, related_name="counts")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    created_by = models.UUIDField(null=True, blank=True)
+    finalized_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return f"count {self.pk} @{self.store_id} [{self.status}]"
+
+
+class StockCountLine(BaseModel):
+    count = models.ForeignKey(StockCount, on_delete=models.CASCADE, related_name="lines")
+    variant_id = models.UUIDField()
+    expected = models.IntegerField()
+    counted = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["count", "variant_id"], name="uniq_count_line")
+        ]
