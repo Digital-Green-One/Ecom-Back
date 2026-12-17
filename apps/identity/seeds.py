@@ -11,7 +11,7 @@ Each future module adds its own seeder next to its code (catalog products, stock
 from dataclasses import dataclass
 
 from apps.identity import services
-from apps.identity.models import User
+from apps.identity.models import StaffScope, User
 from apps.identity.phone import normalize_mobile
 
 DEFAULT_PASSWORD = "Demo-Pass-12345"  # dev only; seed_dev_data refuses to run unless DEBUG is on
@@ -56,3 +56,21 @@ def seed_demo_users(password: str = DEFAULT_PASSWORD) -> list[SeedResult]:
             services.assign_staff_role(user, seed.role, [])  # no stores exist yet
         results.append(SeedResult(seed, mobile, created=True))
     return results
+
+
+# Store-scoped roles see nothing without stores, so the demo users get the seeded stores.
+DEMO_STORE_SCOPES = {"warehouse": ("DHK-SHOP", "CTR-WH"), "cashier": ("DHK-SHOP",)}
+
+
+def scope_demo_staff(store_ids_by_code: dict[str, object]) -> int:
+    """Give the demo warehouse/cashier users their stores (idempotent); returns scopes changed."""
+    changed = 0
+    for role, codes in DEMO_STORE_SCOPES.items():
+        ids = sorted(str(store_ids_by_code[c]) for c in codes if c in store_ids_by_code)
+        mobiles = [normalize_mobile(s.mobile) for s in SEED_USERS if s.role == role]
+        for scope in StaffScope.objects.filter(role__name=role, user__mobile__in=mobiles):
+            if scope.store_ids != ids:
+                scope.store_ids = ids
+                scope.save(update_fields=["store_ids", "updated_at"])
+                changed += 1
+    return changed

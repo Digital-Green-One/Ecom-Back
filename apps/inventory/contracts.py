@@ -164,6 +164,11 @@ def seed_inventory() -> dict[str, int]:
     return seeds.seed_inventory()
 
 
+def store_ids_by_code(codes: Iterable[str]) -> dict[str, uuid.UUID]:
+    """Store ids keyed by store code (used by the dev seed to scope demo staff)."""
+    return {s.code: s.pk for s in Store.objects.filter(code__in=list(codes))}
+
+
 def stock_by_variant(
     store_ids: Iterable[uuid.UUID] | None = None,
 ) -> dict[uuid.UUID, tuple[int, int]]:

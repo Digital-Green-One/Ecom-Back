@@ -77,3 +77,15 @@ def test_seeded_users_can_log_in(debug_on, client):
         )
         assert r.status_code == 200, r.content
         assert {"access", "refresh", "expires_in"} <= set(r.json())
+
+
+def test_warehouse_and_cashier_are_scoped_to_the_seeded_stores(debug_on):
+    run()
+    run()  # idempotent
+    wh = contracts.get_actor(User.objects.get(mobile="+8801700000005").id)
+    cashier = contracts.get_actor(User.objects.get(mobile="+8801700000006").id)
+    assert len(wh.store_ids) == 2
+    assert len(cashier.store_ids) == 1
+    assert (
+        contracts.get_actor(User.objects.get(mobile="+8801700000001").id).store_ids == frozenset()
+    )

@@ -50,3 +50,5 @@ class Command(BaseCommand):
             ("promotions", promotions.seed_promotions()),
         ):
             self.stdout.write(f"{label}: " + ", ".join(f"{n} {k}" for k, n in made.items()))
+        scoped = seeds.scope_demo_staff(inventory.store_ids_by_code(("DHK-SHOP", "CTR-WH")))
+        self.stdout.write(f"staff scopes: {scoped} updated")
