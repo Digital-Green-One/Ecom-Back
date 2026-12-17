@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 
 from apps.audit.models import AuditLog
@@ -35,7 +37,7 @@ def test_grant_end_suspend_reactivate_revoke_are_audited():
     assert admin.post(f"{url}/scopes", {"role": "root"}, format="json").status_code == 400
     ended = admin.post(f"{url}/scopes/{granted['scopes'][0]['id']}/end").json()
     assert ended["roles"] == [] and ended["scopes"][0]["valid_to"]
-    assert admin.post(f"{url}/scopes/{granted['scopes'][0]['id'][:-1]}0/end").status_code == 404
+    assert admin.post(f"{url}/scopes/{uuid.uuid4()}/end").status_code == 404
 
     from apps.identity import tokens
 

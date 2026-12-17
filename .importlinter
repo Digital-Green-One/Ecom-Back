@@ -277,8 +277,15 @@ ignore_imports =
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
 # Indirect imports (api -> services -> models) are the intended path, hence allow_indirect_imports.
-# audit has no api/ package yet; add its contract here when it gets one
-# (test_every_module_is_covered_by_importlinter enforces this).
+[importlinter:contract:audit-api-no-models]
+name = audit: api must not import audit.models
+type = forbidden
+source_modules =
+    apps.audit.api
+forbidden_modules =
+    apps.audit.models
+allow_indirect_imports = True
+
 [importlinter:contract:identity-api-no-models]
 name = identity: api must not import identity.models
 type = forbidden
