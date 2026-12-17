@@ -212,21 +212,45 @@ def test_root_category_filter_includes_children(manager, anon, refs):
     assert [r["name"] for r in rows] == ["Child Product"]
 
 
-@pytest.mark.xfail(strict=False, reason="Task 12: in_stock is wired to inventory")
+def _stock(variant_id, qty, store=None):
+    from apps.inventory import ledger
+    from tests.inventory.conftest import make_store
+
+    store = store or make_store()
+    ledger.apply_movement(store.pk, uuid.UUID(str(variant_id)), qty, "receipt")
+    return store
+
+
 def test_in_stock_filter_hides_out_of_stock_products(manager, anon, refs):
+    from apps.inventory import reservations
+
     _live(manager, refs, name="No Stock")
-    # TODO(Task 12): once inventory exists, seed stock for one product and assert only it is
-    # returned by `?in_stock=true`. Until then the parameter is accepted and ignored.
-    assert anon.get(f"{URL}?in_stock=true").json()["results"] == []
-
-
-def test_in_stock_param_is_accepted_and_ignored_for_now(manager, anon, refs):
-    live = _live(manager, refs, name="Anything")
-    response = anon.get(f"{URL}?in_stock=true")
-    assert response.status_code == 200
-    assert [r["id"] for r in response.json()["results"]] == [live["id"]]
-    assert anon.get(f"{URL}?in_stock=false").status_code == 200
+    stocked = _live(manager, refs, name="Stocked")
+    held = _live(manager, refs, name="All Reserved")
+    _stock(stocked["variants"][0]["id"], 2)
+    store = _stock(held["variants"][0]["id"], 1)
+    reservations.reserve(uuid.uuid4(), [(uuid.UUID(held["variants"][0]["id"]), 1)], [store.pk])
+    rows = anon.get(f"{URL}?in_stock=true").json()["results"]
+    assert [r["name"] for r in rows] == ["Stocked"]
+    assert len(anon.get(f"{URL}?in_stock=false").json()["results"]) == 3
     _code(anon.get(f"{URL}?in_stock=maybe"), 400, "INVALID_FILTER")
+
+
+def test_in_stock_store_filter(manager, anon, refs):
+    first = _live(manager, refs, name="In First")
+    second = _live(manager, refs, name="In Second")
+    store_a = _stock(first["variants"][0]["id"], 1)
+    _stock(second["variants"][0]["id"], 1)
+    rows = anon.get(f"{URL}?in_stock=true&store={store_a.pk}").json()["results"]
+    assert [r["name"] for r in rows] == ["In First"]
+    _code(anon.get(f"{URL}?store=nope"), 400, "INVALID_FILTER")
+
+
+def test_available_is_staff_only(manager, anon, refs):
+    live = _live(manager, refs, name="Counted")
+    _stock(live["variants"][0]["id"], 4)
+    assert manager.get(URL).json()["results"][0]["available"] == 4
+    assert anon.get(URL).json()["results"][0]["available"] is None
 
 
 def test_list_query_count_is_bounded_for_25_rows(manager, anon, refs):

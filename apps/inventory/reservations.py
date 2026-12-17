@@ -19,7 +19,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.inventory import ledger
-from apps.inventory.models import MovementType, Reservation, StockLevel, StockMovement
+from apps.inventory.models import MovementType, Reservation, StockLevel, StockMovement, Store
 from apps.kernel.errors import ApiError
 
 DEFAULT_TTL = timedelta(minutes=15)
@@ -106,9 +106,14 @@ def reserve(
     """
     order_ref = _as_uuid(order_ref)
     wanted = normalize_lines(lines)
-    stores = list(dict.fromkeys(_as_uuid(s) for s in store_ids))
-    if not stores:
+    requested_stores = list(dict.fromkeys(_as_uuid(s) for s in store_ids))
+    if not requested_stores:
         raise InvalidLines("At least one store is required.")
+    # Unlocked pre-filter: inactive stores supply nothing (a FOR UPDATE join would lock Store).
+    active = set(
+        Store.objects.filter(pk__in=requested_stores, is_active=True).values_list("pk", flat=True)
+    )
+    stores = [s for s in requested_stores if s in active]
     expires_at = timezone.now() + (DEFAULT_TTL if ttl is None else ttl)
     with transaction.atomic():
         existing = _locked_rows(order_ref)

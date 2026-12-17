@@ -162,7 +162,12 @@ class ProductQuerySerializer(serializers.Serializer):
         max_digits=15, decimal_places=2, min_value=Decimal("0"), required=False
     )
     in_stock = serializers.BooleanField(
-        required=False, help_text="Accepted; ignored until inventory is wired in."
+        required=False, help_text="Only products with an available unit in an active store."
+    )
+    store = CsvField(
+        serializers.UUIDField(),
+        required=False,
+        help_text="Comma list of store ids: restricts `in_stock` and the staff `available` total.",
     )
     search = serializers.CharField(
         required=False,
@@ -201,6 +206,9 @@ class ProductListSerializer(serializers.Serializer):
     category = RefSerializer()
     price = MoneySerializer(allow_null=True, help_text="Lowest current price of active variants.")
     primary_image = serializers.URLField(allow_null=True)
+    available = serializers.IntegerField(
+        allow_null=True, help_text="Total available units (staff only; null for others)."
+    )
     created_at = serializers.DateTimeField()
 
     def to_representation(self, product):
@@ -214,6 +222,7 @@ class ProductListSerializer(serializers.Serializer):
             "category": {"id": product.category_id, "name": product.category.name},
             "price": money_dict(product.price_amount),
             "primary_image": product.primary_image_url,
+            "available": getattr(product, "available_units", None),
             "created_at": serializers.DateTimeField().to_representation(product.created_at),
         }
 

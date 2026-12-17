@@ -92,3 +92,11 @@ def test_reconcile_task_is_scheduled_nightly():
 
     entries = {e["task"] for e in settings.CELERY_BEAT_SCHEDULE.values()}
     assert "inventory.reconcile_levels" in entries
+
+
+def test_level_updated_at_advances(store):
+    variant = uuid.uuid4()
+    ledger.apply_movement(store.pk, variant, 1, "receipt")
+    first = StockLevel.objects.get(variant_id=variant).updated_at
+    ledger.apply_movement(store.pk, variant, 1, "receipt")
+    assert StockLevel.objects.get(variant_id=variant).updated_at > first

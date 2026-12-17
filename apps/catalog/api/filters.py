@@ -12,6 +12,8 @@ from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from rest_framework import serializers
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied
 
+from apps.catalog import selectors as catalog_selectors
+from apps.inventory import contracts as inventory
 from apps.kernel.errors import ApiError
 
 PAGINATION_PARAMS = frozenset({"cursor", "page_size"})
@@ -91,14 +93,18 @@ def require_staff_params(request, names: Iterable[str]) -> bool:
     return staff
 
 
-def in_stock_variant_ids(store_ids: Iterable[uuid.UUID] | None) -> set[uuid.UUID] | None:
-    """Variant ids with available stock in `store_ids` (None = no store restriction).
+def in_stock_variant_ids(store_ids: Iterable[uuid.UUID] | None) -> set[uuid.UUID]:
+    """Variant ids with available stock in `store_ids` (None = any active store)."""
+    return inventory.in_stock_variant_ids(store_ids)
 
-    Returns None, meaning "do not restrict", until inventory exists: the `in_stock` query
-    parameter is accepted and ignored for now (TODO Task 12 wires `inventory.contracts` here and
-    returns the real id set; callers must treat None as "no filtering").
-    """
-    return None
+
+def available_by_product(
+    product_ids: Iterable[uuid.UUID], store_ids: Iterable[uuid.UUID] | None
+) -> dict[uuid.UUID, int]:
+    """Total available units per product (two queries: variant ids, then levels)."""
+    by_product = catalog_selectors.variant_ids_by_product(product_ids)
+    totals = inventory.get_availability([v for ids in by_product.values() for v in ids], store_ids)
+    return {p: sum(totals[v] for v in ids) for p, ids in by_product.items()}
 
 
 class CsvFieldScheme(OpenApiSerializerFieldExtension):

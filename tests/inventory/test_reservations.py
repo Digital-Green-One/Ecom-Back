@@ -235,3 +235,13 @@ def test_reservation_invariants(steps):
                 }
             assert_invariants()
         transaction.set_rollback(True)
+
+
+def test_inactive_store_supplies_nothing(store):
+    from apps.inventory.models import Store
+
+    v = uuid.uuid4()
+    stock(store, v, 2)
+    Store.objects.filter(pk=store.pk).update(is_active=False)
+    with pytest.raises(ApiError, match="STOCK_UNAVAILABLE"):
+        reservations.reserve(uuid.uuid4(), [(v, 1)], [store.pk])

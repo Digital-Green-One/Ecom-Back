@@ -1591,6 +1591,11 @@
       },
       "ProductList": {
         "properties": {
+          "available": {
+            "description": "Total available units (staff only; null for others).",
+            "nullable": true,
+            "type": "integer"
+          },
           "brand": {
             "$ref": "#/components/schemas/Ref"
           },
@@ -1633,6 +1638,7 @@
           }
         },
         "required": [
+          "available",
           "brand",
           "category",
           "created_at",
@@ -4776,7 +4782,7 @@
     },
     "/api/v1/products": {
       "get": {
-        "description": "Public callers see `active` products only. Staff may pass `status` and `include_archived`. `price` is the lowest current default-list price among active variants; `in_stock` is accepted and ignored until inventory is wired in.",
+        "description": "Public callers see `active` products only. Staff may pass `status` and `include_archived`. `price` is the lowest current default-list price among active variants; `in_stock=true` keeps products with an available unit (optionally in `store`); staff rows carry `available`, the total available units.",
         "operationId": "products_list",
         "parameters": [
           {
@@ -4813,7 +4819,7 @@
             }
           },
           {
-            "description": "Accepted; ignored until inventory is wired in.",
+            "description": "Only products with an available unit in an active store.",
             "in": "query",
             "name": "in_stock",
             "schema": {
@@ -4894,6 +4900,14 @@
             "description": "Staff only.",
             "in": "query",
             "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma list of store ids: restricts `in_stock` and the staff `available` total.",
+            "in": "query",
+            "name": "store",
             "schema": {
               "type": "string"
             }

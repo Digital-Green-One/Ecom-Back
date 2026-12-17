@@ -1,1 +1,108 @@
-"""Public surface of the inventory module: functions returning frozen dataclasses."""
+"""Public surface of the inventory module: functions returning frozen dataclasses, never models.
+
+Ordering (Slice 2) reserves, commits and releases stock through here; catalog asks which
+variants are in stock. "available" is always `on_hand - reserved`. Availability totals and
+`in_stock_variant_ids` count active stores only.
+"""
+
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from django.db.models import F
+
+from apps.inventory import reservations
+from apps.inventory.models import Reservation, StockLevel
+
+
+@dataclass(frozen=True)
+class StockAvailability:
+    variant_id: uuid.UUID
+    store_id: uuid.UUID
+    on_hand: int
+    reserved: int
+    available: int
+
+
+@dataclass(frozen=True)
+class ReservationInfo:
+    id: uuid.UUID
+    order_ref: uuid.UUID
+    variant_id: uuid.UUID
+    store_id: uuid.UUID
+    qty: int
+    status: str
+    expires_at: datetime
+
+
+def _ids(values: Iterable) -> list[uuid.UUID]:
+    return [v if isinstance(v, uuid.UUID) else uuid.UUID(str(v)) for v in values]
+
+
+def get_availability(
+    variant_ids: Iterable[uuid.UUID], store_ids: Iterable[uuid.UUID] | None = None
+) -> dict[uuid.UUID, int]:
+    """Total available units per variant across active stores (every id present, 0 if none)."""
+    ids = _ids(variant_ids)
+    result = dict.fromkeys(ids, 0)
+    queryset = StockLevel.objects.filter(variant_id__in=ids, store__is_active=True)
+    if store_ids is not None:
+        queryset = queryset.filter(store_id__in=_ids(store_ids))
+    for variant_id, on_hand, reserved in queryset.values_list("variant_id", "on_hand", "reserved"):
+        result[variant_id] += on_hand - reserved
+    return result
+
+
+def get_levels(
+    variant_ids: Iterable[uuid.UUID], store_ids: Iterable[uuid.UUID]
+) -> list[StockAvailability]:
+    """Existing levels for the given variants and stores, ordered by (store, variant)."""
+    rows = StockLevel.objects.filter(
+        variant_id__in=_ids(variant_ids), store_id__in=_ids(store_ids)
+    ).order_by("store_id", "variant_id")
+    return [
+        StockAvailability(r.variant_id, r.store_id, r.on_hand, r.reserved, r.on_hand - r.reserved)
+        for r in rows
+    ]
+
+
+def in_stock_variant_ids(store_ids: Iterable[uuid.UUID] | None = None) -> set[uuid.UUID]:
+    """Variants with at least one available unit in an active store (optionally restricted)."""
+    queryset = StockLevel.objects.filter(store__is_active=True, on_hand__gt=F("reserved"))
+    if store_ids is not None:
+        queryset = queryset.filter(store_id__in=_ids(store_ids))
+    return set(queryset.values_list("variant_id", flat=True).distinct())
+
+
+def _info(r: Reservation) -> ReservationInfo:
+    return ReservationInfo(
+        r.pk, r.order_ref, r.variant_id, r.store_id, r.qty, r.status, r.expires_at
+    )
+
+
+def reserve(
+    order_ref: uuid.UUID,
+    lines: Sequence[tuple[uuid.UUID, int]],
+    store_ids: Sequence[uuid.UUID],
+    ttl: timedelta | None = None,
+) -> list[ReservationInfo]:
+    """All-or-nothing; raises `STOCK_UNAVAILABLE` with `shortages`. See `reservations.reserve`."""
+    return [_info(r) for r in reservations.reserve(order_ref, lines, store_ids, ttl)]
+
+
+def commit_reservation(order_ref: uuid.UUID) -> None:
+    """Turn the order's reservations into sales; repeating is a no-op."""
+    reservations.commit_reservation(order_ref)
+
+
+def release_reservation(order_ref: uuid.UUID) -> None:
+    """Release the order's active reservations; raises `RESERVATION_NOT_ACTIVE` after commit."""
+    reservations.release_reservation(order_ref)
+
+
+def restock_return(
+    order_ref: uuid.UUID, lines: Sequence[tuple[uuid.UUID, int]], store_id: uuid.UUID
+) -> None:
+    """Book returned units back on hand (never more than the order committed)."""
+    reservations.restock_return(order_ref, lines, store_id)

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Sum
+from django.utils import timezone
 
 from apps.audit import contracts as audit
 from apps.inventory.models import Reservation, StockLevel, StockMovement
@@ -95,10 +96,12 @@ def change_level(level: StockLevel, *, on_hand_delta: int = 0, reserved_delta: i
                 }
             ]
         )
+    now = timezone.now()  # QuerySet.update() never touches auto_now fields
     StockLevel.objects.filter(pk=level.pk).update(
-        on_hand=on_hand, reserved=reserved, version=F("version") + 1
+        on_hand=on_hand, reserved=reserved, version=F("version") + 1, updated_at=now
     )
     level.on_hand, level.reserved, level.version = on_hand, reserved, level.version + 1
+    level.updated_at = now
     publish_event(
         STOCK_CHANGED,
         1,

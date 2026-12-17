@@ -220,7 +220,8 @@ class ProductListCreateView(CatalogView):
         description=(
             "Public callers see `active` products only. Staff may pass `status` and "
             "`include_archived`. `price` is the lowest current default-list price among active "
-            "variants; `in_stock` is accepted and ignored until inventory is wired in."
+            "variants; `in_stock=true` keeps products with an available unit (optionally in "
+            "`store`); staff rows carry `available`, the total available units."
         ),
         parameters=[serializers.ProductQuerySerializer],
         responses={200: serializers.ProductListSerializer(many=True), **problems(400, 401, 403)},
@@ -228,6 +229,7 @@ class ProductListCreateView(CatalogView):
     def get(self, request):
         params = filters.parse_query(request, serializers.ProductQuerySerializer)
         staff = filters.require_staff_params(request, ("status", "include_archived"))
+        stores = params.get("store") or None
         self.resolved_ordering = _product_ordering(params.get("ordering"))
         queryset = selectors.list_products(
             staff=staff,
@@ -240,10 +242,14 @@ class ProductListCreateView(CatalogView):
             sizes=params.get("size", ()),
             min_price=params.get("min_price"),
             max_price=params.get("max_price"),
-            variant_ids=(filters.in_stock_variant_ids(None) if params.get("in_stock") else None),
+            variant_ids=(filters.in_stock_variant_ids(stores) if params.get("in_stock") else None),
             search=params.get("search", ""),
         )
         page = self.paginate_queryset(queryset)
+        if staff and page:
+            totals = filters.available_by_product([p.pk for p in page], stores)
+            for product in page:
+                product.available_units = totals.get(product.pk, 0)
         return self.get_paginated_response(serializers.ProductListSerializer(page, many=True).data)
 
     @extend_schema(

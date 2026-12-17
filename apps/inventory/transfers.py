@@ -157,8 +157,9 @@ def dispatch(transfer_id, *, actor_id=None) -> StockTransfer:
             MovementType.TRANSFER_OUT,
             actor_id,
         )
+        now = timezone.now()
         for line in lines:
-            line.qty_shipped = line.qty_requested
+            line.qty_shipped, line.updated_at = line.qty_requested, now
         StockTransferLine.objects.bulk_update(lines, ["qty_shipped", "updated_at"])
         transfer.status, transfer.dispatched_at = Status.IN_TRANSIT, timezone.now()
         transfer.save(update_fields=["status", "dispatched_at", "updated_at"])
@@ -186,8 +187,10 @@ def receive(transfer_id, received: dict, *, actor_id=None) -> StockTransfer:
         _move(
             transfer, transfer.to_store_id, list(wanted.items()), MovementType.TRANSFER_IN, actor_id
         )
+        now = timezone.now()
         for variant, qty in wanted.items():
             lines[variant].qty_received += qty
+            lines[variant].updated_at = now
         StockTransferLine.objects.bulk_update(list(lines.values()), ["qty_received", "updated_at"])
         if all(line.qty_received == line.qty_shipped for line in lines.values()):
             transfer.status, transfer.completed_at = Status.RECEIVED, timezone.now()
