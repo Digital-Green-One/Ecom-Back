@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/", include("apps.identity.api.urls")),  # auth/* and me
     path("api/v1/", include("apps.catalog.api.urls")),
+    path("api/v1/", include("apps.inventory.api.urls")),
     # Must stay last: unknown URLs under /api/ get a problem+json 404.
     re_path(r"^api/", ApiNotFoundView.as_view()),
 ]

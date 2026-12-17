@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AdjustmentInputRequest": {
+        "properties": {
+          "delta": {
+            "maximum": 1000000,
+            "minimum": -1000000,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "store": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "delta",
+          "reason",
+          "store",
+          "variant"
+        ],
+        "type": "object"
+      },
       "BarcodeVariant": {
         "properties": {
           "attributes": {
@@ -230,6 +259,138 @@
         ],
         "type": "object"
       },
+      "Count": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "finalized_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CountLine"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CountStatusEnum"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          }
+        },
+        "required": [
+          "created_at",
+          "created_by",
+          "finalized_at",
+          "id",
+          "lines",
+          "status",
+          "store"
+        ],
+        "type": "object"
+      },
+      "CountFinalize": {
+        "properties": {
+          "count": {
+            "$ref": "#/components/schemas/Count"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/Movement"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "movements"
+        ],
+        "type": "object"
+      },
+      "CountInputRequest": {
+        "properties": {
+          "store": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "variants": {
+            "description": "Variants to count; omit or null for every variant stocked in the store.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "store"
+        ],
+        "type": "object"
+      },
+      "CountLine": {
+        "properties": {
+          "counted": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "expected": {
+            "type": "integer"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "counted",
+          "expected",
+          "variant_id"
+        ],
+        "type": "object"
+      },
+      "CountLineInputRequest": {
+        "properties": {
+          "counted": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "counted",
+          "variant"
+        ],
+        "type": "object"
+      },
+      "CountStatusEnum": {
+        "description": "* `open` - open\n* `finalized` - finalized\n* `cancelled` - cancelled",
+        "enum": [
+          "open",
+          "finalized",
+          "cancelled"
+        ],
+        "type": "string"
+      },
       "FabricType": {
         "properties": {
           "created_at": {
@@ -319,6 +480,72 @@
           "degraded"
         ],
         "type": "string"
+      },
+      "Level": {
+        "properties": {
+          "available": {
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "on_hand": {
+            "type": "integer"
+          },
+          "product_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reserved": {
+            "type": "integer"
+          },
+          "sku": {
+            "nullable": true,
+            "type": "string"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "id",
+          "on_hand",
+          "product_name",
+          "reserved",
+          "sku",
+          "store",
+          "updated_at",
+          "variant_id"
+        ],
+        "type": "object"
+      },
+      "LineRequest": {
+        "properties": {
+          "qty": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qty",
+          "variant"
+        ],
+        "type": "object"
       },
       "LoginRequest": {
         "properties": {
@@ -494,6 +721,60 @@
         ],
         "type": "object"
       },
+      "Movement": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "reference_type": {
+            "type": "string"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TypeEnum"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_id",
+          "created_at",
+          "id",
+          "qty",
+          "reason",
+          "reference_id",
+          "reference_type",
+          "store",
+          "type",
+          "variant_id"
+        ],
+        "type": "object"
+      },
       "PaginatedBrandList": {
         "properties": {
           "next": {
@@ -546,6 +827,32 @@
         ],
         "type": "object"
       },
+      "PaginatedCountList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedFabricTypeList": {
         "properties": {
           "next": {
@@ -563,6 +870,58 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/FabricType"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedLevelList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Level"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedMovementList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Movement"
             },
             "type": "array"
           }
@@ -624,6 +983,32 @@
         ],
         "type": "object"
       },
+      "PaginatedStoreList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedStyleList": {
         "properties": {
           "next": {
@@ -667,6 +1052,32 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/TaxRate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedTransferList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Transfer"
             },
             "type": "array"
           }
@@ -796,6 +1207,37 @@
                 "type": "string"
               }
             ]
+          }
+        },
+        "type": "object"
+      },
+      "PatchedStoreRequest": {
+        "properties": {
+          "address": {
+            "default": "",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 12,
+            "minLength": 1,
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoreKindEnum"
+          },
+          "mobile": {
+            "default": "",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "type": "object"
@@ -1204,6 +1646,56 @@
         ],
         "type": "object"
       },
+      "ReasonRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Receipt": {
+        "properties": {
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/Movement"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "movements"
+        ],
+        "type": "object"
+      },
+      "ReceiptInputRequest": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineRequest"
+            },
+            "type": "array"
+          },
+          "reference": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "store": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "store"
+        ],
+        "type": "object"
+      },
       "Ref": {
         "properties": {
           "id": {
@@ -1281,6 +1773,127 @@
         "required": [
           "id",
           "mobile"
+        ],
+        "type": "object"
+      },
+      "Store": {
+        "properties": {
+          "address": {
+            "default": "",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 12,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoreKindEnum"
+          },
+          "mobile": {
+            "default": "",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "readOnly": true,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "created_at",
+          "id",
+          "kind",
+          "name",
+          "updated_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StoreKindEnum": {
+        "description": "* `warehouse` - Warehouse\n* `shop` - Shop",
+        "enum": [
+          "warehouse",
+          "shop"
+        ],
+        "type": "string"
+      },
+      "StoreRef": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "StoreRequest": {
+        "properties": {
+          "address": {
+            "default": "",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 12,
+            "minLength": 1,
+            "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoreKindEnum"
+          },
+          "mobile": {
+            "default": "",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "name"
         ],
         "type": "object"
       },
@@ -1478,6 +2091,165 @@
           "refresh"
         ],
         "type": "object"
+      },
+      "Transfer": {
+        "properties": {
+          "close_reason": {
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "dispatched_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "from_store": {
+            "$ref": "#/components/schemas/StoreRef"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TransferLine"
+            },
+            "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransferStatusEnum"
+          },
+          "to_store": {
+            "$ref": "#/components/schemas/StoreRef"
+          }
+        },
+        "required": [
+          "close_reason",
+          "completed_at",
+          "created_at",
+          "created_by",
+          "dispatched_at",
+          "from_store",
+          "id",
+          "lines",
+          "note",
+          "reference",
+          "status",
+          "to_store"
+        ],
+        "type": "object"
+      },
+      "TransferInputRequest": {
+        "properties": {
+          "from_store": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineRequest"
+            },
+            "type": "array"
+          },
+          "note": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "to_store": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_store",
+          "lines",
+          "to_store"
+        ],
+        "type": "object"
+      },
+      "TransferLine": {
+        "properties": {
+          "in_transit": {
+            "type": "integer"
+          },
+          "qty_received": {
+            "type": "integer"
+          },
+          "qty_requested": {
+            "type": "integer"
+          },
+          "qty_shipped": {
+            "type": "integer"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "in_transit",
+          "qty_received",
+          "qty_requested",
+          "qty_shipped",
+          "variant_id"
+        ],
+        "type": "object"
+      },
+      "TransferReceiveRequest": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "TransferStatusEnum": {
+        "description": "* `draft` - draft\n* `in_transit` - in_transit\n* `received` - received\n* `cancelled` - cancelled\n* `closed` - closed",
+        "enum": [
+          "draft",
+          "in_transit",
+          "received",
+          "cancelled",
+          "closed"
+        ],
+        "type": "string"
+      },
+      "TypeEnum": {
+        "description": "* `receipt` - receipt\n* `sale` - sale\n* `return` - return\n* `adjustment` - adjustment\n* `transfer_out` - transfer_out\n* `transfer_in` - transfer_in",
+        "enum": [
+          "receipt",
+          "sale",
+          "return",
+          "adjustment",
+          "transfer_out",
+          "transfer_in"
+        ],
+        "type": "string"
       },
       "Variant": {
         "properties": {
@@ -5129,6 +5901,2176 @@
         "summary": "Edit a product (partial; code, slug and status are not editable here)",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/stock/adjustments": {
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_adjustments_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movement"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Signed manual correction with a reason",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/counts": {
+      "get": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_counts_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedCountList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stock counts in the caller's stores",
+        "tags": [
+          "stock"
+        ]
+      },
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_counts_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Count"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Open a stock count (snapshots expected levels)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/counts/{id}": {
+      "get": {
+        "operationId": "stock_counts_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Count"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a stock count with its lines",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/counts/{id}/cancel": {
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_counts_cancel",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Count"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel an open stock count",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/counts/{id}/finalize": {
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_counts_finalize",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountFinalize"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Finalize: one adjustment per differing line (not repeatable)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/counts/{id}/lines": {
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_counts_lines_record",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountLineInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CountLineInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CountLineInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Count"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record the counted quantity of a variant",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/levels": {
+      "get": {
+        "operationId": "stock_levels_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only levels with available <= this value.",
+            "in": "query",
+            "name": "low_stock",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "product",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "variant",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedLevelList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stock levels (on_hand, reserved, available), scoped to the caller's stores",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/movements": {
+      "get": {
+        "operationId": "stock_movements_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reference_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "store",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "variant",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedMovementList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The stock ledger, newest first, scoped to the caller's stores",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/receipts": {
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_receipts_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Receive goods into a store (warehouse: own stores; manager/admin)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers": {
+      "get": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_transfers_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated list.",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Source or destination.",
+            "in": "query",
+            "name": "store",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedTransferList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Transfers touching the caller's stores",
+        "tags": [
+          "stock"
+        ]
+      },
+      "post": {
+        "description": "GET for readers; idempotent POST for stock writers.",
+        "operationId": "stock_transfers_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a draft transfer (caller must hold the source or destination store)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers/{id}": {
+      "get": {
+        "operationId": "stock_transfers_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a transfer with its lines and in-transit quantities",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers/{id}/cancel": {
+      "post": {
+        "description": "Base for dispatch/receive/cancel/close: `side` names whose store the caller must hold.",
+        "operationId": "stock_transfers_cancel",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel a draft, or an in-transit transfer before any receipt",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers/{id}/close": {
+      "post": {
+        "description": "Base for dispatch/receive/cancel/close: `side` names whose store the caller must hold.",
+        "operationId": "stock_transfers_close",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Close an in-transit transfer, writing off what never arrived",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers/{id}/dispatch": {
+      "post": {
+        "description": "Base for dispatch/receive/cancel/close: `side` names whose store the caller must hold.",
+        "operationId": "stock_transfers_dispatch",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Ship a draft transfer (source store; all-or-nothing)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stock/transfers/{id}/receive": {
+      "post": {
+        "description": "Base for dispatch/receive/cancel/close: `side` names whose store the caller must hold.",
+        "operationId": "stock_transfers_receive",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferReceiveRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferReceiveRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferReceiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ..."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Book arrived units in at the destination (partial allowed)",
+        "tags": [
+          "stock"
+        ]
+      }
+    },
+    "/api/v1/stores": {
+      "get": {
+        "operationId": "stores_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "* `warehouse` - Warehouse\n* `shop` - Shop",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "warehouse",
+                "shop"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedStoreList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ..."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List stores (warehouse/cashier: own stores only)",
+        "tags": [
+          "stores"
+        ]
+      },
+      "post": {
+        "operationId": "stores_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_UNAVAILABLE (with `shortages`), TRANSFER_NOT_CANCELLABLE, COUNT_NOT_OPEN, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a store (manager/admin)",
+        "tags": [
+          "stores"
+        ]
+      }
+    },
+    "/api/v1/stores/{id}": {
+      "get": {
+        "operationId": "stores_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a store",
+        "tags": [
+          "stores"
+        ]
+      },
+      "patch": {
+        "operationId": "stores_update",
+        "parameters": [
+          {
+            "description": "The `version` being edited, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedStoreRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedStoreRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedStoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, REASON_REQUIRED, ...",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STORE_NOT_FOUND, VARIANT_NOT_FOUND, TRANSFER_NOT_FOUND or COUNT_NOT_FOUND",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a store (partial; manager/admin)",
+        "tags": [
+          "stores"
         ]
       }
     },

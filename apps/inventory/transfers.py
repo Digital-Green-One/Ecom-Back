@@ -20,17 +20,12 @@ from apps.inventory import ledger
 from apps.inventory.models import MovementType, StockTransfer, StockTransferLine
 from apps.inventory.receiving import ReasonRequired, require_variants
 from apps.inventory.reservations import normalize_lines
-from apps.inventory.selectors import active_store
+from apps.inventory.selectors import TransferNotFound, active_store
 from apps.kernel.errors import ApiError
 
 REFERENCE_TYPE = "transfer"
 MAX_REFERENCE_ATTEMPTS = 5
 Status = StockTransfer.Status
-
-
-class TransferNotFound(ApiError):
-    def __init__(self) -> None:
-        super().__init__("TRANSFER_NOT_FOUND", 404, "Transfer not found.")
 
 
 class TransferNotCancellable(ApiError):

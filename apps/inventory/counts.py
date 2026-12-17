@@ -13,15 +13,10 @@ from django.utils import timezone
 from apps.inventory import ledger
 from apps.inventory.models import MovementType, StockCount, StockCountLine, StockLevel
 from apps.inventory.receiving import require_variants
-from apps.inventory.selectors import active_store
+from apps.inventory.selectors import CountNotFound, active_store
 from apps.kernel.errors import ApiError
 
 Status = StockCount.Status
-
-
-class CountNotFound(ApiError):
-    def __init__(self, detail: str = "Stock count not found.") -> None:
-        super().__init__("COUNT_NOT_FOUND", 404, detail)
 
 
 class CountNotOpen(ApiError):
