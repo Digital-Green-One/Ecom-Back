@@ -1,1 +1,151 @@
-"""Models for the ordering module. Private to the module: no cross-module foreign keys."""
+"""Models for the ordering module. Every price, tax and address on an order is a snapshot taken at
+checkout: later catalog or promotion edits never change a placed order. Variants, products and
+stores are referenced by id only (no cross-module foreign keys).
+"""
+
+from django.db import models
+from django.db.models import F, Q
+
+from apps.kernel.models import BaseModel, VersionedModel
+
+
+class OrderStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    CONFIRMED = "confirmed", "Confirmed"
+    PACKED = "packed", "Packed"
+    SHIPPED = "shipped", "Shipped"
+    DELIVERED = "delivered", "Delivered"
+    CANCELLED = "cancelled", "Cancelled"
+    RETURNED = "returned", "Returned"
+
+
+class Order(VersionedModel):
+    class PaymentMethod(models.TextChoices):
+        COD = "cod", "Cash on delivery"
+
+    class PaymentStatus(models.TextChoices):
+        UNPAID = "unpaid", "Unpaid"
+        PAID = "paid", "Paid"
+
+    number = models.CharField(max_length=24, unique=True)
+    user_id = models.UUIDField(null=True, blank=True)  # null = guest order
+    status = models.CharField(
+        max_length=12, choices=OrderStatus.choices, default=OrderStatus.PENDING
+    )
+    payment_method = models.CharField(
+        max_length=8, choices=PaymentMethod.choices, default=PaymentMethod.COD
+    )
+    payment_status = models.CharField(
+        max_length=8, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID
+    )
+    currency = models.CharField(max_length=3, default="BDT")
+    customer_name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20)
+    email = models.EmailField(blank=True, default="")
+    ship_line1 = models.CharField(max_length=200)
+    ship_line2 = models.CharField(max_length=200, blank=True, default="")
+    ship_city = models.CharField(max_length=80)
+    ship_district = models.CharField(max_length=80)
+    ship_postal_code = models.CharField(max_length=12, blank=True, default="")
+    note = models.CharField(max_length=500, blank=True, default="")
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    discount_total = models.DecimalField(max_digits=12, decimal_places=2)
+    delivery_fee = models.DecimalField(max_digits=12, decimal_places=2)
+    vat_total = models.DecimalField(max_digits=12, decimal_places=2)  # included in the prices
+    grand_total = models.DecimalField(max_digits=12, decimal_places=2)
+    coupon_code = models.CharField(max_length=40, blank=True, default="")
+    cancel_reason = models.CharField(max_length=255, blank=True, default="")
+    placed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-placed_at", "-id"]
+        indexes = [
+            models.Index(fields=["user_id", "-placed_at"], name="order_user_idx"),
+            models.Index(fields=["status", "-placed_at"], name="order_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(payment_method="cod"), name="order_payment_method_cod_only"
+            ),
+            models.CheckConstraint(
+                condition=Q(subtotal__gte=0, discount_total__gte=0, delivery_fee__gte=0)
+                & Q(vat_total__gte=0)
+                & Q(discount_total__lte=F("subtotal")),
+                name="order_amounts_sane",
+            ),
+            models.CheckConstraint(
+                condition=Q(grand_total=F("subtotal") - F("discount_total") + F("delivery_fee")),
+                name="order_grand_total_adds_up",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.number
+
+
+class OrderLine(BaseModel):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="lines")
+    variant_id = models.UUIDField()
+    product_id = models.UUIDField()
+    store_id = models.UUIDField()  # where the stock was reserved
+    sku = models.CharField(max_length=64)
+    product_name = models.CharField(max_length=200)
+    color = models.CharField(max_length=50, blank=True, default="")
+    size = models.CharField(max_length=50, blank=True, default="")
+    qty = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    discount = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)  # after discount
+    tax_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    vat_amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["product_id"], name="orderline_product_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(qty__gt=0), name="orderline_qty_gt_0"),
+            models.CheckConstraint(
+                condition=Q(unit_price__gte=0, discount__gte=0, vat_amount__gte=0),
+                name="orderline_amounts_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(line_total=F("unit_price") * F("qty") - F("discount")),
+                name="orderline_total_adds_up",
+            ),
+        ]
+
+
+class OrderStatusEvent(BaseModel):
+    """Append-only history of status changes."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="history")
+    from_status = models.CharField(max_length=12, blank=True, default="")
+    to_status = models.CharField(max_length=12)
+    actor_id = models.UUIDField(null=True, blank=True)
+    reason = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
+class Review(BaseModel):
+    """A product review; only customers with a delivered order of the product may write one."""
+
+    user_id = models.UUIDField()
+    product_id = models.UUIDField()
+    order_id = models.UUIDField()  # the delivered order that proves the purchase
+    rating = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=120, blank=True, default="")
+    body = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_id", "product_id"], name="uniq_review_user_product"
+            ),
+            models.CheckConstraint(
+                condition=Q(rating__gte=1, rating__lte=5), name="review_rating_1_5"
+            ),
+        ]
+        indexes = [models.Index(fields=["product_id", "-created_at"], name="review_product_idx")]

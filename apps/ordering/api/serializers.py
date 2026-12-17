@@ -1,0 +1,122 @@
+"""Serializers for the ordering API. Plain serializers only: writes go through services."""
+
+from rest_framework import serializers
+
+STATUSES = ["pending", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned"]
+PHONE_RE = r"^\+?[0-9]{7,15}$"
+
+
+class CheckoutSerializer(serializers.Serializer):
+    customer_name = serializers.CharField(max_length=120)
+    phone = serializers.RegexField(PHONE_RE, max_length=20)
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    ship_line1 = serializers.CharField(max_length=200)
+    ship_line2 = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    ship_city = serializers.CharField(max_length=80)
+    ship_district = serializers.CharField(max_length=80)
+    ship_postal_code = serializers.CharField(
+        max_length=12, required=False, allow_blank=True, default=""
+    )
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    coupon_code = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    payment_method = serializers.ChoiceField(choices=["cod"], default="cod")
+
+
+class OrderLineSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    variant_id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    sku = serializers.CharField()
+    product_name = serializers.CharField()
+    color = serializers.CharField()
+    size = serializers.CharField()
+    qty = serializers.IntegerField()
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2)
+    discount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    line_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    tax_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
+    vat_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+
+class StatusEventSerializer(serializers.Serializer):
+    from_status = serializers.CharField(allow_blank=True)
+    to_status = serializers.CharField()
+    reason = serializers.CharField(allow_blank=True)
+    created_at = serializers.DateTimeField()
+
+
+class OrderSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    number = serializers.CharField()
+    status = serializers.ChoiceField(choices=STATUSES)
+    payment_method = serializers.CharField()
+    payment_status = serializers.CharField()
+    currency = serializers.CharField()
+    customer_name = serializers.CharField()
+    phone = serializers.CharField()
+    email = serializers.CharField(allow_blank=True)
+    ship_line1 = serializers.CharField()
+    ship_line2 = serializers.CharField(allow_blank=True)
+    ship_city = serializers.CharField()
+    ship_district = serializers.CharField()
+    ship_postal_code = serializers.CharField(allow_blank=True)
+    note = serializers.CharField(allow_blank=True)
+    subtotal = serializers.DecimalField(max_digits=12, decimal_places=2)
+    discount_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    delivery_fee = serializers.DecimalField(max_digits=12, decimal_places=2)
+    vat_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    grand_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    coupon_code = serializers.CharField(allow_blank=True)
+    cancel_reason = serializers.CharField(allow_blank=True)
+    lines = OrderLineSerializer(many=True)
+    history = StatusEventSerializer(many=True)
+    version = serializers.IntegerField()
+    placed_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+
+class OrderQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=STATUSES, required=False)
+    search = serializers.CharField(required=False, max_length=40)
+
+
+class TrackQuerySerializer(serializers.Serializer):
+    number = serializers.CharField(max_length=24)
+    phone = serializers.CharField(max_length=20)
+
+
+class TrackedOrderSerializer(serializers.Serializer):
+    number = serializers.CharField()
+    status = serializers.ChoiceField(choices=STATUSES)
+    payment_method = serializers.CharField()
+    grand_total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    placed_at = serializers.DateTimeField()
+    history = StatusEventSerializer(many=True)
+
+
+class TransitionSerializer(serializers.Serializer):
+    to = serializers.ChoiceField(choices=STATUSES[1:])
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class CancelSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class ReviewWriteSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    title = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    body = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
+
+
+class ReviewSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    rating = serializers.IntegerField()
+    title = serializers.CharField(allow_blank=True)
+    body = serializers.CharField(allow_blank=True)
+    verified_purchase = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField()
+
+    def get_verified_purchase(self, obj) -> bool:
+        return True  # a review can only exist for a delivered order

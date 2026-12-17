@@ -137,6 +137,7 @@ REST_FRAMEWORK = {
         "auth_refresh": "30/minute",  # per refresh token (sha256); all tabs of one session
         "auth_refresh_ip": "600/minute",  # per IP, generous: shared NAT/BFF addresses
         "auth_logout_ip": "600/minute",  # per IP, generous
+        "order_track": "30/minute",  # guest order tracking, per IP
     },
 }
 
@@ -164,6 +165,15 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "HealthStatusEnum": ["ok", "degraded"],
+        "OrderStatusEnum": [
+            "pending",
+            "confirmed",
+            "packed",
+            "shipped",
+            "delivered",
+            "cancelled",
+            "returned",
+        ],
         "HealthDbEnum": ["ok", "error"],
     },
     "POSTPROCESSING_HOOKS": [

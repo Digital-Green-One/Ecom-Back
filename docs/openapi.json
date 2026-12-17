@@ -227,6 +227,16 @@
         ],
         "type": "object"
       },
+      "CancelRequest": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Cart": {
         "properties": {
           "applied": {
@@ -946,6 +956,444 @@
         ],
         "type": "object"
       },
+      "Order": {
+        "properties": {
+          "cancel_reason": {
+            "type": "string"
+          },
+          "coupon_code": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "delivery_fee": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "discount_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "grand_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StatusEvent"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            },
+            "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "payment_status": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ship_city": {
+            "type": "string"
+          },
+          "ship_district": {
+            "type": "string"
+          },
+          "ship_line1": {
+            "type": "string"
+          },
+          "ship_line2": {
+            "type": "string"
+          },
+          "ship_postal_code": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatusEnum"
+          },
+          "subtotal": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vat_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cancel_reason",
+          "coupon_code",
+          "currency",
+          "customer_name",
+          "delivery_fee",
+          "discount_total",
+          "email",
+          "grand_total",
+          "history",
+          "id",
+          "lines",
+          "note",
+          "number",
+          "payment_method",
+          "payment_status",
+          "phone",
+          "placed_at",
+          "ship_city",
+          "ship_district",
+          "ship_line1",
+          "ship_line2",
+          "ship_postal_code",
+          "status",
+          "subtotal",
+          "updated_at",
+          "vat_total",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OrderLine": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "discount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "tax_percent": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vat_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "discount",
+          "id",
+          "line_total",
+          "product_id",
+          "product_name",
+          "qty",
+          "size",
+          "sku",
+          "tax_percent",
+          "unit_price",
+          "variant_id",
+          "vat_amount"
+        ],
+        "type": "object"
+      },
+      "OrderLineRequest": {
+        "properties": {
+          "color": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "discount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "size": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "sku": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "tax_percent": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "unit_price": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vat_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "discount",
+          "id",
+          "line_total",
+          "product_id",
+          "product_name",
+          "qty",
+          "size",
+          "sku",
+          "tax_percent",
+          "unit_price",
+          "variant_id",
+          "vat_amount"
+        ],
+        "type": "object"
+      },
+      "OrderRequest": {
+        "properties": {
+          "cancel_reason": {
+            "type": "string"
+          },
+          "coupon_code": {
+            "type": "string"
+          },
+          "currency": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "customer_name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "delivery_fee": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "discount_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "grand_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StatusEventRequest"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderLineRequest"
+            },
+            "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "payment_method": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "payment_status": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ship_city": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ship_district": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ship_line1": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ship_line2": {
+            "type": "string"
+          },
+          "ship_postal_code": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatusEnum"
+          },
+          "subtotal": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vat_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cancel_reason",
+          "coupon_code",
+          "currency",
+          "customer_name",
+          "delivery_fee",
+          "discount_total",
+          "email",
+          "grand_total",
+          "history",
+          "id",
+          "lines",
+          "note",
+          "number",
+          "payment_method",
+          "payment_status",
+          "phone",
+          "placed_at",
+          "ship_city",
+          "ship_district",
+          "ship_line1",
+          "ship_line2",
+          "ship_postal_code",
+          "status",
+          "subtotal",
+          "updated_at",
+          "vat_total",
+          "version"
+        ],
+        "type": "object"
+      },
+      "OrderStatusEnum": {
+        "description": "* `pending` - pending\n* `confirmed` - confirmed\n* `packed` - packed\n* `shipped` - shipped\n* `delivered` - delivered\n* `cancelled` - cancelled\n* `returned` - returned",
+        "enum": [
+          "pending",
+          "confirmed",
+          "packed",
+          "shipped",
+          "delivered",
+          "cancelled",
+          "returned"
+        ],
+        "type": "string"
+      },
       "PaginatedBrandList": {
         "properties": {
           "next": {
@@ -1102,6 +1550,32 @@
         ],
         "type": "object"
       },
+      "PaginatedOrderList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedPriceList": {
         "properties": {
           "next": {
@@ -1171,6 +1645,32 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/Promotion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PaginatedReviewList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Review"
             },
             "type": "array"
           }
@@ -2257,6 +2757,68 @@
         ],
         "type": "object"
       },
+      "Review": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "verified_purchase": {
+            "readOnly": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body",
+          "created_at",
+          "id",
+          "product_id",
+          "rating",
+          "title",
+          "verified_purchase"
+        ],
+        "type": "object"
+      },
+      "ReviewWriteRequest": {
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "rating": {
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "type": "object"
+      },
       "StackingEnum": {
         "description": "* `exclusive` - exclusive\n* `highest` - highest\n* `cumulative` - cumulative",
         "enum": [
@@ -2265,6 +2827,55 @@
           "cumulative"
         ],
         "type": "string"
+      },
+      "StatusEvent": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from_status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "to_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "from_status",
+          "reason",
+          "to_status"
+        ],
+        "type": "object"
+      },
+      "StatusEventRequest": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from_status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "to_status": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "from_status",
+          "reason",
+          "to_status"
+        ],
+        "type": "object"
       },
       "Store": {
         "properties": {
@@ -2562,6 +3173,18 @@
         ],
         "type": "object"
       },
+      "ToEnum": {
+        "description": "* `confirmed` - confirmed\n* `packed` - packed\n* `shipped` - shipped\n* `delivered` - delivered\n* `cancelled` - cancelled\n* `returned` - returned",
+        "enum": [
+          "confirmed",
+          "packed",
+          "shipped",
+          "delivered",
+          "cancelled",
+          "returned"
+        ],
+        "type": "string"
+      },
       "TokenPair": {
         "properties": {
           "access": {
@@ -2579,6 +3202,43 @@
           "access",
           "expires_in",
           "refresh"
+        ],
+        "type": "object"
+      },
+      "TrackedOrder": {
+        "properties": {
+          "grand_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StatusEvent"
+            },
+            "type": "array"
+          },
+          "number": {
+            "type": "string"
+          },
+          "payment_method": {
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatusEnum"
+          }
+        },
+        "required": [
+          "grand_total",
+          "history",
+          "number",
+          "payment_method",
+          "placed_at",
+          "status"
         ],
         "type": "object"
       },
@@ -2728,6 +3388,22 @@
           "closed"
         ],
         "type": "string"
+      },
+      "TransitionRequest": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/ToEnum"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "type": "object"
       },
       "TypeEnum": {
         "description": "* `receipt` - receipt\n* `sale` - sale\n* `return` - return\n* `adjustment` - adjustment\n* `transfer_out` - transfer_out\n* `transfer_in` - transfer_in",
@@ -4785,6 +5461,53 @@
         ]
       }
     },
+    "/api/v1/checkout": {
+      "post": {
+        "description": "Place a COD order from the cart. Signed-in users and guests (with `X-Cart-Token`).",
+        "operationId": "checkout_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
     "/api/v1/fabric-types": {
       "get": {
         "description": "Public callers see active rows only; staff may pass `include_inactive`.",
@@ -5598,6 +6321,577 @@
         "summary": "Make this media the product's primary image",
         "tags": [
           "media"
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "orders_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "* `pending` - pending\n* `confirmed` - confirmed\n* `packed` - packed\n* `shipped` - shipped\n* `delivered` - delivered\n* `cancelled` - cancelled\n* `returned` - returned",
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "confirmed",
+                "packed",
+                "shipped",
+                "delivered",
+                "cancelled",
+                "returned"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedOrderList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List orders (customers: their own; warehouse: own stores; staff: all)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/track": {
+      "get": {
+        "operationId": "orders_track",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maxLength": 24,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phone",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedOrder"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Guest order tracking by order number and phone",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "orders_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get an order (404 when it is not yours / not in your scope)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "orders_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "EMPTY_CART, ITEM_UNAVAILABLE, STOCK_UNAVAILABLE (with `shortages`), INVALID_ORDER_TRANSITION, RESERVATION_EXPIRED, IDEMPOTENCY_KEY_REUSED, REVIEW_ALREADY_EXISTS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel an order (customers: pending only; staff: until shipped)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/transition": {
+      "post": {
+        "operationId": "orders_transition",
+        "parameters": [
+          {
+            "description": "The order `version` being changed, e.g. `\"3\"`. 428 if absent, 412 if stale.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "EMPTY_CART, ITEM_UNAVAILABLE, STOCK_UNAVAILABLE (with `shortages`), INVALID_ORDER_TRANSITION, RESERVATION_EXPIRED, IDEMPOTENCY_KEY_REUSED, REVIEW_ALREADY_EXISTS",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Move an order along its lifecycle (staff; If-Match required)",
+        "tags": [
+          "orders"
         ]
       }
     },
@@ -6491,6 +7785,167 @@
           }
         ],
         "summary": "Add a variant (SKU and barcode are generated unless given)",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/{product}/reviews": {
+      "get": {
+        "operationId": "product_reviews_list",
+        "parameters": [
+          {
+            "description": "The pagination cursor value.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return per page.",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedReviewList"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Reviews of a product (all are verified purchases)",
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "operationId": "product_reviews_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewWriteRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewWriteRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "EMPTY_CART, ITEM_UNAVAILABLE, STOCK_UNAVAILABLE (with `shortages`), INVALID_ORDER_TRANSITION, RESERVATION_EXPIRED, IDEMPOTENCY_KEY_REUSED, REVIEW_ALREADY_EXISTS"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Review a product you received (verified purchase only)",
         "tags": [
           "products"
         ]

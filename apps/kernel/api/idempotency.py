@@ -44,8 +44,13 @@ class IdempotentMixin:
     def handle_idempotent(self, request: Request) -> Response:
         raise NotImplementedError
 
+    def idempotency_owner(self, request: Request) -> object | None:
+        """Who the key belongs to; override for anonymous callers with a private secret (e.g. a
+        guest token digest) so two strangers' keys never share the `anon:` scope."""
+        return request.user.pk if request.user and request.user.is_authenticated else None
+
     def post(self, request: Request, *args, **kwargs) -> Response:
-        user_id = request.user.pk if request.user and request.user.is_authenticated else None
+        user_id = self.idempotency_owner(request)
         if user_id is None and not self.allow_anonymous:
             raise ApiError("UNAUTHENTICATED", 401, "Authentication is required.")
         key = request.headers.get("Idempotency-Key", "").strip()

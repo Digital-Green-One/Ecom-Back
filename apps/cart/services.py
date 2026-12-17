@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from django.db import IntegrityError, transaction
 
-from apps.cart.models import MAX_LINE_QTY, Cart, CartLine
+from apps.cart.models import MAX_LINE_QTY, Cart, CartLine  # noqa: F401 (re-exported to the API)
 from apps.catalog import contracts as catalog
 from apps.inventory import contracts as inventory
 from apps.kernel.errors import ApiError

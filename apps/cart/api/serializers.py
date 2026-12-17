@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from apps.cart.models import MAX_LINE_QTY
+from apps.cart.services import MAX_LINE_QTY
 
 
 class AddLineSerializer(serializers.Serializer):
