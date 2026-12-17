@@ -1,0 +1,287 @@
+"""Accounting API: finance and admin only. Reports are read-only selectors; every write is audited
+and the manual journal/reversal/payroll endpoints are idempotent or naturally unique."""
+
+from datetime import date
+
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework import status
+from rest_framework.generics import GenericAPIView
+from rest_framework.response import Response
+
+from apps.accounting import selectors, services
+from apps.accounting.api import serializers as sz
+from apps.kernel.api.concurrency import etag, require_if_match
+from apps.kernel.api.idempotency import IdempotentMixin
+from apps.kernel.api.pagination import DefaultCursorPagination
+from apps.kernel.api.permissions import RolePermission
+from apps.kernel.api.query import parse_query
+from apps.kernel.errors import ApiError
+
+PERM = [RolePermission.for_roles("admin", "finance")]
+PROBLEM = {"$ref": "#/components/schemas/Problem"}
+KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
+IF_MATCH = OpenApiParameter("If-Match", str, OpenApiParameter.HEADER, required=True)
+CODES = {
+    400: "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER",
+    401: "UNAUTHENTICATED",
+    403: "FORBIDDEN",
+    404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND",
+    409: "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT",
+    412: "VERSION_CONFLICT",
+    428: "IF_MATCH_REQUIRED",
+}
+
+
+def problems(*codes: int) -> dict:
+    return {c: OpenApiResponse(response=PROBLEM, description=CODES[c]) for c in codes}
+
+
+class Base(GenericAPIView):
+    permission_classes = PERM
+    pagination_class = None
+
+
+def _range(request) -> tuple[date | None, date | None]:
+    p = parse_query(request, sz.RangeQuerySerializer)
+    return p.get("start"), p.get("end")
+
+
+class AccountsView(Base):
+    serializer_class = sz.AccountSerializer
+
+    @extend_schema(
+        operation_id="accounting_accounts_list",
+        summary="Chart of accounts",
+        responses={200: sz.AccountSerializer(many=True), **problems(401, 403)},
+    )
+    def get(self, request):
+        return Response(sz.AccountSerializer(selectors.accounts(), many=True).data)
+
+    @extend_schema(
+        operation_id="accounting_accounts_create",
+        summary="Add an account",
+        request=sz.AccountSerializer,
+        responses={201: sz.AccountSerializer, **problems(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        s = sz.AccountSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        acct = services.create_account(request.actor, v["code"], v["name"], v["type"])
+        return Response(sz.AccountSerializer(acct).data, status=status.HTTP_201_CREATED)
+
+
+class EntriesView(IdempotentMixin, Base):
+    pagination_class = DefaultCursorPagination
+    serializer_class = sz.EntrySerializer
+
+    @extend_schema(
+        operation_id="accounting_entries_list",
+        summary="Journal entries, newest first",
+        parameters=[sz.RangeQuerySerializer],
+        responses={200: sz.EntrySerializer(many=True), **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        start, end = _range(request)
+        rows = self.paginate_queryset(selectors.entries(start, end))
+        return self.get_paginated_response(sz.EntrySerializer(rows, many=True).data)
+
+    @extend_schema(
+        operation_id="accounting_entries_post",
+        summary="Post a balanced manual entry (idempotent, audited)",
+        request=sz.EntryInSerializer,
+        parameters=[KEY],
+        responses={201: sz.EntrySerializer, **problems(400, 401, 403, 409)},
+    )
+    def handle_idempotent(self, request):
+        s = sz.EntryInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        lines = [(ln["account"], ln["debit"], ln["credit"]) for ln in v["lines"]]
+        key = request.headers["Idempotency-Key"].strip()
+        entry = services.post_manual(request.actor, lines, v["memo"], v["entry_date"], key)
+        return Response(sz.EntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+
+
+class ReversalView(Base):
+    serializer_class = sz.EntrySerializer
+
+    @extend_schema(
+        operation_id="accounting_entries_reverse",
+        summary="Reverse a posted entry (posted entries are never edited)",
+        request=sz.ReversalInSerializer,
+        responses={201: sz.EntrySerializer, **problems(400, 401, 403, 404, 409)},
+    )
+    def post(self, request, entry_id):
+        s = sz.ReversalInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        entry = services.reverse_entry(
+            request.actor, entry_id, s.validated_data["reason"], date.today()
+        )
+        return Response(sz.EntrySerializer(entry).data, status=status.HTTP_201_CREATED)
+
+
+def _list_create(name, model_qs, out, inp, create, *, summary):
+    """Build a list/create view pair for a simple resource."""
+
+    class View(Base):
+        pagination_class = DefaultCursorPagination
+        serializer_class = out
+
+        @extend_schema(
+            operation_id=f"accounting_{name}_list",
+            summary=f"List {summary}",
+            responses={200: out(many=True), **problems(401, 403)},
+        )
+        def get(self, request):
+            rows = self.paginate_queryset(model_qs())
+            return self.get_paginated_response(out(rows, many=True).data)
+
+        @extend_schema(
+            operation_id=f"accounting_{name}_create",
+            summary=f"Record {summary}",
+            request=inp,
+            responses={201: out, **problems(400, 401, 403, 404, 409)},
+        )
+        def post(self, request):
+            s = inp(data=request.data)
+            s.is_valid(raise_exception=True)
+            return Response(
+                out(create(request, s.validated_data)).data, status=status.HTTP_201_CREATED
+            )
+
+    View.__name__ = View.__qualname__ = f"{name.title()}View"
+    return View
+
+
+VendorsView = _list_create(
+    "vendors",
+    selectors.vendors,
+    sz.VendorSerializer,
+    sz.VendorInSerializer,
+    lambda r, v: services.create_vendor(r.actor, **v),
+    summary="vendors",
+)
+ExpensesView = _list_create(
+    "expenses",
+    selectors.expenses,
+    sz.ExpenseSerializer,
+    sz.ExpenseInSerializer,
+    lambda r, v: services.record_expense(
+        r.actor, v["spent_on"], v["account"], v["amount"], v["vendor_id"], v["memo"]
+    ),
+    summary="an expense (Dr expense, Cr cash)",
+)
+PurchasesView = _list_create(
+    "purchases",
+    selectors.purchases,
+    sz.PurchaseSerializer,
+    sz.PurchaseInSerializer,
+    lambda r, v: services.record_purchase(
+        r.actor, v["vendor_id"], v["purchased_on"], v["total"], v["reference"], v["paid"]
+    ),
+    summary="a stock purchase",
+)
+EmployeesView = _list_create(
+    "employees",
+    selectors.employees,
+    sz.EmployeeSerializer,
+    sz.EmployeeInSerializer,
+    lambda r, v: services.create_employee(r.actor, **v),
+    summary="employees",
+)
+
+
+class EmployeeDetailView(Base):
+    serializer_class = sz.EmployeeSerializer
+
+    @extend_schema(
+        operation_id="accounting_employees_update",
+        summary="Edit an employee",
+        request=sz.EmployeePatchSerializer,
+        parameters=[IF_MATCH],
+        responses={200: sz.EmployeeSerializer, **problems(400, 401, 403, 404, 412, 428)},
+    )
+    def patch(self, request, employee_id):
+        version = require_if_match(request)
+        s = sz.EmployeePatchSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        emp = selectors.employee(employee_id)
+        if emp is None:
+            raise ApiError("EMPLOYEE_NOT_FOUND", 404, "Employee not found.")
+        emp = services.update_employee(request.actor, emp, version, dict(s.validated_data))
+        return Response(sz.EmployeeSerializer(emp).data, headers={"ETag": etag(emp.version)})
+
+
+class PayrollView(Base):
+    pagination_class = DefaultCursorPagination
+    serializer_class = sz.PayrollSerializer
+
+    @extend_schema(
+        operation_id="accounting_payroll_list",
+        summary="Payroll runs",
+        responses={200: sz.PayrollSerializer(many=True), **problems(401, 403)},
+    )
+    def get(self, request):
+        rows = self.paginate_queryset(selectors.payroll_runs())
+        return self.get_paginated_response(sz.PayrollSerializer(rows, many=True).data)
+
+    @extend_schema(
+        operation_id="accounting_payroll_run",
+        summary="Run payroll for a month (once per month; posts to the journal)",
+        request=sz.PayrollInSerializer,
+        responses={201: sz.PayrollSerializer, **problems(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        s = sz.PayrollInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        run = services.run_payroll(request.actor, v["month"], v.get("deductions"))
+        return Response(sz.PayrollSerializer(run).data, status=status.HTTP_201_CREATED)
+
+
+class TrialBalanceView(Base):
+    serializer_class = sz.TrialBalanceSerializer
+
+    @extend_schema(
+        operation_id="accounting_trial_balance",
+        summary="Trial balance as of a date",
+        parameters=[sz.DateQuerySerializer],
+        responses={200: sz.TrialBalanceSerializer, **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        day = parse_query(request, sz.DateQuerySerializer).get("date") or date.today()
+        return Response(sz.TrialBalanceSerializer(selectors.trial_balance(day)).data)
+
+
+class ProfitLossView(Base):
+    serializer_class = sz.ProfitLossSerializer
+
+    @extend_schema(
+        operation_id="accounting_profit_loss",
+        summary="Profit and loss for a period",
+        parameters=[sz.RangeQuerySerializer],
+        responses={200: sz.ProfitLossSerializer, **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        start, end = _range(request)
+        end = end or date.today()
+        return Response(
+            sz.ProfitLossSerializer(
+                selectors.profit_and_loss(start or end.replace(day=1), end)
+            ).data
+        )
+
+
+class DailyCashView(Base):
+    serializer_class = sz.DailyCashSerializer
+
+    @extend_schema(
+        operation_id="accounting_daily_cash",
+        summary="Cash and gateway movement for a day",
+        parameters=[sz.DateQuerySerializer],
+        responses={200: sz.DailyCashSerializer, **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        day = parse_query(request, sz.DateQuerySerializer).get("date") or date.today()
+        return Response(sz.DailyCashSerializer(selectors.daily_cash(day)).data)

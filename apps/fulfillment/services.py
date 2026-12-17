@@ -255,4 +255,11 @@ def record_remittance(shipment_id, amount: Decimal, note: str = "") -> Shipment:
             before={"cod_remitted": str(before)},
             after={"cod_remitted": str(shipment.cod_remitted)},
         )
+        publish_event(
+            "shipment.cod_remitted",
+            1,
+            "shipment",
+            shipment.pk,
+            {"shipment_id": shipment.pk, "order_id": shipment.order_id, "amount": amount},
+        )
     return shipment

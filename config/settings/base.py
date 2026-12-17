@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "apps.fulfillment.apps.FulfillmentConfig",
     "apps.wallet.apps.WalletConfig",
     "apps.payments.apps.PaymentsConfig",
+    "apps.accounting.apps.AccountingConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -101,6 +102,16 @@ STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 STRIPE_WEBHOOK_TOLERANCE_SECONDS = int(env("STRIPE_WEBHOOK_TOLERANCE_SECONDS", default="300"))
 
+# Email notifications (Resend only; no SMS). Blank API key = disabled: emails are logged, not sent.
+RESEND_API_KEY = env("RESEND_API_KEY", default="")
+RESEND_BASE_URL = env("RESEND_BASE_URL", default="https://api.resend.com")
+NOTIFICATIONS_FROM_EMAIL = env("NOTIFICATIONS_FROM_EMAIL", default="Shop <onboarding@resend.dev>")
+NOTIFICATIONS_PUBLIC_BASE_URL = env(
+    "NOTIFICATIONS_PUBLIC_BASE_URL", default="http://localhost:8000"
+)
+NOTIFICATIONS_HTTP_TIMEOUT_SECONDS = int(env("NOTIFICATIONS_HTTP_TIMEOUT_SECONDS", default="10"))
+NOTIFICATIONS_MAX_ATTEMPTS = int(env("NOTIFICATIONS_MAX_ATTEMPTS", default="5"))
+
 REDIS_URL = env("REDIS_URL", default="")
 
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
@@ -132,6 +143,10 @@ CELERY_BEAT_SCHEDULE = {
     "payments-expire-attempts": {
         "task": "payments.expire_attempts",
         "schedule": 300.0,  # every 5 minutes: expire unpaid attempts and release their orders
+    },
+    "notifications-send-due": {
+        "task": "notifications.send_due",
+        "schedule": 60.0,  # every minute: retry pending emails whose backoff has elapsed
     },
     "inventory-reconcile-levels": {
         "task": "inventory.reconcile_levels",

@@ -1,0 +1,146 @@
+"""Accounting models. `JournalEntry`/`JournalLine` are append-only (DB triggers) and balanced:
+a CHECK ties the entry's debit and credit totals, and on PostgreSQL a deferred constraint trigger
+verifies the lines add up to those totals at commit. A posted entry is never edited: a reversal
+entry (swapped lines, `reverses` -> original) cancels it.
+"""
+
+from django.db import models
+from django.db.models import F, Q
+
+from apps.kernel.models import BaseModel, VersionedModel
+
+
+class AccountType(models.TextChoices):
+    ASSET = "asset", "Asset"
+    LIABILITY = "liability", "Liability"
+    EQUITY = "equity", "Equity"
+    REVENUE = "revenue", "Revenue"
+    EXPENSE = "expense", "Expense"
+
+
+class Account(VersionedModel):
+    code = models.CharField(max_length=10, unique=True)
+    name = models.CharField(max_length=120)
+    type = models.CharField(max_length=10, choices=AccountType.choices)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+
+
+class JournalEntry(BaseModel):
+    entry_date = models.DateField()
+    memo = models.CharField(max_length=255, blank=True, default="")
+    source_key = models.CharField(max_length=160, unique=True)  # idempotency of every posting
+    debit_total = models.DecimalField(max_digits=14, decimal_places=2)
+    credit_total = models.DecimalField(max_digits=14, decimal_places=2)
+    reverses = models.OneToOneField(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="reversal"
+    )
+    actor_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-entry_date", "-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(debit_total=F("credit_total")) & Q(debit_total__gt=0),
+                name="journal_entry_balanced",
+            )
+        ]
+
+
+class JournalLine(BaseModel):
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="lines")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="lines")
+    debit = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    credit = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "entry"], name="journal_line_acct_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(debit__gt=0, credit=0) | Q(credit__gt=0, debit=0)),
+                name="journal_line_one_side",
+            )
+        ]
+
+
+class Vendor(VersionedModel):
+    name = models.CharField(max_length=160)
+    phone = models.CharField(max_length=30, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
+    active = models.BooleanField(default=True)
+
+
+class Expense(BaseModel):
+    spent_on = models.DateField()
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    vendor = models.ForeignKey(Vendor, null=True, blank=True, on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    memo = models.CharField(max_length=255, blank=True, default="")
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="+")
+    actor_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-spent_on", "-created_at"]
+        constraints = [models.CheckConstraint(condition=Q(amount__gt=0), name="expense_pos")]
+
+
+class Purchase(BaseModel):
+    """Stock bought from a vendor: Dr inventory, Cr cash (paid) or accounts payable."""
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT)
+    purchased_on = models.DateField()
+    reference = models.CharField(max_length=80, blank=True, default="")
+    total = models.DecimalField(max_digits=14, decimal_places=2)
+    paid = models.BooleanField(default=False)
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="+")
+    actor_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-purchased_on", "-created_at"]
+        constraints = [models.CheckConstraint(condition=Q(total__gt=0), name="purchase_pos")]
+
+
+class Employee(VersionedModel):
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=160)
+    position = models.CharField(max_length=80, blank=True, default="")
+    user_id = models.UUIDField(null=True, blank=True)
+    monthly_salary = models.DecimalField(max_digits=12, decimal_places=2)
+    joined_on = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+        constraints = [models.CheckConstraint(condition=Q(monthly_salary__gte=0), name="emp_sal")]
+
+
+class PayrollRun(BaseModel):
+    month = models.DateField(unique=True)  # first day of the month
+    gross_total = models.DecimalField(max_digits=14, decimal_places=2)
+    deductions_total = models.DecimalField(max_digits=14, decimal_places=2)
+    net_total = models.DecimalField(max_digits=14, decimal_places=2)
+    entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="+")
+    actor_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-month"]
+
+
+class SalaryRecord(BaseModel):
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="records")
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="salaries")
+    gross = models.DecimalField(max_digits=12, decimal_places=2)
+    deductions = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    net = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["run", "employee"], name="salary_run_employee_uniq"),
+            models.CheckConstraint(
+                condition=Q(deductions__gte=0, deductions__lte=F("gross"))
+                & Q(net=F("gross") - F("deductions")),
+                name="salary_net_ok",
+            ),
+        ]
