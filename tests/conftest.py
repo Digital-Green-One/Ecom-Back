@@ -22,7 +22,7 @@ def _clear_cache():
     cache.clear()
 
 
-AUDIT_TABLES = ("audit_auditlog", "audit_entityrevision")
+AUDIT_TABLES = ("audit_auditlog", "audit_entityrevision", "inventory_stockmovement")
 
 
 @pytest.fixture(scope="session", autouse=True)

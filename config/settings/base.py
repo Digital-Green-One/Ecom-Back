@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "apps.audit.apps.AuditConfig",
     "apps.identity.apps.IdentityConfig",
     "apps.catalog.apps.CatalogConfig",
+    "apps.inventory.apps.InventoryConfig",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -81,6 +82,10 @@ CELERY_BEAT_SCHEDULE = {
     "purge-refresh-tokens": {
         "task": "identity.purge_refresh_tokens",
         "schedule": 86400.0,  # daily, default queue
+    },
+    "inventory-reconcile-levels": {
+        "task": "inventory.reconcile_levels",
+        "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch
     },
 }
 
