@@ -20,7 +20,9 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from unittest import mock
 
-from django.db import models
+from django.apps import apps
+from django.db import connection
+from django.db.models import Case, F, Value, When
 from django.utils import timezone
 
 from apps.kernel import outbox
@@ -70,25 +72,66 @@ def outbox_problems() -> dict[str, int]:
     }
 
 
-@contextmanager
-def backdated(when: datetime, *fields: tuple[type[models.Model], str, ...]) -> Iterator[None]:
-    """Date everything the block creates at `when`.
+LIFECYCLE_FIELDS = frozenset(
+    {
+        "sent_at", "paid_at", "decided_at", "completed_at", "submitted_at", "approved_at",
+        "moderated_at", "hidden_at", "finalized_at", "dispatched_at", "confirmed_at",
+        "unsubscribed_at", "closed_at", "captured_at", "processed_at", "at",
+    }
+)  # fmt: skip
 
-    Outbox events always move (so accounting journals take the event's date). For each
-    `(Model, field, ...)` the rows of that model created inside the block (by `created_at`) get
-    every listed field set to `when`, but only where it is already set (an unset `paid_at` stays
-    unset). Only for mutable tables.
+
+def _append_only_tables() -> set[str]:
+    """Tables guarded by UPDATE-forbidding triggers (audit log, stock movements, ledgers...)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT DISTINCT tbl_name FROM sqlite_master WHERE type = 'trigger'")
+        return {row[0] for row in cursor.fetchall()}
+
+
+def _restamp_rows(start: datetime, when: datetime) -> None:
+    """Move every mutable row created or changed since `start` to `when`: `created_at`-style
+    columns of new rows, `updated_at` and the lifecycle timestamps (`paid_at`, ...) set inside
+    the block. Append-only tables and unrelated timestamps (`starts_at`, `expires_at`) stay."""
+    frozen = _append_only_tables()
+    for model in apps.get_models():
+        meta = model._meta
+        if meta.db_table in frozen or meta.proxy or meta.swapped or model is OutboxEvent:
+            continue
+        fields = {
+            f.name: f for f in meta.concrete_fields if f.get_internal_type() == "DateTimeField"
+        }
+        if not fields:
+            continue
+        created = [n for n, f in fields.items() if getattr(f, "auto_now_add", False)]
+        if created:
+            model._base_manager.filter(**{f"{created[0]}__gte": start}).update(
+                **dict.fromkeys(created, when)
+            )
+        touched = [n for n, f in fields.items() if getattr(f, "auto_now", False)]
+        lifecycle = [n for n in fields if n in LIFECYCLE_FIELDS]
+        if touched:
+            changes = {n: Value(when) for n in touched}
+            for name in lifecycle:
+                changes[name] = Case(
+                    When(**{f"{name}__gte": start}, then=Value(when)),
+                    default=F(name),
+                    output_field=fields[name],
+                )
+            model._base_manager.filter(**{f"{touched[0]}__gte": start}).update(**changes)
+
+
+@contextmanager
+def backdated(when: datetime, *, relay: bool = True) -> Iterator[None]:
+    """Date everything the block does at `when`.
+
+    The outbox events it publishes are moved to `when` first, then (with `relay`) delivered, so
+    accounting journals take that date and notification rows are created inside the block; after
+    that every mutable row created or changed since the block began is restamped (see
+    `_restamp_rows`). Append-only tables (audit log, stock movements, ledgers) keep real time.
     """
     start = timezone.now()
-    try:
-        yield
-    finally:
-        OutboxEvent.objects.filter(occurred_at__gte=start).update(occurred_at=when)
-        for model, *names in fields:
-            pks = list(model.objects.filter(created_at__gte=start).values_list("pk", flat=True))
-            rows = model.objects.filter(pk__in=pks)
-            for name in names:
-                if name != "created_at" and model._meta.get_field(name).null:
-                    rows.filter(**{f"{name}__isnull": False}).update(**{name: when})
-                else:
-                    rows.update(**{name: when})
+    yield
+    OutboxEvent.objects.filter(occurred_at__gte=start).update(occurred_at=when)
+    if relay:
+        relay_all()
+    _restamp_rows(start, when)

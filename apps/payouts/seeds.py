@@ -15,11 +15,6 @@ from apps.kernel.seeding import backdated, days_ago
 from apps.payouts import services
 from apps.payouts.models import ExchangeRate, PayoutBatch, PayoutItem, WithdrawalRequest
 
-BATCH_FIELDS = (
-    (PayoutBatch, "created_at", "updated_at", "submitted_at", "approved_at", "completed_at"),
-    (PayoutItem, "created_at", "updated_at", "paid_at"),
-    (WithdrawalRequest, "created_at", "updated_at", "decided_at", "paid_at"),
-)
 # currency -> [(days ago, rate)]: BDT per unit, a plausible drift
 RATES = {
     "USD": [(60, "121.50"), (45, "121.90"), (30, "122.30"), (14, "122.80"), (3, "123.10")],
@@ -67,7 +62,7 @@ def _batch(name, items, finance, admin, *, upto, age, txn=""):
     """Create a batch and take it as far as `upto` (draft|submitted|approved|paid|cancelled)."""
     if PayoutBatch.objects.filter(name=name).exists():
         return 0
-    with backdated(days_ago(age), *BATCH_FIELDS):
+    with backdated(days_ago(age)):
         batch = services.create_batch(finance, name, services.validate_items(items))
         if upto in ("submitted", "approved", "paid", "cancelled"):
             services.submit_batch(finance, batch.pk)
@@ -105,7 +100,7 @@ def seed_payouts(actors: dict[str, uuid.UUID]) -> dict[str, int]:
             by_outcome[outcome] = existing
             continue
         customer = identity.get_actor(actors[key])
-        with backdated(days_ago(age), *BATCH_FIELDS):
+        with backdated(days_ago(age)):
             wd = services.request_withdrawal(customer, Money.of(amount), method, holder, ref)
             by_outcome[outcome] = wd
             if outcome == "rejected":
@@ -119,14 +114,14 @@ def seed_payouts(actors: dict[str, uuid.UUID]) -> dict[str, int]:
         by_outcome["approved"].status == "requested"
         and not PayoutBatch.objects.filter(name="Withdrawals: next run").exists()
     ):
-        with backdated(days_ago(4), *BATCH_FIELDS):
+        with backdated(days_ago(4)):
             services.approve_withdrawal(
                 finance, by_outcome["approved"].pk, batch_name="Withdrawals: next run"
             )
             made["batches"] += 1
     if not PayoutBatch.objects.filter(name="Withdrawals: settled").exists():
         paid, failed = by_outcome["paid"], by_outcome["failed"]
-        with backdated(days_ago(17), *BATCH_FIELDS):
+        with backdated(days_ago(17)):
             services.approve_withdrawal(finance, paid.pk, batch_name="Withdrawals: settled")
             batch = PayoutBatch.objects.get(name="Withdrawals: settled")
             services.approve_withdrawal(finance, failed.pk, batch_id=batch.pk)

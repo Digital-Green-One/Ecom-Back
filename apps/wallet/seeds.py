@@ -51,7 +51,7 @@ def seed_wallet(actors: dict[str, uuid.UUID]) -> dict[str, int]:
             continue
         customer = identity.get_actor(actors[key])
         when = days_ago(age)
-        with backdated(when, (TopUpRequest, "created_at", "updated_at")):
+        with backdated(when):
             row = services.submit_topup(
                 customer,
                 Money.of(amount),
@@ -60,16 +60,14 @@ def seed_wallet(actors: dict[str, uuid.UUID]) -> dict[str, int]:
                 proof_url=SLIP.format(key=reference.lower()),
                 note=note,
             )
-        if outcome == "cancelled":
-            services.cancel_topup(customer, row.pk)
-        elif outcome != "pending":
-            decided = days_ago(max(age - 1, 0), hour=15)
-            with backdated(decided, (TopUpRequest, "updated_at")):
-                if outcome == "approved":
+        if outcome != "pending":
+            with backdated(days_ago(max(age - 1, 0), hour=15)):
+                if outcome == "cancelled":
+                    services.cancel_topup(customer, row.pk)
+                elif outcome == "approved":
                     services.approve_topup(staff, row.pk, None, note="Verified against statement")
                 else:
                     services.reject_topup(staff, row.pk, REJECT_REASON[reference])
-            TopUpRequest.objects.filter(pk=row.pk).update(decided_at=decided, updated_at=decided)
         made["topups"] += 1
 
     for key, kind, amount, idem, reason, age in ADJUSTMENTS:
