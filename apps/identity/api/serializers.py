@@ -75,6 +75,70 @@ class MeSerializer(serializers.Serializer):
     roles = serializers.ListField(child=serializers.CharField())
     store_ids = serializers.ListField(child=serializers.UUIDField())
     locale = serializers.CharField()
+    name = serializers.CharField(allow_blank=True)
+    email_verified = serializers.BooleanField()
+
+
+class ProfileUpdateSerializer(serializers.Serializer):
+    """PATCH /me: only the fields sent change. The mobile number is the login id (not editable)."""
+
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    email = serializers.EmailField(
+        max_length=254, required=False, allow_null=True, allow_blank=True
+    )
+    locale = serializers.ChoiceField(choices=["en", "bn"], required=False)
+
+
+def _checked_password(value: str) -> str:
+    try:
+        validate_password(value)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(list(exc.messages)) from None
+    return value
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+
+    def validate_new_password(self, value: str) -> str:
+        return _checked_password(value)
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class AcceptedSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
+class TokenSerializer(serializers.Serializer):
+    # Tokens are `secrets.token_urlsafe(32)`: printable ASCII only.
+    token = serializers.RegexField(r"\A[\x21-\x7e]+\Z", max_length=128)
+
+
+class ResetPasswordSerializer(TokenSerializer):
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+
+    def validate_new_password(self, value: str) -> str:
+        return _checked_password(value)
+
+
+PHONE_RE = r"^\+?[0-9]{7,15}$"
+
+
+class AddressSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    label = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    recipient_name = serializers.CharField(max_length=120)
+    phone = serializers.RegexField(PHONE_RE, max_length=20)
+    line1 = serializers.CharField(max_length=200)
+    line2 = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    city = serializers.CharField(max_length=80)
+    district = serializers.CharField(max_length=80)
+    postal_code = serializers.CharField(max_length=12, required=False, allow_blank=True)
+    is_default = serializers.BooleanField(required=False)
 
 
 class AdminUserSerializer(serializers.Serializer):

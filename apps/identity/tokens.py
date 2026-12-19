@@ -59,11 +59,13 @@ def issue_tokens(
     """
     access = AccessToken.for_user(user)
     access["roles"] = sorted(contracts.get_actor(user.id).roles)  # informational, never trusted
+    family = family_id or uuid4()
+    access["fam"] = str(family)  # lets "change password" keep the caller's own session alive
     raw = secrets.token_urlsafe(32)
     now = timezone.now()
     RefreshToken.objects.create(
         user=user,
-        family_id=family_id or uuid4(),
+        family_id=family,
         token_hash=RefreshToken.hash(raw),
         expires_at=now + REFRESH_LIFETIME,
         family_started_at=family_started_at or now,
@@ -82,11 +84,13 @@ def revoke_family(family_id: UUID) -> None:
     )
 
 
-def revoke_all_for_user(user_id: UUID) -> int:
-    """End every still-live refresh token of the user (all sessions); returns rows updated."""
-    return RefreshToken.objects.filter(user_id=user_id, revoked_at__isnull=True).update(
-        revoked_at=timezone.now()
-    )
+def revoke_all_for_user(user_id: UUID, except_family: UUID | None = None) -> int:
+    """End every still-live refresh token of the user (all sessions, bar `except_family`);
+    returns rows updated."""
+    qs = RefreshToken.objects.filter(user_id=user_id, revoked_at__isnull=True)
+    if except_family is not None:
+        qs = qs.exclude(family_id=except_family)
+    return qs.update(revoked_at=timezone.now())
 
 
 def _find(token_hash: str) -> RefreshToken | None:

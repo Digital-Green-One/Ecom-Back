@@ -11,11 +11,12 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import contracts as audit
-from apps.identity import selectors, tokens
+from apps.identity import credentials, selectors, tokens
 from apps.identity.models import LoginEvent, Role, StaffScope, User
 from apps.identity.phone import normalize_mobile
 from apps.kernel.context import get_context
 from apps.kernel.errors import ApiError
+from apps.kernel.outbox import publish_event
 
 
 class MobileAlreadyRegistered(ApiError):
@@ -68,6 +69,8 @@ def register_customer(mobile: str, password: str, email: str | None = None) -> U
             str(user.id),
             after={"id": str(user.id), "mobile": user.mobile, "kind": user.kind},
         )
+        if user.email:
+            request_email_verification(user)
     return user
 
 
@@ -229,22 +232,30 @@ def logout(raw_refresh: str) -> None:
         tokens.revoke_family(family_id)
 
 
-def change_password(user: User, new_password: str) -> None:
-    """Set a new password and end every session of the user, atomically.
+def change_password(user: User, new_password: str, keep_family: UUID | None = None) -> None:
+    """Set a new password and end every session of the user (except the `keep_family` one, if
+    given), atomically, then queue the "password changed" security email.
 
     Raises `django.core.exceptions.ValidationError` if Django's validators reject the password
-    (nothing is written). The audit row never contains the password or its hash.
+    (nothing is written). The audit row and the event never contain the password or its hash.
     """
     validate_password(new_password, user=user)
     with transaction.atomic():
         user.set_password(new_password)
         user.save(update_fields=["password", "updated_at"])
-        revoked = tokens.revoke_all_for_user(user.id)
+        revoked = tokens.revoke_all_for_user(user.id, except_family=keep_family)
         audit.record(
             "identity.password_changed",
             "user",
             str(user.id),
             after={"sessions_revoked": revoked},
+        )
+        publish_event(
+            "identity.password_changed",
+            1,
+            "user",
+            user.id,
+            {"user_id": str(user.id), "email": user.email or ""},
         )
 
 
@@ -351,3 +362,119 @@ def end_scope(user: User, scope_id: UUID) -> StaffScope:
             after={"user_id": str(user.id), "role": scope.role.name},
         )
     return scope
+
+
+# --- email verification, password reset, profile ----------------------------------------------
+
+
+def _publish(event_type: str, user: User, email: str, token: str) -> None:
+    publish_event(
+        event_type, 1, "user", user.id, {"user_id": str(user.id), "email": email, "token": token}
+    )
+
+
+def request_email_verification(user: User) -> bool:
+    """Email the user a verification link for their current address; False if there is nothing to
+    do (no email, already verified, or the hourly cap was hit)."""
+    if not user.email or user.email_verified_at is not None:
+        return False
+    with transaction.atomic():
+        raw = credentials.issue(
+            user, credentials.Purpose.VERIFY_EMAIL, credentials.VERIFY_TTL, email=user.email
+        )
+        if raw is None:
+            return False
+        _publish("identity.email_verification_requested", user, user.email, raw)
+    return True
+
+
+def verify_email(raw_token: str) -> User:
+    """Consume a verification link and mark the address verified (only if it is still the one the
+    link was sent to). Raises `INVALID_VERIFICATION_TOKEN` (400)."""
+    with transaction.atomic():
+        row = credentials.consume(raw_token, credentials.Purpose.VERIFY_EMAIL)
+        user = User.objects.select_for_update().get(pk=row.user_id)
+        if not user.email or user.email != row.email:
+            raise credentials.invalid_token(credentials.Purpose.VERIFY_EMAIL)
+        if user.email_verified_at is None:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=["email_verified_at", "updated_at"])
+            audit.record("identity.email_verified", "user", str(user.id), after={})
+    return user
+
+
+def request_password_reset(email: str) -> None:
+    """Email a reset link if an active account has this address. Always silent: the caller cannot
+    tell whether the address exists (the response is identical)."""
+    cleaned = (email or "").strip().lower()
+    user = (
+        User.objects.filter(email=cleaned, status=User.Status.ACTIVE).first() if cleaned else None
+    )
+    if user is None:
+        return
+    with transaction.atomic():
+        raw = credentials.issue(user, credentials.Purpose.RESET_PASSWORD, credentials.RESET_TTL)
+        if raw is not None:
+            _publish("identity.password_reset_requested", user, cleaned, raw)
+
+
+def reset_password(raw_token: str, new_password: str) -> None:
+    """Set a new password from a reset link: single use, ends every session, queues the
+    "password changed" email. Raises `INVALID_RESET_TOKEN` (400) / `ValidationError`."""
+    with transaction.atomic():
+        row = credentials.consume(raw_token, credentials.Purpose.RESET_PASSWORD)
+        user = User.objects.select_for_update().get(pk=row.user_id)
+        change_password(user, new_password)  # a rejected password rolls the consumption back
+        credentials.retire_all(user, credentials.Purpose.RESET_PASSWORD)
+        if user.email and user.email_verified_at is None:  # they just proved they own the inbox
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=["email_verified_at", "updated_at"])
+
+
+def change_own_password(
+    user: User, current_password: str, new_password: str, keep_family: UUID | None
+) -> None:
+    """Customer-initiated change: needs the current password; other sessions are ended, the
+    caller's (`keep_family`) survives. Raises `INVALID_CURRENT_PASSWORD` (400)."""
+    if not user.check_password(current_password):
+        raise ApiError("INVALID_CURRENT_PASSWORD", 400, "The current password is incorrect.")
+    change_password(user, new_password, keep_family=keep_family)
+
+
+_UNSET = object()
+
+
+def update_profile(user: User, name=_UNSET, email=_UNSET, locale=_UNSET) -> User:
+    """Update the editable profile fields (mobile is the login id and cannot change here).
+
+    A changed email clears its verification, sends a new link and must not clash with another
+    account (`EMAIL_ALREADY_REGISTERED`, 409).
+    """
+    with transaction.atomic():
+        before = {"name": user.name, "email": user.email, "locale": user.locale}
+        if name is not _UNSET:
+            user.name = name.strip()
+        if locale is not _UNSET:
+            user.locale = locale
+        new_email = before["email"]
+        if email is not _UNSET:
+            new_email = (email or "").strip().lower() or None
+        email_changed = new_email != before["email"]
+        if email_changed:
+            if new_email and User.objects.filter(email=new_email).exclude(pk=user.pk).exists():
+                raise EmailAlreadyRegistered
+            user.email = new_email
+            user.email_verified_at = None
+        try:
+            with transaction.atomic():
+                user.save()
+        except IntegrityError:
+            raise EmailAlreadyRegistered from None
+        changed = [k for k, v in before.items() if getattr(user, k) != v]
+        if changed:
+            audit.record(
+                "identity.profile_updated", "user", str(user.id), after={"fields": changed}
+            )
+        if email_changed and user.email:
+            request_email_verification(user)
+    return user

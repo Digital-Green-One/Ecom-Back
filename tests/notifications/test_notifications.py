@@ -150,7 +150,7 @@ def test_events_enqueue_once_for_account_email():
         )
     relay_pending()
     relay_pending()
-    rows = Notification.objects.filter(user_id=u.id)
+    rows = Notification.objects.filter(user_id=u.id).exclude(template="email_verify")
     assert sorted(r.template for r in rows) == ["order_placed", "payment_received"]
     assert all(r.to_email == u.email for r in rows) and "N9" in rows[0].subject
 

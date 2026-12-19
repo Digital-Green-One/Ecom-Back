@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from apps.cart.contracts import CartOwner
+from apps.identity import contracts as identity
 from apps.kernel.api.concurrency import etag, require_if_match
 from apps.kernel.api.idempotency import IdempotentMixin
 from apps.kernel.api.pagination import DefaultCursorPagination
@@ -28,7 +29,7 @@ CODES = {
     400: "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED, PAYMENT_METHOD_UNSUPPORTED",
     401: "UNAUTHENTICATED",
     403: "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE",
-    404: "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND",
+    404: "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, ADDRESS_NOT_FOUND",
     409: "EMPTY_CART, ITEM_UNAVAILABLE, STOCK_UNAVAILABLE (with `shortages`), "
     "INVALID_ORDER_TRANSITION, RESERVATION_EXPIRED, IDEMPOTENCY_KEY_REUSED, REVIEW_ALREADY_EXISTS",
     412: "VERSION_CONFLICT",
@@ -97,6 +98,22 @@ class CheckoutView(IdempotentMixin, GenericAPIView):
         owner = self._owner(request)
         if owner.user_id is None and not owner.guest_token:
             raise ApiError("EMPTY_CART", 409, "The cart is empty.")
+        address_id = values.pop("address_id", None)
+        if address_id is not None:  # snapshot the saved address; explicitly sent fields win
+            saved = identity.get_address(owner.user_id, address_id) if owner.user_id else None
+            if saved is None:
+                raise ApiError("ADDRESS_NOT_FOUND", 404, "Address not found.")
+            for field, value in {
+                "customer_name": saved.recipient_name,
+                "phone": saved.phone,
+                "ship_line1": saved.line1,
+                "ship_line2": saved.line2,
+                "ship_city": saved.city,
+                "ship_district": saved.district,
+                "ship_postal_code": saved.postal_code,
+            }.items():
+                if field not in request.data:  # the serializer defaults hide absence
+                    values[field] = value
         order = checkout.place_order(
             owner,
             checkout.CheckoutRequest(

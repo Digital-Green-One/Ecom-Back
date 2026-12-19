@@ -3,6 +3,7 @@ import hashlib
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.identity.phone import normalize_mobile
@@ -62,6 +63,10 @@ class User(BaseModel, AbstractBaseUser, PermissionsMixin):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
     kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.CUSTOMER)
     locale = models.CharField(max_length=8, default="en")
+    name = models.CharField(max_length=120, blank=True, default="")
+    # Set when the customer proves control of `email` (verification link or password-reset link);
+    # cleared whenever the email changes.
+    email_verified_at = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "mobile"
     REQUIRED_FIELDS: list[str] = []
@@ -160,3 +165,60 @@ class RefreshToken(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.user_id} family={self.family_id}"
+
+
+class OneTimeToken(BaseModel):
+    """A single-use emailed link token (email verification or password reset).
+
+    Only the sha256 of the raw token is stored; the raw value exists in the email only. A token is
+    dead once `used_at` is set (consumed, or superseded by a newer token of the same purpose) or
+    `expires_at` has passed. For `verify_email` the `email` the link was sent to is recorded, so a
+    link cannot verify an address the user has since changed away from.
+    """
+
+    class Purpose(models.TextChoices):
+        VERIFY_EMAIL = "verify_email"
+        RESET_PASSWORD = "reset_password"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    purpose = models.CharField(max_length=24, choices=Purpose.choices)
+    token_hash = models.CharField(max_length=64, unique=True)  # hex sha256
+    email = models.EmailField(blank=True, default="")
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "purpose", "created_at"], name="identity_ott_idx")]
+
+    @staticmethod
+    def hash(raw: str) -> str:
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def __str__(self) -> str:
+        return f"{self.purpose} {self.user_id}"
+
+
+class Address(BaseModel):
+    """A customer's saved delivery address. Orders copy it (snapshot); they never reference it."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses")
+    label = models.CharField(max_length=40, blank=True, default="")
+    recipient_name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20)
+    line1 = models.CharField(max_length=200)
+    line2 = models.CharField(max_length=200, blank=True, default="")
+    city = models.CharField(max_length=80)
+    district = models.CharField(max_length=80)
+    postal_code = models.CharField(max_length=12, blank=True, default="")
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-is_default", "-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"], condition=Q(is_default=True), name="identity_address_one_default"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} {self.label or self.line1}"

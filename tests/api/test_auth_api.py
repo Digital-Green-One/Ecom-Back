@@ -349,6 +349,8 @@ def test_me_for_customer(api, user):
         "roles": ["customer"],
         "store_ids": [],
         "locale": "en",
+        "name": "",
+        "email_verified": False,
     }
 
 

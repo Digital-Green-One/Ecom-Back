@@ -66,3 +66,40 @@ class RefreshTokenThrottle(SimpleRateThrottle):
         # surrogatepass: a lone surrogate must still get its own bucket, not a 500.
         digest = hashlib.sha256(raw.encode("utf-8", "surrogatepass")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class ResetEmailThrottle(SimpleRateThrottle):
+    """Scope `auth_reset_email` (5/hour), keyed on the sha256 of the submitted email: one inbox
+    cannot be mail-bombed from many addresses. Applies to every email alike, so the 429 says
+    nothing about whether an account exists."""
+
+    scope = "auth_reset_email"
+
+    def get_cache_key(self, request, view):
+        raw = request.data.get("email") if hasattr(request.data, "get") else None
+        if not isinstance(raw, str) or not raw.strip():
+            return None  # the serializer answers 400; the IP bucket still applies
+        digest = hashlib.sha256(raw.strip().lower().encode("utf-8", "surrogatepass")).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class UserHourThrottle(SimpleRateThrottle):
+    """Per authenticated user. Subclasses set `scope`."""
+
+    def get_cache_key(self, request, view):
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": str(user.pk)}
+
+
+class PasswordChangeThrottle(UserHourThrottle):
+    """Scope `me_password` (10/hour): limits current-password guessing with a stolen token."""
+
+    scope = "me_password"
+
+
+class VerifyResendThrottle(UserHourThrottle):
+    """Scope `me_verify_resend` (5/hour): resending the verification email."""
+
+    scope = "me_verify_resend"

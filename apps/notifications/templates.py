@@ -21,7 +21,17 @@ TEMPLATES = {
     "password_reset": (
         "Reset your password",
         "Use this link to reset your password: {link}\n"
-        "If you did not ask for it, ignore this email.",
+        "It works once and expires in 30 minutes. If you did not ask for it, ignore this email.",
+    ),
+    "email_verify": (
+        "Confirm your email address",
+        "Confirm your email address with this link: {link}\n"
+        "It works once and expires in 24 hours. If you did not create an account, ignore this.",
+    ),
+    "password_changed": (
+        "Your password was changed",
+        "The password on your account was just changed and every other device was signed out.\n"
+        "If this was not you, reset your password right away: {link}",
     ),
 }
 CATEGORY = {
@@ -31,6 +41,8 @@ CATEGORY = {
     "order_cancelled": "order",
     "payment_received": "payment",
     "password_reset": "security",
+    "email_verify": "security",
+    "password_changed": "security",
 }
 
 

@@ -7,13 +7,17 @@ PHONE_RE = r"^\+?[0-9]{7,15}$"
 
 
 class CheckoutSerializer(serializers.Serializer):
-    customer_name = serializers.CharField(max_length=120)
-    phone = serializers.RegexField(PHONE_RE, max_length=20)
+    """Delivery contact: either a saved `address_id` (signed-in customers; name, phone and the
+    ship_* fields are copied from it unless sent) or the inline fields below."""
+
+    address_id = serializers.UUIDField(required=False)
+    customer_name = serializers.CharField(max_length=120, required=False)
+    phone = serializers.RegexField(PHONE_RE, max_length=20, required=False)
     email = serializers.EmailField(required=False, allow_blank=True, default="")
-    ship_line1 = serializers.CharField(max_length=200)
+    ship_line1 = serializers.CharField(max_length=200, required=False)
     ship_line2 = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
-    ship_city = serializers.CharField(max_length=80)
-    ship_district = serializers.CharField(max_length=80)
+    ship_city = serializers.CharField(max_length=80, required=False)
+    ship_district = serializers.CharField(max_length=80, required=False)
     ship_postal_code = serializers.CharField(
         max_length=12, required=False, allow_blank=True, default=""
     )
@@ -23,6 +27,17 @@ class CheckoutSerializer(serializers.Serializer):
     use_wallet = serializers.DecimalField(
         max_digits=12, decimal_places=2, min_value=0, required=False, allow_null=True, default=None
     )
+
+    REQUIRED_INLINE = ("customer_name", "phone", "ship_line1", "ship_city", "ship_district")
+
+    def validate(self, attrs):
+        if "address_id" not in attrs:
+            missing = {
+                f: ["This field is required."] for f in self.REQUIRED_INLINE if f not in attrs
+            }
+            if missing:
+                raise serializers.ValidationError(missing)
+        return attrs
 
 
 class OrderLineSerializer(serializers.Serializer):

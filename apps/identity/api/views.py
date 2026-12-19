@@ -1,18 +1,25 @@
+from uuid import UUID
+
+from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.identity import services
+from apps.identity import addresses, services
 from apps.identity.api import serializers
 from apps.identity.api.authentication import ActorAuthentication
 from apps.identity.api.throttles import (
     AuthIpThrottle,
     AuthThrottle,
     LogoutIpThrottle,
+    PasswordChangeThrottle,
     RefreshIpThrottle,
     RefreshTokenThrottle,
+    ResetEmailThrottle,
+    VerifyResendThrottle,
 )
 
 PROBLEM = OpenApiResponse(response={"$ref": "#/components/schemas/Problem"})
@@ -128,6 +135,86 @@ class LogoutView(_AuthEndpoint):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+ACCEPTED = {"detail": "If the address is registered, an email is on its way."}
+
+
+class ForgotPasswordView(_AuthEndpoint):
+    throttle_classes = [AuthThrottle, ResetEmailThrottle]
+
+    @extend_schema(
+        operation_id="auth_password_forgot",
+        summary="Email a password-reset link (always 202; never reveals whether the email exists)",
+        request=serializers.ForgotPasswordSerializer,
+        responses={
+            202: serializers.AcceptedSerializer,
+            400: problem("VALIDATION_ERROR"),
+            429: problem("THROTTLED"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.request_password_reset(serializer.validated_data["email"])
+        return Response(ACCEPTED, status=status.HTTP_202_ACCEPTED)
+
+
+class ResetPasswordView(_AuthEndpoint):
+    @extend_schema(
+        operation_id="auth_password_reset",
+        summary="Set a new password from an emailed link (single use; ends all sessions)",
+        request=serializers.ResetPasswordSerializer,
+        responses={
+            204: OpenApiResponse(description="Password changed; sign in with the new one."),
+            400: problem("VALIDATION_ERROR or INVALID_RESET_TOKEN"),
+            429: problem("THROTTLED"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            services.reset_password(
+                serializer.validated_data["token"], serializer.validated_data["new_password"]
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)}) from None
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class VerifyEmailView(_AuthEndpoint):
+    @extend_schema(
+        operation_id="auth_email_verify",
+        summary="Confirm an email address from an emailed link (single use)",
+        request=serializers.TokenSerializer,
+        responses={
+            204: OpenApiResponse(description="Email verified (also when already verified)."),
+            400: problem("VALIDATION_ERROR or INVALID_VERIFICATION_TOKEN"),
+            429: problem("THROTTLED"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.TokenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.verify_email(serializer.validated_data["token"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _me_body(user, actor) -> dict:
+    return serializers.MeSerializer(
+        {
+            "id": user.id,
+            "mobile": user.mobile,
+            "email": user.email,
+            "kind": user.kind,
+            "roles": sorted(actor.roles),
+            "store_ids": sorted(actor.store_ids, key=str),
+            "locale": user.locale,
+            "name": user.name,
+            "email_verified": user.email_verified_at is not None,
+        }
+    ).data
+
+
 class MeView(APIView):
     authentication_classes = [ActorAuthentication]
     permission_classes = [IsAuthenticated]
@@ -138,14 +225,150 @@ class MeView(APIView):
         responses={200: serializers.MeSerializer, 401: problem("UNAUTHENTICATED")},
     )
     def get(self, request):
-        user, actor = request.user, request.actor
-        body = {
-            "id": user.id,
-            "mobile": user.mobile,
-            "email": user.email,
-            "kind": user.kind,
-            "roles": sorted(actor.roles),
-            "store_ids": sorted(actor.store_ids, key=str),
-            "locale": user.locale,
-        }
-        return Response(serializers.MeSerializer(body).data)
+        return Response(_me_body(request.user, request.actor))
+
+    @extend_schema(
+        operation_id="me_update",
+        summary="Edit your profile (name, email, locale). A new email must be re-verified.",
+        request=serializers.ProfileUpdateSerializer,
+        responses={
+            200: serializers.MeSerializer,
+            400: problem("VALIDATION_ERROR"),
+            401: problem("UNAUTHENTICATED"),
+            409: problem("EMAIL_ALREADY_REGISTERED"),
+        },
+    )
+    def patch(self, request):
+        serializer = serializers.ProfileUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = services.update_profile(request.user, **serializer.validated_data)
+        return Response(_me_body(user, request.actor))
+
+
+class MePasswordView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeThrottle]
+
+    @extend_schema(
+        operation_id="me_password_change",
+        summary="Change your password; every other session is signed out",
+        request=serializers.PasswordChangeSerializer,
+        responses={
+            204: OpenApiResponse(description="Password changed."),
+            400: problem("VALIDATION_ERROR or INVALID_CURRENT_PASSWORD"),
+            401: problem("UNAUTHENTICATED"),
+            429: problem("THROTTLED"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.PasswordChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        family = None
+        try:
+            family = UUID(str(request.auth["fam"]))
+        except (KeyError, ValueError, TypeError):
+            pass  # token issued before session tracking: every session ends, this one included
+        try:
+            services.change_own_password(
+                request.user,
+                serializer.validated_data["current_password"],
+                serializer.validated_data["new_password"],
+                keep_family=family,
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)}) from None
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeEmailVerificationView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [VerifyResendThrottle]
+
+    @extend_schema(
+        operation_id="me_email_verification_send",
+        summary="(Re)send the verification email for your current address",
+        request=None,
+        responses={
+            202: serializers.AcceptedSerializer,
+            401: problem("UNAUTHENTICATED"),
+            429: problem("THROTTLED"),
+        },
+    )
+    def post(self, request):
+        services.request_email_verification(request.user)
+        return Response(
+            {"detail": "If your email needs verifying, a link is on its way."},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class MeAddressesView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="me_addresses_list",
+        summary="Your saved addresses (default first)",
+        responses={
+            200: serializers.AddressSerializer(many=True),
+            401: problem("UNAUTHENTICATED"),
+        },
+    )
+    def get(self, request):
+        return Response(
+            serializers.AddressSerializer(addresses.list_for(request.user), many=True).data
+        )
+
+    @extend_schema(
+        operation_id="me_addresses_create",
+        summary="Save an address (the first one becomes the default; at most 10)",
+        request=serializers.AddressSerializer,
+        responses={
+            201: serializers.AddressSerializer,
+            400: problem("VALIDATION_ERROR"),
+            401: problem("UNAUTHENTICATED"),
+            409: problem("ADDRESS_LIMIT_REACHED"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.AddressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        address = addresses.create(request.user, serializer.validated_data)
+        return Response(serializers.AddressSerializer(address).data, status=status.HTTP_201_CREATED)
+
+
+class MeAddressView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="me_addresses_update",
+        summary="Edit a saved address; is_default=true makes it the default",
+        request=serializers.AddressSerializer(partial=True),
+        responses={
+            200: serializers.AddressSerializer,
+            400: problem("VALIDATION_ERROR"),
+            401: problem("UNAUTHENTICATED"),
+            404: problem("ADDRESS_NOT_FOUND"),
+        },
+    )
+    def patch(self, request, pk):
+        serializer = serializers.AddressSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        address = addresses.update(request.user, pk, serializer.validated_data)
+        return Response(serializers.AddressSerializer(address).data)
+
+    @extend_schema(
+        operation_id="me_addresses_delete",
+        summary="Delete a saved address (the newest remaining one becomes the default)",
+        responses={
+            204: OpenApiResponse(description="Deleted."),
+            401: problem("UNAUTHENTICATED"),
+            404: problem("ADDRESS_NOT_FOUND"),
+        },
+    )
+    def delete(self, request, pk):
+        addresses.delete(request.user, pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)

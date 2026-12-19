@@ -1,11 +1,33 @@
 """Public surface of the identity module. Other modules import only from here."""
 
+from dataclasses import dataclass
 from uuid import UUID
 
-from apps.identity import selectors, services
+from apps.identity import addresses, selectors, services
 from apps.kernel.actor import Actor
 
-__all__ = ["change_password", "get_actor", "get_email", "suspend_user"]
+__all__ = [
+    "AddressInfo",
+    "change_password",
+    "get_actor",
+    "get_address",
+    "get_email",
+    "suspend_user",
+]
+
+
+@dataclass(frozen=True)
+class AddressInfo:
+    """A saved address, as checkout snapshots it onto an order."""
+
+    id: UUID
+    recipient_name: str
+    phone: str
+    line1: str
+    line2: str
+    city: str
+    district: str
+    postal_code: str
 
 
 def get_actor(user_id: UUID) -> Actor:
@@ -57,3 +79,20 @@ def import_customer(mobile: str, email: str | None = None) -> tuple[UUID, bool]:
     """One-time import: `(user_id, created)`; no usable password. `ValueError` for a bad mobile."""
     user, created = services.import_customer(mobile, email)
     return user.id, created
+
+
+def get_address(user_id: UUID, address_id: UUID) -> AddressInfo | None:
+    """The user's own saved address, or None if it does not exist or belongs to someone else."""
+    a = addresses.get_for(user_id, address_id)
+    if a is None:
+        return None
+    return AddressInfo(
+        id=a.id,
+        recipient_name=a.recipient_name,
+        phone=a.phone,
+        line1=a.line1,
+        line2=a.line2,
+        city=a.city,
+        district=a.district,
+        postal_code=a.postal_code,
+    )
