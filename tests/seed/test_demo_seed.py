@@ -250,6 +250,17 @@ def test_full_demo_seed_is_complete_idempotent_and_consistent(
     trial = accounting.trial_balance(date.today())
     assert trial["total_debit"] == trial["total_credit"] > 0
 
+    # accounting model: fiscal years and rules exist, sales are split into net and output VAT
+    from apps.accounting import tax
+    from apps.accounting.models import FiscalYear, PostingRule, TaxCode
+
+    assert FiscalYear.objects.exists() and TaxCode.objects.filter(code="VAT15").exists()
+    assert PostingRule.objects.filter(active=True).exists()
+    vat = tax.vat_return(date(2000, 1, 1), date.today())
+    assert vat["output_vat"] > 0 and vat["input_vat"] > 0
+    assert vat["net_payable"] == vat["output_vat"] - vat["input_vat"]
+    assert accounting.account_balance("2200") > 0
+
     # stock: levels are sane, reconcile with the ledger, and no sale/return has the wrong sign
     assert not StockLevel.objects.filter(on_hand__lt=0).exists()
     assert not StockLevel.objects.filter(reserved__lt=0).exists()

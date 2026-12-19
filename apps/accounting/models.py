@@ -240,3 +240,56 @@ class AccountingPeriod(VersionedModel):
             models.CheckConstraint(condition=Q(start_date__lte=F("end_date")), name="period_dates"),
         ]
         indexes = [models.Index(fields=["start_date", "end_date"], name="period_range_idx")]
+
+
+class PostingRule(BaseModel):
+    """How one kind of event is journalled. Rules are versioned: an edit adds a new row (the old
+    version stays for history, inactive) that applies to new events only. Among the active rules of
+    an event type the lowest `priority` whose conditions all match the payload wins; a rule with no
+    conditions is the default."""
+
+    rule_key = models.CharField(max_length=80)
+    version = models.PositiveIntegerField(default=1)
+    event_type = models.CharField(max_length=60)
+    priority = models.PositiveIntegerField(default=100)
+    conditions = models.JSONField(default=dict, blank=True)  # {payload key: expected value}
+    description = models.CharField(max_length=255, blank=True, default="")
+    memo_template = models.CharField(max_length=255, blank=True, default="")
+    active = models.BooleanField(default=True)
+    actor_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["event_type", "priority", "rule_key", "-version"]
+        constraints = [
+            models.UniqueConstraint(fields=["rule_key", "version"], name="posting_rule_ver_uniq"),
+            models.UniqueConstraint(
+                fields=["rule_key"], condition=Q(active=True), name="posting_rule_one_active"
+            ),
+        ]
+        indexes = [models.Index(fields=["event_type", "active"], name="posting_rule_event_idx")]
+
+
+class PostingRuleLine(BaseModel):
+    rule = models.ForeignKey(PostingRule, on_delete=models.CASCADE, related_name="lines")
+    position = models.PositiveSmallIntegerField(default=0)
+    side = models.CharField(max_length=6)  # debit | credit
+    account_role = models.CharField(max_length=40, blank=True, default="")
+    account = models.ForeignKey(
+        Account, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    amount_source = models.CharField(max_length=30)  # from the allowlist in rules.py
+    tax_kind = models.CharField(max_length=6, blank=True, default="")  # tag the line with the
+    tax_amount_source = models.CharField(max_length=30, blank=True, default="")  # active tax code
+
+    class Meta:
+        ordering = ["position", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(side__in=["debit", "credit"]), name="rule_line_side"
+            ),
+            models.CheckConstraint(
+                condition=(Q(account_role="") & Q(account__isnull=False))
+                | (~Q(account_role="") & Q(account__isnull=True)),
+                name="rule_line_role_xor_account",
+            ),
+        ]

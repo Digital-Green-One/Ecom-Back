@@ -15,6 +15,7 @@ from apps.accounting.models import (
     JournalEntry,
     JournalLine,
     PayrollRun,
+    PostingRule,
     Purchase,
     TaxCode,
     Vendor,
@@ -164,3 +165,21 @@ def tax_codes():
 
 def tax_code(tax_code_id):
     return TaxCode.objects.filter(pk=tax_code_id).first()
+
+
+def posting_rules(*, history: bool = False, event_type: str | None = None):
+    qs = PostingRule.objects.prefetch_related("lines")
+    if not history:
+        qs = qs.filter(active=True)
+    return qs.filter(event_type=event_type) if event_type else qs
+
+
+def rule_versions(rule_key: str):
+    """Every version of one rule, newest first."""
+    return (
+        PostingRule.objects.prefetch_related("lines").filter(rule_key=rule_key).order_by("-version")
+    )
+
+
+def posting_rule(rule_id):
+    return PostingRule.objects.prefetch_related("lines").get(pk=rule_id)

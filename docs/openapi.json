@@ -1068,6 +1068,11 @@
         ],
         "type": "object"
       },
+      "BlankEnum": {
+        "enum": [
+          ""
+        ]
+      },
       "Brand": {
         "properties": {
           "created_at": {
@@ -9728,6 +9733,65 @@
         ],
         "type": "object"
       },
+      "PostingRule": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "conditions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RuleLine"
+            },
+            "type": "array"
+          },
+          "memo_template": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "rule_key": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "conditions",
+          "created_at",
+          "description",
+          "event_type",
+          "id",
+          "lines",
+          "memo_template",
+          "priority",
+          "rule_key",
+          "version"
+        ],
+        "type": "object"
+      },
       "Preference": {
         "properties": {
           "order_updates": {
@@ -9744,6 +9808,33 @@
           "order_updates",
           "payment_updates",
           "promotions"
+        ],
+        "type": "object"
+      },
+      "PreviewLine": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "account_name",
+          "credit",
+          "debit"
         ],
         "type": "object"
       },
@@ -10872,6 +10963,327 @@
         ],
         "type": "object"
       },
+      "RuleBodyRequest": {
+        "properties": {
+          "active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "conditions": {
+            "additionalProperties": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "Equality on allowlisted payload keys (payment_method, method, gateway, purpose, reason, channel).",
+            "type": "object"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RuleLineInRequest"
+            },
+            "type": "array"
+          },
+          "memo_template": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "priority": {
+            "default": 100,
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
+      "RuleCreateRequest": {
+        "properties": {
+          "active": {
+            "default": true,
+            "type": "boolean"
+          },
+          "conditions": {
+            "additionalProperties": {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "Equality on allowlisted payload keys (payment_method, method, gateway, purpose, reason, channel).",
+            "type": "object"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "event_type": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/RuleLineInRequest"
+            },
+            "type": "array"
+          },
+          "memo_template": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "priority": {
+            "default": 100,
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rule_key": {
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,79}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "lines",
+          "rule_key"
+        ],
+        "type": "object"
+      },
+      "RuleEvent": {
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "strict": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_type",
+          "sources",
+          "strict"
+        ],
+        "type": "object"
+      },
+      "RuleLine": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "account_role": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "amount_source": {
+            "description": "Allowlisted per event type.",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "side": {
+            "$ref": "#/components/schemas/WalletEntryKindEnum"
+          },
+          "tax_amount_source": {
+            "default": "",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "tax_kind": {
+            "default": "",
+            "description": "Tag the line with the active tax code of this kind.\n\n* `` - \n* `output` - output\n* `input` - input",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaxKindEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount_source",
+          "position",
+          "side"
+        ],
+        "type": "object"
+      },
+      "RuleLineInRequest": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "account_role": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "amount_source": {
+            "description": "Allowlisted per event type.",
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/WalletEntryKindEnum"
+          },
+          "tax_amount_source": {
+            "default": "",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "tax_kind": {
+            "default": "",
+            "description": "Tag the line with the active tax code of this kind.\n\n* `` - \n* `output` - output\n* `input` - input",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaxKindEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount_source",
+          "side"
+        ],
+        "type": "object"
+      },
+      "RulePreview": {
+        "properties": {
+          "event_type": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLine"
+            },
+            "type": "array"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "memo": {
+            "type": "string"
+          },
+          "rule_key": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rule_version": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "total_credit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "total_debit": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "lines",
+          "matched",
+          "memo",
+          "rule_key",
+          "rule_version",
+          "total_credit",
+          "total_debit"
+        ],
+        "type": "object"
+      },
+      "RulePreviewInRequest": {
+        "properties": {
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuleBodyRequest"
+              }
+            ],
+            "nullable": true
+          },
+          "event_type": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {},
+            "description": "A sample event payload, e.g. {grand_total, vat_total}.",
+            "type": "object"
+          },
+          "rule_key": {
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "RuleSchema": {
+        "properties": {
+          "condition_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/RuleEvent"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "condition_keys",
+          "events",
+          "roles"
+        ],
+        "type": "object"
+      },
       "SalaryRecord": {
         "properties": {
           "deductions": {
@@ -11600,7 +12012,7 @@
         "type": "object"
       },
       "TaxKindEnum": {
-        "description": "* `output` - output\n* `input` - input",
+        "description": "* `` - \n* `output` - output\n* `input` - input",
         "enum": [
           "output",
           "input"
@@ -13438,7 +13850,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -13468,7 +13880,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13478,7 +13890,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -13552,7 +13964,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -13582,7 +13994,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13592,7 +14004,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           },
           "412": {
             "content": {
@@ -13732,7 +14144,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -13762,7 +14174,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13772,7 +14184,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -13846,7 +14258,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -13876,7 +14288,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "412": {
             "content": {
@@ -13969,7 +14381,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -14100,7 +14512,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -14130,7 +14542,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14140,7 +14552,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14260,7 +14672,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -14290,7 +14702,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14300,7 +14712,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14403,7 +14815,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -14433,7 +14845,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14500,7 +14912,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14510,7 +14922,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14577,7 +14989,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14587,7 +14999,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14707,7 +15119,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -14737,7 +15149,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -14804,7 +15216,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14814,7 +15226,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           },
           "412": {
             "content": {
@@ -14891,7 +15303,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14901,7 +15313,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           },
           "412": {
             "content": {
@@ -14978,7 +15390,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14988,7 +15400,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           },
           "412": {
             "content": {
@@ -15007,6 +15419,452 @@
           }
         ],
         "summary": "Reopen a closed period (a locked one needs admin)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/posting-rules": {
+      "get": {
+        "operationId": "accounting_posting_rules_list",
+        "parameters": [
+          {
+            "description": "Only rules of this event type.",
+            "in": "query",
+            "name": "event_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Include superseded versions.",
+            "in": "query",
+            "name": "history",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PostingRule"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Posting rules by event (active versions; history=true for every version)",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_posting_rules_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCreateRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingRule"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a posting rule (version 1)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/posting-rules/preview": {
+      "post": {
+        "operationId": "accounting_posting_rules_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePreviewInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePreviewInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePreviewInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulePreview"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Dry run: the journal lines a sample payload would post (nothing is written)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/posting-rules/schema": {
+      "get": {
+        "operationId": "accounting_posting_rules_schema",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSchema"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Event types, amount sources, condition keys and roles a rule may use",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/posting-rules/{rule_key}": {
+      "get": {
+        "operationId": "accounting_posting_rules_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PostingRule"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Every version of one rule, newest first",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "put": {
+        "operationId": "accounting_posting_rules_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBodyRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBodyRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBodyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingRule"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a rule: saves a new version, effective for new events only",
         "tags": [
           "accounting"
         ]
@@ -15118,7 +15976,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15148,7 +16006,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -15158,7 +16016,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -15215,7 +16073,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15281,7 +16139,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15392,7 +16250,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15422,7 +16280,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           }
         },
         "security": [
@@ -15476,7 +16334,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15542,7 +16400,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15616,7 +16474,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15692,7 +16550,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15815,7 +16673,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15845,7 +16703,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [
@@ -15919,7 +16777,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -15949,7 +16807,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "412": {
             "content": {
@@ -16089,7 +16947,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT, INVALID_POSTING_RULE, POSTING_RULE_UNBALANCED, INVALID_PREVIEW_PAYLOAD"
           },
           "401": {
             "content": {
@@ -16119,7 +16977,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -16129,7 +16987,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED, TAX_CODE_EXISTS, POSTING_RULE_EXISTS, POSTING_RULE_MISSING"
           }
         },
         "security": [

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.accounting.api import report_views, views
+from apps.accounting.api import report_views, rule_views, views
 
 urlpatterns = [
     path("accounting/accounts", views.AccountsView.as_view(), name="acct-accounts"),
@@ -44,6 +44,22 @@ urlpatterns = [
     path("accounting/reports/vat-return", views.VatReturnView.as_view(), name="acct-vat"),
     path(
         "accounting/reports/vat-return.csv", views.VatReturnCsvView.as_view(), name="acct-vat-csv"
+    ),
+    path("accounting/posting-rules", rule_views.PostingRulesView.as_view(), name="acct-rules"),
+    path(
+        "accounting/posting-rules/schema",
+        rule_views.RuleSchemaView.as_view(),
+        name="acct-rules-schema",
+    ),
+    path(
+        "accounting/posting-rules/preview",
+        rule_views.RulePreviewView.as_view(),
+        name="acct-rules-preview",
+    ),
+    path(
+        "accounting/posting-rules/<str:rule_key>",
+        rule_views.PostingRuleDetailView.as_view(),
+        name="acct-rule",
     ),
     path("accounting/entries", views.EntriesView.as_view(), name="acct-entries"),
     path(
