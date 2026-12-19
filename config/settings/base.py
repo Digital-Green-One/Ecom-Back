@@ -270,6 +270,7 @@ SPECTACULAR_SETTINGS = {
             "returned",
         ],
         "HealthDbEnum": ["ok", "error"],
+        "ReviewStatusEnum": ["pending", "approved", "hidden"],
         "WalletEntryKindEnum": ["credit", "debit"],
         "TopUpStatusEnum": ["pending", "approved", "rejected", "cancelled"],
         "InquiryStatusEnum": ["new", "read", "resolved", "spam"],
