@@ -175,3 +175,25 @@ def categories_for_products(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[u
 
     rows = Product.objects.filter(pk__in=list(ids)).select_related("category")
     return {p.pk: (p.category_id, p.category.name) for p in rows}
+
+
+def search_variants(q: str, limit: int = 10) -> list[VariantSnapshot]:
+    """Staff search over non-archived products by name, product code, SKU or barcode (substring,
+    case-insensitive); variants ordered by product name then SKU, at most `limit` (capped at 50)."""
+    from django.db.models import Q
+
+    q = q.strip()
+    if not q:
+        return []
+    rows = (
+        ProductVariant.objects.select_related("product", "product__tax_rate")
+        .exclude(product__status="archived")
+        .filter(
+            Q(product__name__icontains=q)
+            | Q(product__product_code__icontains=q)
+            | Q(sku__icontains=q)
+            | Q(barcode__icontains=q)
+        )
+        .order_by("product__name", "sku")[: max(1, min(limit, 50))]
+    )
+    return [_snapshot(v) for v in rows]

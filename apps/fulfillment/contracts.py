@@ -63,3 +63,42 @@ def cod_outstanding() -> dict:
         "awaiting_remittance": collected - remitted,
         "awaiting_collection": amount - collected,
     }
+
+
+COD_AGE_BUCKETS = (
+    ("0-7 days", 0, 7),
+    ("8-14 days", 8, 14),
+    ("15-30 days", 15, 30),
+    ("31+ days", 31, None),
+)
+
+
+def cod_aging(today) -> list[dict]:
+    """Live COD shipments (not cancelled/failed/returned) with cash still open, by shipment age in
+    days at `today`: awaiting collection (cod - collected) and awaiting remittance (collected -
+    remitted). A bucket is `{"bucket", "shipments", "awaiting_collection",
+    "awaiting_remittance"}`."""
+    from apps.fulfillment.models import Shipment
+
+    zero = Decimal("0.00")
+    out = [
+        {"bucket": name, "shipments": 0, "awaiting_collection": zero, "awaiting_remittance": zero}
+        for name, _lo, _hi in COD_AGE_BUCKETS
+    ]
+    live = Shipment.objects.exclude(status__in=["cancelled", "failed", "returned"]).filter(
+        cod_amount__gt=0
+    )
+    for created, amount, collected, remitted in live.values_list(
+        "created_at", "cod_amount", "cod_collected", "cod_remitted"
+    ):
+        open_collect, open_remit = amount - collected, collected - remitted
+        if open_collect <= 0 and open_remit <= 0:
+            continue
+        age = max((today - created.date()).days, 0)
+        for slot, (_name, lo, hi) in zip(out, COD_AGE_BUCKETS, strict=True):
+            if age >= lo and (hi is None or age <= hi):
+                slot["shipments"] += 1
+                slot["awaiting_collection"] += max(open_collect, zero)
+                slot["awaiting_remittance"] += max(open_remit, zero)
+                break
+    return out

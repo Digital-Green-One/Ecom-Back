@@ -133,3 +133,88 @@ def orders_by_status(start, end) -> dict[str, int]:
         .annotate(n=Count("id"))
     )
     return {r["status"]: r["n"] for r in rows}
+
+
+def list_orders(status: str | None, start, end, limit: int = 20) -> list[dict]:
+    """Newest first. No name, phone, email or address: only ids, status, money and dates."""
+    from django.db.models import Count
+
+    from apps.ordering.models import Order
+
+    rows = Order.objects.filter(placed_at__date__gte=start, placed_at__date__lte=end)
+    if status:
+        rows = rows.filter(status=status)
+    rows = rows.annotate(lines_count=Count("lines")).order_by("-placed_at", "-id")[
+        : max(1, min(limit, 100))
+    ]
+    return [
+        {
+            "order_id": o.pk,
+            "number": o.number,
+            "status": o.status,
+            "payment_method": o.payment_method,
+            "payment_status": o.payment_status,
+            "grand_total": o.grand_total,
+            "lines": o.lines_count,
+            "placed_at": o.placed_at.date(),
+        }
+        for o in rows
+    ]
+
+
+def sales_by_store(start, end) -> list[dict]:
+    """Per store the stock was reserved from: distinct orders, units and line revenue of sales."""
+    from django.db.models import Count, Sum
+
+    from apps.ordering.models import OrderLine
+
+    rows = (
+        OrderLine.objects.filter(order__placed_at__date__gte=start, order__placed_at__date__lte=end)
+        .exclude(order__status__in=_NOT_SALES)
+        .values("store_id")
+        .annotate(
+            orders=Count("order_id", distinct=True), qty=Sum("qty"), revenue=Sum("line_total")
+        )
+        .order_by("-revenue", "store_id")
+    )
+    return [dict(r) for r in rows]
+
+
+def returns_summary(start, end) -> list[dict]:
+    """Per status in (returned, cancelled): orders and value placed in range, with the share of
+    all orders placed in range (0..1)."""
+    from django.db.models import Count, Sum
+
+    from apps.ordering.models import Order
+
+    in_range = Order.objects.filter(placed_at__date__gte=start, placed_at__date__lte=end)
+    total = in_range.count()
+    rows = (
+        in_range.filter(status__in=("returned", "cancelled"))
+        .values("status")
+        .annotate(n=Count("id"), value=Sum("grand_total"))
+        .order_by("status")
+    )
+    return [
+        {"status": r["status"], "orders": r["n"], "value": r["value"], "total_orders": total}
+        for r in rows
+    ]
+
+
+def top_customers(start, end, limit: int = 20) -> list[dict]:
+    """Registered customers by revenue (guests excluded). Aggregates only: the user id is the
+    sole identifier, no contact data."""
+    from django.db.models import Count, Sum
+
+    from apps.ordering.models import Order
+
+    rows = (
+        Order.objects.filter(
+            placed_at__date__gte=start, placed_at__date__lte=end, user_id__isnull=False
+        )
+        .exclude(status__in=_NOT_SALES)
+        .values("user_id")
+        .annotate(orders=Count("id"), revenue=Sum("grand_total"))
+        .order_by("-revenue", "user_id")[:limit]
+    )
+    return [dict(r) for r in rows]

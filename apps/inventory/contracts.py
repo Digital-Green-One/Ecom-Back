@@ -180,3 +180,31 @@ def stock_by_variant(
         rows = rows.filter(store_id__in=_ids(store_ids))
     rows = rows.values("variant_id").annotate(on_hand=Sum("on_hand"), reserved=Sum("reserved"))
     return {r["variant_id"]: (r["on_hand"], r["reserved"]) for r in rows}
+
+
+def stock_by_store(
+    variant_ids: Iterable[uuid.UUID], store_ids: Iterable[uuid.UUID] | None = None
+) -> list[dict]:
+    """Per (store, variant) levels in active stores, optionally restricted to `store_ids`:
+    `{"store_id", "store_code", "store_name", "variant_id", "on_hand", "reserved"}`."""
+    rows = StockLevel.objects.filter(
+        variant_id__in=_ids(variant_ids), store__is_active=True
+    ).select_related("store")
+    if store_ids is not None:
+        rows = rows.filter(store_id__in=_ids(store_ids))
+    return [
+        {
+            "store_id": r.store_id,
+            "store_code": r.store.code,
+            "store_name": r.store.name,
+            "variant_id": r.variant_id,
+            "on_hand": r.on_hand,
+            "reserved": r.reserved,
+        }
+        for r in rows.order_by("store__name", "variant_id")
+    ]
+
+
+def store_names(store_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Store id -> name (inactive stores included); unknown ids are omitted."""
+    return {s.pk: s.name for s in Store.objects.filter(pk__in=_ids(store_ids))}
