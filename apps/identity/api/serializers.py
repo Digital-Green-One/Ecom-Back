@@ -141,6 +141,38 @@ class AddressSerializer(serializers.Serializer):
     is_default = serializers.BooleanField(required=False)
 
 
+class _Measurement(serializers.DecimalField):
+    """A body measurement in the profile's unit (one decimal); the range check is unit-aware and
+    lives in the service. `null` clears it."""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            max_digits=5,
+            decimal_places=1,
+            min_value=0,
+            required=False,
+            allow_null=True,
+            **kwargs,
+        )
+
+
+class MeasurementProfileSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    name = serializers.CharField(max_length=60, trim_whitespace=True)
+    unit = serializers.ChoiceField(choices=["cm", "in"], default="cm")
+    chest = _Measurement()
+    waist = _Measurement()
+    hip = _Measurement()
+    shoulder = _Measurement()
+    sleeve = _Measurement()
+    length = _Measurement()
+    inseam = _Measurement()
+    neck = _Measurement()
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    updated_at = serializers.DateTimeField(read_only=True)
+
+
 class AdminUserSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     mobile = serializers.CharField()

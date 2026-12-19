@@ -3,15 +3,17 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from apps.identity import addresses, selectors, services
+from apps.identity import addresses, measurements, selectors, services
 from apps.kernel.actor import Actor
 
 __all__ = [
     "AddressInfo",
+    "MeasurementInfo",
     "change_password",
     "get_actor",
     "get_address",
     "get_email",
+    "get_measurement_profile",
     "suspend_user",
 ]
 
@@ -28,6 +30,16 @@ class AddressInfo:
     city: str
     district: str
     postal_code: str
+
+
+@dataclass(frozen=True)
+class MeasurementInfo:
+    """A saved measurement profile; `snapshot` is the immutable copy an order line keeps."""
+
+    id: UUID
+    name: str
+    unit: str
+    snapshot: dict
 
 
 def get_actor(user_id: UUID) -> Actor:
@@ -96,3 +108,11 @@ def get_address(user_id: UUID, address_id: UUID) -> AddressInfo | None:
         district=a.district,
         postal_code=a.postal_code,
     )
+
+
+def get_measurement_profile(user_id: UUID, profile_id: UUID) -> MeasurementInfo | None:
+    """The user's own measurement profile, or None if it does not exist or is someone else's."""
+    p = measurements.get_for(user_id, profile_id)
+    if p is None:
+        return None
+    return MeasurementInfo(id=p.id, name=p.name, unit=p.unit, snapshot=measurements.snapshot_of(p))

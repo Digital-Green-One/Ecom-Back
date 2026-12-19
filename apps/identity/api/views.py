@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.identity import addresses, services
+from apps.identity import addresses, measurements, services
 from apps.identity.api import serializers
 from apps.identity.api.authentication import ActorAuthentication
 from apps.identity.api.throttles import (
@@ -371,4 +371,76 @@ class MeAddressView(APIView):
     )
     def delete(self, request, pk):
         addresses.delete(request.user, pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeMeasurementsView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="me_measurements_list",
+        summary="Your saved measurement profiles (for custom-fit items)",
+        responses={
+            200: serializers.MeasurementProfileSerializer(many=True),
+            401: problem("UNAUTHENTICATED"),
+        },
+    )
+    def get(self, request):
+        profiles = measurements.list_for(request.user)
+        return Response(serializers.MeasurementProfileSerializer(profiles, many=True).data)
+
+    @extend_schema(
+        operation_id="me_measurements_create",
+        summary="Save a measurement profile (at most 10; names are unique per customer)",
+        request=serializers.MeasurementProfileSerializer,
+        responses={
+            201: serializers.MeasurementProfileSerializer,
+            400: problem("VALIDATION_ERROR"),
+            401: problem("UNAUTHENTICATED"),
+            409: problem("MEASUREMENT_PROFILE_LIMIT_REACHED or MEASUREMENT_PROFILE_NAME_TAKEN"),
+        },
+    )
+    def post(self, request):
+        serializer = serializers.MeasurementProfileSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = measurements.create(request.user, serializer.validated_data)
+        return Response(
+            serializers.MeasurementProfileSerializer(profile).data, status=status.HTTP_201_CREATED
+        )
+
+
+class MeMeasurementView(APIView):
+    authentication_classes = [ActorAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="me_measurements_update",
+        summary="Edit a measurement profile (null clears a value); placed orders are unaffected",
+        request=serializers.MeasurementProfileSerializer(partial=True),
+        responses={
+            200: serializers.MeasurementProfileSerializer,
+            400: problem("VALIDATION_ERROR"),
+            401: problem("UNAUTHENTICATED"),
+            404: problem("MEASUREMENT_PROFILE_NOT_FOUND"),
+            409: problem("MEASUREMENT_PROFILE_NAME_TAKEN"),
+        },
+    )
+    def patch(self, request, pk):
+        serializer = serializers.MeasurementProfileSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        profile = measurements.update(request.user, pk, serializer.validated_data)
+        return Response(serializers.MeasurementProfileSerializer(profile).data)
+
+    @extend_schema(
+        operation_id="me_measurements_delete",
+        summary="Delete a measurement profile",
+        responses={
+            204: OpenApiResponse(description="Deleted."),
+            401: problem("UNAUTHENTICATED"),
+            404: problem("MEASUREMENT_PROFILE_NOT_FOUND"),
+        },
+    )
+    def delete(self, request, pk):
+        measurements.delete(request.user, pk)
         return Response(status=status.HTTP_204_NO_CONTENT)

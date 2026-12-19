@@ -222,3 +222,55 @@ class Address(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.user_id} {self.label or self.line1}"
+
+
+MEASUREMENT_FIELDS = ("chest", "waist", "hip", "shoulder", "sleeve", "length", "inseam", "neck")
+# Sane human ranges per unit (inclusive); the same numbers back the CHECK constraints below.
+MEASUREMENT_RANGE = {"cm": (5, 300), "in": (2, 120)}
+
+
+def _measurement_checks() -> list[models.CheckConstraint]:
+    checks = []
+    for field in MEASUREMENT_FIELDS:
+        in_range = Q(**{f"{field}__isnull": True})
+        for unit, (low, high) in MEASUREMENT_RANGE.items():
+            in_range |= Q(unit=unit, **{f"{field}__gte": low, f"{field}__lte": high})
+        checks.append(
+            models.CheckConstraint(condition=in_range, name=f"identity_measurement_{field}_range")
+        )
+    return checks
+
+
+class MeasurementProfile(BaseModel):
+    """A customer's saved body measurements for custom-fit (tailored) items. Orders copy the
+    values (snapshot) when a custom-fit line is placed; they never read this row again."""
+
+    class Unit(models.TextChoices):
+        CM = "cm", "Centimetres"
+        IN = "in", "Inches"
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="measurement_profiles")
+    name = models.CharField(max_length=60)
+    unit = models.CharField(max_length=2, choices=Unit.choices, default=Unit.CM)
+    chest = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    waist = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    hip = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    shoulder = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    sleeve = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    length = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    inseam = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    neck = models.DecimalField(max_digits=5, decimal_places=1, null=True, blank=True)
+    notes = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ["name", "created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "name"], name="identity_measurement_name_uniq"),
+            models.CheckConstraint(
+                condition=Q(unit__in=["cm", "in"]), name="identity_measurement_unit_valid"
+            ),
+            *_measurement_checks(),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} {self.name}"

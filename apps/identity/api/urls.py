@@ -16,6 +16,8 @@ urlpatterns = [
     path("me/email/verification", views.MeEmailVerificationView.as_view(), name="me-email-verify"),
     path("me/addresses", views.MeAddressesView.as_view(), name="me-addresses"),
     path("me/addresses/<uuid:pk>", views.MeAddressView.as_view(), name="me-address"),
+    path("me/measurements", views.MeMeasurementsView.as_view(), name="me-measurements"),
+    path("me/measurements/<uuid:pk>", views.MeMeasurementView.as_view(), name="me-measurement"),
     path("admin/users", av.AdminUserListView.as_view(), name="admin-users"),
     path("admin/users/<uuid:pk>", av.AdminUserView.as_view(), name="admin-user"),
     path("admin/users/<uuid:pk>/suspend", av.AdminUserSuspendView.as_view()),
