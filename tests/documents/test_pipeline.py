@@ -182,3 +182,18 @@ def test_documents_use_a_fake_google_drive_backend_end_to_end(post_file, setting
     # switching the default backend later does not orphan the document
     settings.DOCUMENT_STORAGE_BACKEND = "local"
     assert admin.get(f"{API}/{doc.pk}/download").content == files.pdf()
+
+
+def test_a_soft_time_limit_is_a_retried_transient_failure(post_file, monkeypatch, settings):
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    settings.DOCUMENT_EXTRACT_MAX_ATTEMPTS = 2
+
+    def hang(content_type, data):
+        raise SoftTimeLimitExceeded()
+
+    monkeypatch.setattr(extraction, "extract", hang)
+    doc = make(post_file)
+    doc.refresh_from_db()
+    assert doc.status == Status.FAILED and doc.attempts == 2
+    assert doc.status_detail == "extraction timed out"

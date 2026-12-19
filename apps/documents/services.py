@@ -10,6 +10,7 @@ import re
 import unicodedata
 from datetime import timedelta
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F
@@ -313,6 +314,8 @@ def run_extraction(document_id) -> str:
         return _finish_failure(doc, f"storage: {exc}", False, tasks)
     except ApiError as exc:
         return _finish_failure(doc, exc.code, False, tasks)
+    except SoftTimeLimitExceeded:
+        return _finish_failure(doc, "extraction timed out", False, tasks)
     except Exception:  # an extractor bug must never crash the worker or leave it processing
         return _finish_failure(doc, "unexpected extraction error", True, tasks)
     status = Status.OCR_UNAVAILABLE if result.ocr_unavailable else Status.DONE
@@ -341,6 +344,16 @@ def _finish_failure(doc: Document, detail: str, permanent: bool, tasks) -> str:
     if retry:
         tasks.extract.apply_async((str(doc.pk),), countdown=30 * doc.attempts)
     return status
+
+
+def extraction_timed_out(document_id) -> str:
+    """The worker hit its soft time limit mid-extraction: count it as a transient failure."""
+    from apps.documents import tasks  # noqa: PLC0415
+
+    doc = Document.objects.filter(pk=document_id, status=Status.PROCESSING).first()
+    if doc is None:
+        return "skipped"
+    return _finish_failure(doc, "extraction timed out", False, tasks)
 
 
 def requeue_stuck() -> int:
