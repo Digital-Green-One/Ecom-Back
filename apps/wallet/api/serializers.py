@@ -38,7 +38,7 @@ class EntryDetailSerializer(EntrySerializer):
     actor_id = serializers.UUIDField(allow_null=True, help_text="Staff member, if any.")
 
 
-class AccountSerializer(serializers.Serializer):
+class WalletAccountSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
     currency = serializers.CharField()
     balance = serializers.DecimalField(max_digits=14, decimal_places=2)

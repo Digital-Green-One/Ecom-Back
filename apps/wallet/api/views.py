@@ -124,20 +124,22 @@ class AccountsPagination(DefaultCursorPagination):
 class AccountsView(GenericAPIView):
     permission_classes = [OVERVIEW]
     pagination_class = AccountsPagination
-    serializer_class = serializers.AccountSerializer
+    serializer_class = serializers.WalletAccountSerializer
 
     @extend_schema(
         operation_id="wallet_accounts_list",
         summary="All customer wallets with balances, largest first (admin, manager, finance)",
         parameters=[serializers.AccountQuerySerializer],
-        responses={200: serializers.AccountSerializer(many=True), **problems(400, 401, 403)},
+        responses={200: serializers.WalletAccountSerializer(many=True), **problems(400, 401, 403)},
     )
     def get(self, request):
         p = parse_query(request, serializers.AccountQuerySerializer)
         qs = selectors.accounts(p.get("min_balance"), p.get("has_held", False), p.get("user_id"))
         rows = self.paginate_queryset(qs)
         data = [{**vars(w), "available": w.balance - w.held} for w in rows]
-        return self.get_paginated_response(serializers.AccountSerializer(data, many=True).data)
+        return self.get_paginated_response(
+            serializers.WalletAccountSerializer(data, many=True).data
+        )
 
 
 def _topup(actor, request_id):

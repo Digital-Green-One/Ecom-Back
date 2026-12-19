@@ -176,3 +176,28 @@ def test_accounts_overview_and_entry_detail():
     assert api(poor).get(f"/api/v1/wallet/entries/{eid}").status_code == 404
     assert client_for("support").get(f"/api/v1/wallet/entries/{eid}").status_code == 200
     assert f.get(f"/api/v1/wallet/entries/{uuid.uuid4()}").status_code == 404
+
+
+def test_decision_emails_go_to_the_customer():
+    import importlib
+
+    from apps.identity.models import User
+    from apps.kernel.outbox import relay_pending
+    from apps.notifications import handlers
+    from apps.notifications.models import Notification
+
+    importlib.reload(handlers)  # other tests clear the subscriber registry
+    u = user()
+    User.objects.filter(pk=u.pk).update(email="buyer@example.com")
+    t1 = request_topup(api(u))  # a request by someone else does not matter
+    mine = request_topup(api(u), reference="MINE1")
+    f = client_for("finance")
+    decide(f, mine["id"], "approve")
+    decide(f, t1["id"], "reject", {"reason": "no deposit found"})
+    relay_pending()
+    got = {
+        n.template: n.body_text for n in Notification.objects.filter(to_email="buyer@example.com")
+    }
+    assert (
+        "approved" in got["topup_approved"].lower() and "no deposit found" in got["topup_rejected"]
+    )
