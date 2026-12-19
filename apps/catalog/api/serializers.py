@@ -53,6 +53,11 @@ def _ordering_choices(allowed: tuple[str, ...]) -> list[str]:
 
 
 class BrandQuerySerializer(MasterQuerySerializer):
+    category = serializers.UUIDField(
+        required=False,
+        help_text="Only brands with active products in this category (a root category includes "
+        "its children).",
+    )
     ordering = serializers.ChoiceField(
         choices=_ordering_choices(selectors.BRAND.orderings), required=False
     )

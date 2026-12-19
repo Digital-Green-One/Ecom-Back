@@ -16220,6 +16220,15 @@
         "operationId": "brands_list",
         "parameters": [
           {
+            "description": "Only brands with active products in this category (a root category includes its children).",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "description": "The pagination cursor value.",
             "in": "query",
             "name": "cursor",

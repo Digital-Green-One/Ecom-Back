@@ -211,3 +211,42 @@ def test_validation_error_is_problem_json(manager):
     assert "name" in _code(response, 400, "VALIDATION_ERROR")["errors"]
     response = manager.post("/api/v1/tax-rates", {"name": "x", "percent": "15"}, format="json")
     assert "valid_from" in _code(response, 400, "VALIDATION_ERROR")["errors"]
+
+
+def _product(refs, name, *, brand, category, active=True):
+    from apps.catalog import services
+    from apps.catalog.models import Product
+
+    product = services.create_product(
+        {"name": name, **refs, "brand": brand, "category": category},
+        [{"color": "Red", "size": "M"}],
+    )
+    if active:
+        Product.objects.filter(pk=product.pk).update(status=Product.Status.ACTIVE)
+    return product
+
+
+def test_brands_can_be_narrowed_to_a_category(anon, refs):
+    acme = refs["brand"]
+    zed = masters.create_master(Brand, {"name": "Zed"}, entity_type="brand")
+    idle = masters.create_master(Brand, {"name": "Idle"}, entity_type="brand")
+    tops = refs["category"]
+    shirts = masters.create_master(
+        Category, {"name": "Shirts", "parent": tops}, entity_type="category"
+    )
+    pants = masters.create_master(Category, {"name": "Pants"}, entity_type="category")
+    _product(refs, "Tee", brand=acme, category=tops)
+    _product(refs, "Oxford", brand=zed, category=shirts)  # child of Tops
+    _product(refs, "Chino", brand=idle, category=pants)
+    _product(refs, "Draft tee", brand=idle, category=tops, active=False)  # not on the storefront
+
+    def names(category):
+        response = anon.get(f"/api/v1/brands?category={category.pk}")
+        assert response.status_code == 200, response.content
+        return {b["name"] for b in response.json()["results"]}
+
+    assert names(tops) == {"Acme", "Zed"}  # a root category counts its children
+    assert names(shirts) == {"Zed"}
+    assert names(pants) == {"Idle"}
+    unfiltered = anon.get("/api/v1/brands").json()["results"]
+    assert {b["name"] for b in unfiltered} == {"Acme", "Zed", "Idle"}

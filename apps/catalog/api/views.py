@@ -123,6 +123,7 @@ def build_master_views(spec: selectors.MasterSpec):
             search=params.get("search", ""),
             parent_id=parent if isinstance(parent, uuid.UUID) else None,
             roots_only=parent == "null",
+            with_products_in_category=params.get("category"),
         )
         page = self.paginate_queryset(queryset)
         return self.get_paginated_response(serializer_class(page, many=True).data)

@@ -95,6 +95,7 @@ def list_masters(
     search: str = "",
     parent_id: uuid.UUID | None = None,
     roots_only: bool = False,
+    with_products_in_category: uuid.UUID | None = None,
 ) -> QuerySet:
     queryset = spec.model.objects.all()
     if not include_inactive:
@@ -108,6 +109,16 @@ def list_masters(
             queryset = queryset.filter(parent_id=parent_id)
         elif roots_only:
             queryset = queryset.filter(parent__isnull=True)
+    if with_products_in_category is not None and spec is BRAND:
+        # Storefront facet: only brands that have active products in this category (a root
+        # category also counts its children), so the brand filter follows the chosen category.
+        in_category = Product.objects.filter(
+            brand_id=OuterRef("pk"), status=Product.Status.ACTIVE
+        ).filter(
+            Q(category_id=with_products_in_category)
+            | Q(category__parent_id=with_products_in_category)
+        )
+        queryset = queryset.filter(Exists(in_category))
     return queryset.order_by(*(f for f in spec.orderings[:1]), "id")
 
 
