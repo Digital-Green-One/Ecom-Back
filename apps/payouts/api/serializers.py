@@ -10,7 +10,7 @@ WITHDRAWAL_STATUSES = ["requested", "approved", "rejected", "paid", "failed", "c
 Money14 = {"max_digits": 14, "decimal_places": 2}
 
 
-class BatchSerializer(serializers.Serializer):
+class PayoutBatchSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     number = serializers.CharField()
     name = serializers.CharField()
@@ -31,7 +31,7 @@ class BatchSerializer(serializers.Serializer):
     version = serializers.IntegerField()
 
 
-class ItemSerializer(serializers.Serializer):
+class PayoutItemSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     line_no = serializers.IntegerField()
     payee_name = serializers.CharField()
@@ -48,7 +48,7 @@ class ItemSerializer(serializers.Serializer):
     withdrawal_id = serializers.UUIDField(allow_null=True)
 
 
-class HistorySerializer(serializers.Serializer):
+class PayoutHistorySerializer(serializers.Serializer):
     id = serializers.UUIDField()
     from_status = serializers.CharField(allow_blank=True)
     to_status = serializers.CharField()
@@ -58,24 +58,24 @@ class HistorySerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
-class ItemCountsSerializer(serializers.Serializer):
+class PayoutItemCountsSerializer(serializers.Serializer):
     pending = serializers.IntegerField()
     paid = serializers.IntegerField()
     failed = serializers.IntegerField()
     cancelled = serializers.IntegerField()
 
 
-class BatchDetailSerializer(BatchSerializer):
-    counts = ItemCountsSerializer()
-    items = ItemSerializer(many=True)
-    history = HistorySerializer(many=True)
+class PayoutBatchDetailSerializer(PayoutBatchSerializer):
+    counts = PayoutItemCountsSerializer()
+    items = PayoutItemSerializer(many=True)
+    history = PayoutHistorySerializer(many=True)
 
 
-class BatchQuerySerializer(serializers.Serializer):
+class PayoutBatchQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=BATCH_STATUSES, required=False)
 
 
-class ItemInputSerializer(serializers.Serializer):
+class PayoutItemInputSerializer(serializers.Serializer):
     payee_name = serializers.CharField(max_length=120)
     method = serializers.ChoiceField(choices=METHODS)
     account_ref = serializers.CharField(max_length=64, allow_blank=True, default="")
@@ -84,45 +84,45 @@ class ItemInputSerializer(serializers.Serializer):
     reference = serializers.CharField(max_length=120, allow_blank=True, default="")
 
 
-class BatchCreateSerializer(serializers.Serializer):
+class PayoutBatchCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
     note = serializers.CharField(max_length=255, allow_blank=True, default="")
-    items = ItemInputSerializer(many=True, allow_empty=False, max_length=1000)
+    items = PayoutItemInputSerializer(many=True, allow_empty=False, max_length=1000)
 
 
-class ReasonSerializer(serializers.Serializer):
+class PayoutReasonSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=255)
 
 
-class ProcessSerializer(serializers.Serializer):
+class PayoutProcessSerializer(serializers.Serializer):
     provider = serializers.ChoiceField(choices=["manual", "gateway"], default="manual")
 
 
-class PaidSerializer(serializers.Serializer):
+class PayoutPaidSerializer(serializers.Serializer):
     txn_ref = serializers.CharField(max_length=120)
     paid_at = serializers.DateTimeField(required=False)
 
 
-class BatchPaidSerializer(serializers.Serializer):
+class PayoutBatchPaidSerializer(serializers.Serializer):
     txn_ref = serializers.CharField(max_length=120)
 
 
-class UploadSerializer(serializers.Serializer):
+class PayoutUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
 
 
-class ImportSerializer(UploadSerializer):
+class PayoutImportSerializer(PayoutUploadSerializer):
     name = serializers.CharField(max_length=120)
     note = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
-class RowErrorSerializer(serializers.Serializer):
+class PayoutRowErrorSerializer(serializers.Serializer):
     row = serializers.IntegerField()
     field = serializers.CharField()
     message = serializers.CharField()
 
 
-class PreviewRowSerializer(serializers.Serializer):
+class PayoutPreviewRowSerializer(serializers.Serializer):
     row = serializers.IntegerField()
     payee_name = serializers.CharField()
     method = serializers.CharField()
@@ -132,27 +132,27 @@ class PreviewRowSerializer(serializers.Serializer):
     reference = serializers.CharField(allow_blank=True)
 
 
-class ImportPreviewSerializer(serializers.Serializer):
+class PayoutImportPreviewSerializer(serializers.Serializer):
     ok = serializers.BooleanField()
     total_rows = serializers.IntegerField()
     valid_rows = serializers.IntegerField()
     total_amount = serializers.DecimalField(**Money14)
-    rows = PreviewRowSerializer(many=True)
-    errors = RowErrorSerializer(many=True)
+    rows = PayoutPreviewRowSerializer(many=True)
+    errors = PayoutRowErrorSerializer(many=True)
 
 
-class ExportQuerySerializer(serializers.Serializer):
+class PayoutExportQuerySerializer(serializers.Serializer):
     fmt = serializers.ChoiceField(choices=["csv", "xlsx"], default="csv", required=False)
 
 
-class ResultRowSerializer(serializers.Serializer):
+class PayoutResultRowSerializer(serializers.Serializer):
     row = serializers.IntegerField()
     item_ref = serializers.UUIDField()
     outcome = serializers.ChoiceField(choices=["will_pay", "will_fail", "unchanged"])
     txn_ref = serializers.CharField(allow_blank=True)
 
 
-class ReconcileSerializer(serializers.Serializer):
+class PayoutReconcileSerializer(serializers.Serializer):
     ok = serializers.BooleanField()
     applied = serializers.BooleanField()
     total_rows = serializers.IntegerField()
@@ -160,8 +160,8 @@ class ReconcileSerializer(serializers.Serializer):
     fail = serializers.IntegerField()
     unchanged = serializers.IntegerField()
     still_pending = serializers.IntegerField()
-    rows = ResultRowSerializer(many=True)
-    errors = RowErrorSerializer(many=True)
+    rows = PayoutResultRowSerializer(many=True)
+    errors = PayoutRowErrorSerializer(many=True)
 
 
 # ---- withdrawals
@@ -207,45 +207,45 @@ class WithdrawalApproveSerializer(serializers.Serializer):
 
 
 class WithdrawalDetailSerializer(WithdrawalSerializer):
-    history = HistorySerializer(many=True)
+    history = PayoutHistorySerializer(many=True)
 
 
 # ---- exchange rates
 
 
-class RateSerializer(serializers.Serializer):
+class FxRateSerializer(serializers.Serializer):
     currency = serializers.CharField()
     rate = serializers.DecimalField(max_digits=18, decimal_places=6)
     effective_from = serializers.DateTimeField()
     source_note = serializers.CharField(allow_blank=True)
 
 
-class ConvertedSerializer(serializers.Serializer):
+class FxConvertedSerializer(serializers.Serializer):
     amount = serializers.DecimalField(**Money14)
     currency = serializers.CharField()
 
 
-class RateWithConversionSerializer(RateSerializer):
-    converted = ConvertedSerializer(allow_null=True, required=False)
+class FxRateWithConversionSerializer(FxRateSerializer):
+    converted = FxConvertedSerializer(allow_null=True, required=False)
 
 
-class RatesSerializer(serializers.Serializer):
+class FxRatesSerializer(serializers.Serializer):
     base = serializers.CharField()
     note = serializers.CharField()
-    rates = RateWithConversionSerializer(many=True)
+    rates = FxRateWithConversionSerializer(many=True)
 
 
-class RatesQuerySerializer(serializers.Serializer):
+class FxRatesQuerySerializer(serializers.Serializer):
     amount = serializers.DecimalField(
         max_digits=14, decimal_places=2, min_value=Decimal("0"), required=False
     )
 
 
-class RateHistoryQuerySerializer(serializers.Serializer):
+class FxRateHistoryQuerySerializer(serializers.Serializer):
     currency = serializers.RegexField(r"^[A-Za-z]{3}$")
 
 
-class RateCreateSerializer(serializers.Serializer):
+class FxRateCreateSerializer(serializers.Serializer):
     currency = serializers.RegexField(r"^[A-Za-z]{3}$")
     rate = serializers.DecimalField(max_digits=18, decimal_places=6, min_value=Decimal("0.000001"))
     effective_from = serializers.DateTimeField(required=False)

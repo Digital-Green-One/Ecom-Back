@@ -42,14 +42,14 @@ CONFLICT = {409: problem("PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, .
 
 
 def _batch_detail(batch) -> dict:
-    data = dict(sz.BatchSerializer(batch).data)
+    data = dict(sz.PayoutBatchSerializer(batch).data)
     data["counts"] = selectors.item_counts(batch)
     data["items"] = [
-        {**sz.ItemSerializer(i).data, "withdrawal_id": i.withdrawal_id}
+        {**sz.PayoutItemSerializer(i).data, "withdrawal_id": i.withdrawal_id}
         for i in selectors.batch_items(batch)
     ]
     data["history"] = [
-        {**sz.HistorySerializer(h).data, "item_id": h.item_id}
+        {**sz.PayoutHistorySerializer(h).data, "item_id": h.item_id}
         for h in selectors.batch_history(batch)
     ]
     return data
@@ -77,33 +77,40 @@ class BatchesView(IdempotentMixin, GenericAPIView):
     def get_permissions(self):
         return [(READ if self.request.method == "GET" else WRITE)()]
 
-    serializer_class = sz.BatchSerializer
+    serializer_class = sz.PayoutBatchSerializer
 
     @extend_schema(
         operation_id="payouts_batches_list",
         summary="Payout batches, newest first",
-        parameters=[sz.BatchQuerySerializer],
-        responses={200: sz.BatchSerializer(many=True), 400: problem("INVALID_FILTER"), **COMMON},
+        parameters=[sz.PayoutBatchQuerySerializer],
+        responses={
+            200: sz.PayoutBatchSerializer(many=True),
+            400: problem("INVALID_FILTER"),
+            **COMMON,
+        },
     )
     def get(self, request):
-        p = parse_query(request, sz.BatchQuerySerializer)
+        p = parse_query(request, sz.PayoutBatchQuerySerializer)
         rows = self.paginate_queryset(selectors.list_batches(p.get("status")))
-        return self.get_paginated_response(sz.BatchSerializer(rows, many=True).data)
+        return self.get_paginated_response(sz.PayoutBatchSerializer(rows, many=True).data)
 
     @extend_schema(
         operation_id="payouts_batches_create",
         summary="Create a draft batch from typed-in items (idempotent)",
-        request=sz.BatchCreateSerializer,
+        request=sz.PayoutBatchCreateSerializer,
         parameters=[KEY],
         responses={
-            201: sz.BatchDetailSerializer,
+            201: sz.PayoutBatchDetailSerializer,
             400: problem("VALIDATION_ERROR, IDEMPOTENCY_KEY_REQUIRED"),
             422: problem("PAYOUT_ITEMS_INVALID (errors: [{row, field, message}])"),
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        data = sz.BatchCreateSerializer(data=request.data)
+        data = sz.PayoutBatchCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         v = data.validated_data
         items = services.validate_items([dict(i) for i in v["items"]])
@@ -113,12 +120,12 @@ class BatchesView(IdempotentMixin, GenericAPIView):
 
 class BatchDetailView(Staff):
     permission_classes = [READ]
-    serializer_class = sz.BatchDetailSerializer
+    serializer_class = sz.PayoutBatchDetailSerializer
 
     @extend_schema(
         operation_id="payouts_batches_read",
         summary="One batch with items, per-status counts and status history",
-        responses={200: sz.BatchDetailSerializer, **NOT_FOUND, **COMMON},
+        responses={200: sz.PayoutBatchDetailSerializer, **NOT_FOUND, **COMMON},
     )
     def get(self, request, batch_id):
         return Response(_batch_detail(_batch_or_404(batch_id)))
@@ -127,14 +134,14 @@ class BatchDetailView(Staff):
 class ImportPreviewView(Staff):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
-    serializer_class = sz.ImportPreviewSerializer
+    serializer_class = sz.PayoutImportPreviewSerializer
 
     @extend_schema(
         operation_id="payouts_import_preview",
         summary="Dry run of a CSV/XLSX upload: parsed rows and row-level errors, nothing saved",
-        request={"multipart/form-data": sz.UploadSerializer},
+        request={"multipart/form-data": sz.PayoutUploadSerializer},
         responses={
-            200: sz.ImportPreviewSerializer,
+            200: sz.PayoutImportPreviewSerializer,
             400: problem("PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID, VALIDATION_ERROR"),
             413: problem("PAYOUT_FILE_TOO_LARGE"),
             415: problem("PAYOUT_FILE_UNSUPPORTED"),
@@ -142,25 +149,25 @@ class ImportPreviewView(Staff):
         },
     )
     def post(self, request):
-        _, name, content = _upload(request, sz.UploadSerializer)
+        _, name, content = _upload(request, sz.PayoutUploadSerializer)
         result = services.preview_import(name, content)
         result["rows"] = [{**r, "amount": r["amount"].amount} for r in result["rows"]]
-        return Response(sz.ImportPreviewSerializer(result).data)
+        return Response(sz.PayoutImportPreviewSerializer(result).data)
 
 
 class ImportCommitView(IdempotentMixin, GenericAPIView):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
     pagination_class = None
-    serializer_class = sz.BatchDetailSerializer
+    serializer_class = sz.PayoutBatchDetailSerializer
 
     @extend_schema(
         operation_id="payouts_import_commit",
         summary="Create a draft batch from a CSV/XLSX upload; any row error rejects it all",
-        request={"multipart/form-data": sz.ImportSerializer},
+        request={"multipart/form-data": sz.PayoutImportSerializer},
         parameters=[KEY],
         responses={
-            201: sz.BatchDetailSerializer,
+            201: sz.PayoutBatchDetailSerializer,
             400: problem("PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID, VALIDATION_ERROR"),
             413: problem("PAYOUT_FILE_TOO_LARGE"),
             415: problem("PAYOUT_FILE_UNSUPPORTED"),
@@ -168,8 +175,11 @@ class ImportCommitView(IdempotentMixin, GenericAPIView):
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        v, name, content = _upload(request, sz.ImportSerializer)
+        v, name, content = _upload(request, sz.PayoutImportSerializer)
         batch = services.import_batch(request.actor, v["name"], name, content, v["note"])
         return Response(_batch_detail(batch), status=status.HTTP_201_CREATED)
 
@@ -179,7 +189,7 @@ class BatchAction(IdempotentMixin, GenericAPIView):
 
     permission_classes = [WRITE]
     pagination_class = None
-    serializer_class = sz.BatchDetailSerializer
+    serializer_class = sz.PayoutBatchDetailSerializer
     body = None
 
     def run(self, actor, batch_id, data):
@@ -202,7 +212,7 @@ def _doc(op: str, summary: str, body=None, extra=None):
         request=body,
         parameters=[KEY],
         responses={
-            200: sz.BatchDetailSerializer,
+            200: sz.PayoutBatchDetailSerializer,
             400: problem("VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"),
             **NOT_FOUND,
             **CONFLICT,
@@ -214,8 +224,8 @@ def _doc(op: str, summary: str, body=None, extra=None):
 
 class SubmitView(BatchAction):
     @_doc("payouts_batch_submit", "Submit a draft batch for approval")
-    def handle_idempotent(self, request):
-        return super().handle_idempotent(request)
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def run(self, actor, batch_id, data):
         return services.submit_batch(actor, batch_id)
@@ -223,57 +233,57 @@ class SubmitView(BatchAction):
 
 class ApproveView(BatchAction):
     @_doc("payouts_batch_approve", "Approve a submitted batch (not by its creator or submitter)")
-    def handle_idempotent(self, request):
-        return super().handle_idempotent(request)
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def run(self, actor, batch_id, data):
         return services.approve_batch(actor, batch_id)
 
 
 class CancelView(BatchAction):
-    body = sz.ReasonSerializer
+    body = sz.PayoutReasonSerializer
 
     @_doc(
         "payouts_batch_cancel",
         "Cancel a batch before payment (holds stay with the requests)",
-        sz.ReasonSerializer,
+        sz.PayoutReasonSerializer,
     )
-    def handle_idempotent(self, request):
-        return super().handle_idempotent(request)
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def run(self, actor, batch_id, data):
         return services.cancel_batch(actor, batch_id, data["reason"])
 
 
 class ProcessView(BatchAction):
-    body = sz.ProcessSerializer
+    body = sz.PayoutProcessSerializer
 
     @_doc(
         "payouts_batch_process",
         "Start processing an approved batch through a provider (manual, or a gateway stub)",
-        sz.ProcessSerializer,
+        sz.PayoutProcessSerializer,
         {
             503: problem("PAYOUT_PROVIDER_NOT_CONFIGURED"),
             501: problem("PAYOUT_PROVIDER_NOT_IMPLEMENTED"),
         },
     )
-    def handle_idempotent(self, request):
-        return super().handle_idempotent(request)
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def run(self, actor, batch_id, data):
         return services.process_batch(actor, batch_id, data["provider"])
 
 
 class BatchMarkPaidView(BatchAction):
-    body = sz.BatchPaidSerializer
+    body = sz.PayoutBatchPaidSerializer
 
     @_doc(
         "payouts_batch_mark_paid",
         "Mark every pending item paid under one bank reference",
-        sz.BatchPaidSerializer,
+        sz.PayoutBatchPaidSerializer,
     )
-    def handle_idempotent(self, request):
-        return super().handle_idempotent(request)
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def run(self, actor, batch_id, data):
         return services.mark_batch_paid(actor, batch_id, data["txn_ref"])
@@ -281,12 +291,12 @@ class BatchMarkPaidView(BatchAction):
 
 class ExportView(Staff):
     permission_classes = [WRITE]
-    serializer_class = sz.ExportQuerySerializer
+    serializer_class = sz.PayoutExportQuerySerializer
 
     @extend_schema(
         operation_id="payouts_batch_export",
         summary="Download an approved batch as CSV (default) or XLSX (`?fmt=xlsx`) for the portal",
-        parameters=[sz.ExportQuerySerializer],
+        parameters=[sz.PayoutExportQuerySerializer],
         responses={
             200: {"text/csv": {"type": "string"}, XLSX: {"type": "string", "format": "binary"}},
             400: problem("INVALID_FILTER"),
@@ -296,7 +306,7 @@ class ExportView(Staff):
         },
     )
     def get(self, request, batch_id):
-        p = parse_query(request, sz.ExportQuerySerializer)
+        p = parse_query(request, sz.PayoutExportQuerySerializer)
         name, content, ctype = services.export_batch(request.actor, batch_id, p.get("fmt", "csv"))
         response = HttpResponse(content, content_type=ctype)
         response["Content-Disposition"] = f'attachment; filename="{name}"'
@@ -307,14 +317,14 @@ class ExportView(Staff):
 class ResultsPreviewView(Staff):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
-    serializer_class = sz.ReconcileSerializer
+    serializer_class = sz.PayoutReconcileSerializer
 
     @extend_schema(
         operation_id="payouts_results_preview",
         summary="Dry run of a paid-results file against a batch: what would be paid or failed",
-        request={"multipart/form-data": sz.UploadSerializer},
+        request={"multipart/form-data": sz.PayoutUploadSerializer},
         responses={
-            200: sz.ReconcileSerializer,
+            200: sz.PayoutReconcileSerializer,
             400: problem("PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID"),
             **NOT_FOUND,
             **CONFLICT,
@@ -322,24 +332,24 @@ class ResultsPreviewView(Staff):
         },
     )
     def post(self, request, batch_id):
-        _, name, content = _upload(request, sz.UploadSerializer)
+        _, name, content = _upload(request, sz.PayoutUploadSerializer)
         result = services.reconcile_results(request.actor, batch_id, name, content, dry_run=True)
-        return Response(sz.ReconcileSerializer(result).data)
+        return Response(sz.PayoutReconcileSerializer(result).data)
 
 
 class ResultsCommitView(IdempotentMixin, GenericAPIView):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
     pagination_class = None
-    serializer_class = sz.ReconcileSerializer
+    serializer_class = sz.PayoutReconcileSerializer
 
     @extend_schema(
         operation_id="payouts_results_commit",
         summary="Apply a paid-results file: marks items paid or failed (all rows valid or nothing)",
-        request={"multipart/form-data": sz.UploadSerializer},
+        request={"multipart/form-data": sz.PayoutUploadSerializer},
         parameters=[KEY],
         responses={
-            200: sz.ReconcileSerializer,
+            200: sz.PayoutReconcileSerializer,
             400: problem("PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID"),
             422: problem("PAYOUT_RESULTS_INVALID (errors: [{row, field, message}])"),
             **NOT_FOUND,
@@ -347,38 +357,44 @@ class ResultsCommitView(IdempotentMixin, GenericAPIView):
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        _, name, content = _upload(request, sz.UploadSerializer)
+        _, name, content = _upload(request, sz.PayoutUploadSerializer)
         result = services.reconcile_results(
             request.actor, self.kwargs["batch_id"], name, content, dry_run=False
         )
-        return Response(sz.ReconcileSerializer(result).data)
+        return Response(sz.PayoutReconcileSerializer(result).data)
 
 
 def _item_response(item) -> Response:
-    return Response({**sz.ItemSerializer(item).data, "withdrawal_id": item.withdrawal_id})
+    return Response({**sz.PayoutItemSerializer(item).data, "withdrawal_id": item.withdrawal_id})
 
 
 class ItemMarkPaidView(IdempotentMixin, GenericAPIView):
     permission_classes = [WRITE]
     pagination_class = None
-    serializer_class = sz.ItemSerializer
+    serializer_class = sz.PayoutItemSerializer
 
     @extend_schema(
         operation_id="payouts_item_mark_paid",
         summary="Mark one item paid with the bank/MFS transaction reference (idempotent)",
-        request=sz.PaidSerializer,
+        request=sz.PayoutPaidSerializer,
         parameters=[KEY],
         responses={
-            200: sz.ItemSerializer,
+            200: sz.PayoutItemSerializer,
             400: problem("VALIDATION_ERROR"),
             **NOT_FOUND,
             **CONFLICT,
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        s = sz.PaidSerializer(data=request.data)
+        s = sz.PayoutPaidSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         item = services.mark_item_paid(
@@ -390,23 +406,26 @@ class ItemMarkPaidView(IdempotentMixin, GenericAPIView):
 class ItemMarkFailedView(IdempotentMixin, GenericAPIView):
     permission_classes = [WRITE]
     pagination_class = None
-    serializer_class = sz.ItemSerializer
+    serializer_class = sz.PayoutItemSerializer
 
     @extend_schema(
         operation_id="payouts_item_mark_failed",
         summary="Mark one item failed with a reason (a withdrawal's hold is released)",
-        request=sz.ReasonSerializer,
+        request=sz.PayoutReasonSerializer,
         parameters=[KEY],
         responses={
-            200: sz.ItemSerializer,
+            200: sz.PayoutItemSerializer,
             400: problem("REASON_REQUIRED"),
             **NOT_FOUND,
             **CONFLICT,
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        s = sz.ReasonSerializer(data=request.data)
+        s = sz.PayoutReasonSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         item = services.mark_item_failed(
             request.actor, self.kwargs["item_id"], s.validated_data["reason"]
@@ -427,7 +446,7 @@ def _wd_or_404(actor, withdrawal_id):
 def _wd_detail(wd) -> dict:
     data = dict(sz.WithdrawalSerializer(wd).data)
     data["history"] = [
-        {**sz.HistorySerializer(h).data, "item_id": h.item_id}
+        {**sz.PayoutHistorySerializer(h).data, "item_id": h.item_id}
         for h in selectors.withdrawal_history(wd)
     ]
     return data
@@ -466,6 +485,9 @@ class WithdrawalsView(IdempotentMixin, GenericAPIView):
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
         s = sz.WithdrawalCreateSerializer(data=request.data)
         s.is_valid(raise_exception=True)
@@ -501,6 +523,9 @@ class WithdrawalCancelView(IdempotentMixin, GenericAPIView):
         request=None,
         responses={200: sz.WithdrawalSerializer, **NOT_FOUND, **CONFLICT, **COMMON},
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
         wd = services.cancel_own_withdrawal(request.actor, self.kwargs["withdrawal_id"])
         return Response(sz.WithdrawalSerializer(wd).data)
@@ -540,6 +565,9 @@ class WithdrawalApproveView(IdempotentMixin, GenericAPIView):
         parameters=[KEY],
         responses={200: sz.WithdrawalSerializer, **NOT_FOUND, **CONFLICT, **COMMON},
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
         s = sz.WithdrawalApproveSerializer(data=request.data)
         s.is_valid(raise_exception=True)
@@ -558,7 +586,7 @@ class WithdrawalRejectView(IdempotentMixin, GenericAPIView):
     @extend_schema(
         operation_id="payouts_withdrawal_reject",
         summary="Reject a request with a reason; the hold is released",
-        request=sz.ReasonSerializer,
+        request=sz.PayoutReasonSerializer,
         parameters=[KEY],
         responses={
             200: sz.WithdrawalSerializer,
@@ -568,8 +596,11 @@ class WithdrawalRejectView(IdempotentMixin, GenericAPIView):
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        s = sz.ReasonSerializer(data=request.data)
+        s = sz.PayoutReasonSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         wd = services.reject_withdrawal(
             request.actor, self.kwargs["withdrawal_id"], s.validated_data["reason"]
@@ -589,16 +620,16 @@ class RatesView(IdempotentMixin, GenericAPIView):
     def get_permissions(self):
         return [AllowAny()] if self.request.method == "GET" else [WRITE()]
 
-    serializer_class = sz.RatesSerializer
+    serializer_class = sz.FxRatesSerializer
 
     @extend_schema(
         operation_id="fx_rates_list",
         summary="Current exchange rates (BDT per 1 unit of currency); display only",
-        parameters=[sz.RatesQuerySerializer],
-        responses={200: sz.RatesSerializer, 400: problem("INVALID_FILTER")},
+        parameters=[sz.FxRatesQuerySerializer],
+        responses={200: sz.FxRatesSerializer, 400: problem("INVALID_FILTER")},
     )
     def get(self, request):
-        p = parse_query(request, sz.RatesQuerySerializer)
+        p = parse_query(request, sz.FxRatesQuerySerializer)
         amount = p.get("amount")
         rows = []
         for r in selectors.current_rates():
@@ -612,23 +643,26 @@ class RatesView(IdempotentMixin, GenericAPIView):
                 found = selectors.convert(amount, r.currency)
                 row["converted"] = {"amount": found["amount"], "currency": r.currency}
             rows.append(row)
-        data = sz.RatesSerializer({"base": "BDT", "note": NOTE, "rates": rows}).data
+        data = sz.FxRatesSerializer({"base": "BDT", "note": NOTE, "rates": rows}).data
         return Response(data)
 
     @extend_schema(
         operation_id="fx_rates_create",
         summary="Add a rate to the history (idempotent); never edits old rows",
-        request=sz.RateCreateSerializer,
+        request=sz.FxRateCreateSerializer,
         parameters=[KEY],
         responses={
-            201: sz.RateSerializer,
+            201: sz.FxRateSerializer,
             400: problem("VALIDATION_ERROR, IDEMPOTENCY_KEY_REQUIRED"),
             409: problem("FX_RATE_EXISTS, FX_RATE_LARGE_CHANGE"),
             **COMMON,
         },
     )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
     def handle_idempotent(self, request):
-        s = sz.RateCreateSerializer(data=request.data)
+        s = sz.FxRateCreateSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
         row = services.set_exchange_rate(
@@ -639,21 +673,21 @@ class RatesView(IdempotentMixin, GenericAPIView):
             v["source_note"],
             v["confirm_large_change"],
         )
-        return Response(sz.RateSerializer(row).data, status=status.HTTP_201_CREATED)
+        return Response(sz.FxRateSerializer(row).data, status=status.HTTP_201_CREATED)
 
 
 class RateHistoryView(Staff):
     permission_classes = [READ]
     pagination_class = DefaultCursorPagination
-    serializer_class = sz.RateSerializer
+    serializer_class = sz.FxRateSerializer
 
     @extend_schema(
         operation_id="fx_rates_history",
         summary="Every rate ever entered for one currency, newest first",
-        parameters=[sz.RateHistoryQuerySerializer],
-        responses={200: sz.RateSerializer(many=True), 400: problem("INVALID_FILTER"), **COMMON},
+        parameters=[sz.FxRateHistoryQuerySerializer],
+        responses={200: sz.FxRateSerializer(many=True), 400: problem("INVALID_FILTER"), **COMMON},
     )
     def get(self, request):
-        p = parse_query(request, sz.RateHistoryQuerySerializer)
+        p = parse_query(request, sz.FxRateHistoryQuerySerializer)
         rows = self.paginate_queryset(selectors.rate_history(p["currency"]))
-        return self.get_paginated_response(sz.RateSerializer(rows, many=True).data)
+        return self.get_paginated_response(sz.FxRateSerializer(rows, many=True).data)
