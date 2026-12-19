@@ -145,6 +145,16 @@ AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
 AI_CONVERSATION_RETENTION_DAYS = int(env("AI_CONVERSATION_RETENTION_DAYS", default="90"))
 AI_TOOL_CALL_RETENTION_DAYS = int(env("AI_TOOL_CALL_RETENTION_DAYS", default="365"))
 
+# Text-to-SQL ("ask your data", ai_manager tool run_sql). OFF by default. It only ever reads the
+# curated views in apps/ai_manager/ai_reader/datasets.py, on a separate read-only connection:
+# SQLite opens the same file `mode=ro`; PostgreSQL uses AI_READER_DATABASE_URL (the `ai_reader`
+# role, SELECT on the views only). On PostgreSQL a blank URL keeps the tool off.
+AI_SQL_ENABLED = env.bool("AI_SQL_ENABLED", default=False)
+AI_SQL_MAX_ROWS = int(env("AI_SQL_MAX_ROWS", default="200"))
+AI_SQL_TIMEOUT_SECONDS = float(env("AI_SQL_TIMEOUT_SECONDS", default="5"))
+AI_SQL_RATE_PER_MINUTE = int(env("AI_SQL_RATE_PER_MINUTE", default="12"))
+AI_READER_DATABASE_URL = env("AI_READER_DATABASE_URL", default="")
+
 # Google Workspace (per-staff Calendar, Tasks, Gmail). Blank client id/secret/redirect URI = the
 # whole module is disabled (503 GOOGLE_NOT_CONFIGURED). When enabled, GOOGLE_TOKEN_ENCRYPTION_KEY is
 # REQUIRED (no default): comma-separated Fernet keys, the first encrypts, the others only decrypt
@@ -157,16 +167,6 @@ GOOGLE_OAUTH_ALLOWED_REDIRECT_URIS = env.list("GOOGLE_OAUTH_ALLOWED_REDIRECT_URI
 GOOGLE_TOKEN_ENCRYPTION_KEY = env("GOOGLE_TOKEN_ENCRYPTION_KEY", default="")
 GOOGLE_HTTP_TIMEOUT_SECONDS = int(env("GOOGLE_HTTP_TIMEOUT_SECONDS", default="15"))
 
-REDIS_URL = env("REDIS_URL", default="")
-
-# Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
-CELERY_BROKER_URL = REDIS_URL or "memory://"
-CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
-CELERY_TASK_DEFAULT_QUEUE = "default"
-CELERY_TASK_QUEUES = (
-    Queue("critical"),
-    Queue("default"),
-    Queue("notifications"),
 # Documents (supplier invoices, contracts, policies): upload, text extraction / OCR and search.
 # OFF by default: with DOCUMENT_ENABLED=false every /documents endpoint except /documents/status
 # answers 503 DOCUMENTS_DISABLED. Storage backends: `local` (MEDIA_ROOT/documents) or `google_drive`
@@ -191,6 +191,16 @@ DOCUMENT_GDRIVE_CLIENT_ID = env("DOCUMENT_GDRIVE_CLIENT_ID", default="")
 DOCUMENT_GDRIVE_CLIENT_SECRET = env("DOCUMENT_GDRIVE_CLIENT_SECRET", default="")
 DOCUMENT_GDRIVE_REFRESH_TOKEN = env("DOCUMENT_GDRIVE_REFRESH_TOKEN", default="")
 
+REDIS_URL = env("REDIS_URL", default="")
+
+# Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
+CELERY_BROKER_URL = REDIS_URL or "memory://"
+CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_TASK_QUEUES = (
+    Queue("critical"),
+    Queue("default"),
+    Queue("notifications"),
     Queue("ai"),
     Queue("exports"),
 )
@@ -224,6 +234,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "ai_manager.purge_old",
         "schedule": 86400.0,  # daily: assistant conversation / tool-call retention
     },
+    "documents-requeue-stuck": {
+        "task": "documents.requeue_stuck",
+        "schedule": 300.0,  # every 5 minutes: re-dispatch extraction jobs that never finished
+    },
+    "documents-purge-deleted": {
+        "task": "documents.purge_deleted",
+        "schedule": 86400.0,  # daily: remove soft-deleted documents past their retention
+    },
     "inventory-reconcile-levels": {
         "task": "inventory.reconcile_levels",
         "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch
@@ -234,14 +252,6 @@ AUTH_USER_MODEL = "identity.User"
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
-    "documents-requeue-stuck": {
-        "task": "documents.requeue_stuck",
-        "schedule": 300.0,  # every 5 minutes: re-dispatch extraction jobs that never finished
-    },
-    "documents-purge-deleted": {
-        "task": "documents.purge_deleted",
-        "schedule": 86400.0,  # daily: remove soft-deleted documents past their retention
-    },
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
@@ -353,12 +363,12 @@ SPECTACULAR_SETTINGS = {
         "WithdrawalMethodEnum": ["bank", "bkash", "nagad"],
         "PayoutPurposeEnum": ["vendor", "employee", "customer_withdrawal", "refund"],
         "GmailDraftKindEnum": ["new", "reply", "forward"],
+        "DocumentStatusEnum": ["pending", "processing", "done", "failed", "ocr_unavailable"],
+        "DocumentKindEnum": ["supplier_invoice", "contract", "policy", "other"],
+        "DocumentVisibilityEnum": ["private", "staff", "roles", "store"],
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
         "apps.kernel.api.schema.add_problem_component",
     ],
 }
-        "DocumentStatusEnum": ["pending", "processing", "done", "failed", "ocr_unavailable"],
-        "DocumentKindEnum": ["supplier_invoice", "contract", "policy", "other"],
-        "DocumentVisibilityEnum": ["private", "staff", "roles", "store"],
