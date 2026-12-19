@@ -70,6 +70,29 @@ def test_commit_replays_with_same_idempotency_key(maker):
     assert len(maker.get("/payouts/batches").json()["results"]) == 1
 
 
+def test_replay_survives_a_new_multipart_boundary(maker):
+    """Browsers pick a fresh boundary on every request; the key must still replay."""
+    from rest_framework.test import APIClient
+
+    def send(boundary):
+        client: APIClient = maker.client
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="b.csv"\r\n'
+            f"Content-Type: text/csv\r\n\r\n{GOOD}\r\n--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="name"\r\n\r\nn\r\n--{boundary}--\r\n'
+        )
+        return client.post(
+            "/api/v1/payouts/batches/import",
+            data=body.encode(),
+            content_type=f"multipart/form-data; boundary={boundary}",
+            HTTP_IDEMPOTENCY_KEY="bound1",
+        )
+
+    a, b = send("AAAA1111"), send("BBBB2222")
+    assert a.status_code == b.status_code == 201, (a.content, b.content)
+    assert a.json()["id"] == b.json()["id"]
+
+
 def test_xlsx_import(maker):
     data = xlsx_bytes(
         [

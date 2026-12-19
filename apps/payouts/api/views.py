@@ -6,6 +6,8 @@ only see and create their own withdrawal requests (someone else's id is a 404). 
 1000 rows); each upload endpoint has a dry-run twin that writes nothing.
 """
 
+import hashlib
+
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
@@ -67,6 +69,25 @@ def _upload(request, serializer_class):
     data.is_valid(raise_exception=True)
     f = data.validated_data["file"]
     return data.validated_data, f.name, f.read(services.files.MAX_UPLOAD_BYTES + 1)
+
+
+class UploadIdempotency(IdempotentMixin):
+    """Multipart bodies differ per request (random boundary): key a replay on the file and form
+    fields instead, so a browser retry with the same Idempotency-Key replays the first result."""
+
+    def idempotency_body(self, request) -> bytes:
+        digest = hashlib.sha256()
+        for name, value in sorted(request.data.items()):
+            digest.update(name.encode() + b"\0")
+            if hasattr(value, "read"):
+                digest.update(value.name.encode() + b"\0")
+                for chunk in value.chunks():
+                    digest.update(chunk)
+                value.seek(0)
+            else:
+                digest.update(str(value).encode())
+            digest.update(b"\1")
+        return digest.digest()
 
 
 class Staff(GenericAPIView):
@@ -155,7 +176,7 @@ class ImportPreviewView(Staff):
         return Response(sz.PayoutImportPreviewSerializer(result).data)
 
 
-class ImportCommitView(IdempotentMixin, GenericAPIView):
+class ImportCommitView(UploadIdempotency, GenericAPIView):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
     pagination_class = None
@@ -337,7 +358,7 @@ class ResultsPreviewView(Staff):
         return Response(sz.PayoutReconcileSerializer(result).data)
 
 
-class ResultsCommitView(IdempotentMixin, GenericAPIView):
+class ResultsCommitView(UploadIdempotency, GenericAPIView):
     permission_classes = [WRITE]
     parser_classes = [MultiPartParser, FormParser]
     pagination_class = None

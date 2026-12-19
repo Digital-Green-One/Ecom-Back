@@ -49,6 +49,11 @@ class IdempotentMixin:
         guest token digest) so two strangers' keys never share the `anon:` scope."""
         return request.user.pk if request.user and request.user.is_authenticated else None
 
+    def idempotency_body(self, request: Request) -> bytes:
+        """The bytes that identify "the same request" for replay. Override for multipart uploads,
+        whose raw body carries a per-request boundary."""
+        return request.body
+
     def post(self, request: Request, *args, **kwargs) -> Response:
         user_id = self.idempotency_owner(request)
         if user_id is None and not self.allow_anonymous:
@@ -63,7 +68,7 @@ class IdempotentMixin:
                 f"Idempotency-Key must be printable ASCII of at most {KEY_MAX_LENGTH} characters.",
             )
         scope = build_scope(user_id, request.method, request.path)
-        request_hash = hash_request(request.method, request.path, request.body)
+        request_hash = hash_request(request.method, request.path, self.idempotency_body(request))
 
         def run() -> IdempotentResult:
             response = self.handle_idempotent(request)
