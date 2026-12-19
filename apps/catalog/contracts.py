@@ -239,3 +239,13 @@ def search_variants(q: str, limit: int = 10) -> list[VariantSnapshot]:
 def seed_catalog_demo() -> dict[str, int]:
     """Dev-only richer demo catalog on top of `seed_catalog` (idempotent)."""
     return seeds.seed_catalog_demo()
+
+
+def product_ids_by_name(names: Iterable[str] | None = None) -> dict[str, uuid.UUID]:
+    """Product ids keyed by product name (all products, or just `names`); for the dev seeders."""
+    from apps.catalog.models import Product
+
+    rows = Product.objects.all()
+    if names is not None:
+        rows = rows.filter(name__in=list(names))
+    return dict(rows.values_list("name", "id"))

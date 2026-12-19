@@ -58,3 +58,8 @@ def release(order_ref: uuid.UUID) -> int:
 def seed_promotions() -> dict[str, int]:
     """Dev-only demo coupons (idempotent)."""
     return seeds.seed_promotions()
+
+
+def seed_promotions_demo(product_ids: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only coupons in every state and automatic campaigns (idempotent)."""
+    return seeds.seed_promotions_demo(product_ids)
