@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.kernel.money import Money
-from apps.wallet import services
+from apps.wallet import seeds, services
 from apps.wallet.models import Wallet
 
 
@@ -66,3 +66,8 @@ def topup_limits() -> tuple[Decimal, Decimal]:
 def check_topup_amount(amount: Decimal) -> None:
     """TOPUP_AMOUNT_OUT_OF_RANGE (400) outside the limits."""
     services.check_topup_amount(amount)
+
+
+def seed_wallet(actors: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only demo top-up requests (every status) and staff adjustments (idempotent)."""
+    return seeds.seed_wallet(actors)

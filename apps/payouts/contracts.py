@@ -2,12 +2,13 @@
 `payout.item_paid` (accounting posts it) and `withdrawal.*` events through the outbox. The one
 read other modules may want is the display-only currency conversion; money stays BDT."""
 
+import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
 from apps.kernel.money import Money
-from apps.payouts import selectors
+from apps.payouts import seeds, selectors
 
 __all__ = ["DisplayAmount", "convert_for_display"]
 
@@ -27,3 +28,8 @@ def convert_for_display(amount: Money, currency: str) -> DisplayAmount | None:
         raise ValueError("only BDT amounts can be converted for display")
     found = selectors.convert(amount.amount, currency)
     return None if found is None else DisplayAmount(**found)
+
+
+def seed_payouts(actors: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only demo withdrawals, payout batches and exchange rates (idempotent)."""
+    return seeds.seed_payouts(actors)

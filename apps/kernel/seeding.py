@@ -76,7 +76,8 @@ def backdated(when: datetime, *fields: tuple[type[models.Model], str, ...]) -> I
 
     Outbox events always move (so accounting journals take the event's date). For each
     `(Model, field, ...)` the rows of that model created inside the block (by `created_at`) get
-    every listed field set to `when`. Only for mutable tables.
+    every listed field set to `when`, but only where it is already set (an unset `paid_at` stays
+    unset). Only for mutable tables.
     """
     start = timezone.now()
     try:
@@ -84,4 +85,10 @@ def backdated(when: datetime, *fields: tuple[type[models.Model], str, ...]) -> I
     finally:
         OutboxEvent.objects.filter(occurred_at__gte=start).update(occurred_at=when)
         for model, *names in fields:
-            model.objects.filter(created_at__gte=start).update(**dict.fromkeys(names, when))
+            pks = list(model.objects.filter(created_at__gte=start).values_list("pk", flat=True))
+            rows = model.objects.filter(pk__in=pks)
+            for name in names:
+                if name != "created_at" and model._meta.get_field(name).null:
+                    rows.filter(**{f"{name}__isnull": False}).update(**{name: when})
+                else:
+                    rows.update(**{name: when})

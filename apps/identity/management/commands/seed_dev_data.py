@@ -26,7 +26,9 @@ from apps.identity import contracts as identity
 from apps.identity import seeds
 from apps.inventory import contracts as inventory
 from apps.kernel import seeding
+from apps.payouts import contracts as payouts
 from apps.promotions import contracts as promotions
+from apps.wallet import contracts as wallet
 
 
 class Command(BaseCommand):
@@ -108,3 +110,5 @@ class Command(BaseCommand):
         self._line("promotions (demo)", promotions.seed_promotions_demo(products))
         self._line("accounting", accounting.seed_accounting(actors))
         self._line("content", content.seed_content(actors, products))
+        self._line("wallet", wallet.seed_wallet(actors))
+        self._line("payouts", payouts.seed_payouts(actors))

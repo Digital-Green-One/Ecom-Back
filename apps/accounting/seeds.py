@@ -140,7 +140,7 @@ def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
 
     for account, days, amount, vendor_i, memo in EXPENSES:
         spent_on = days_ago(days).date()
-        if not Expense.objects.filter(spent_on=spent_on, memo=memo, account__code=account).exists():
+        if not Expense.objects.filter(account__code=account, memo=memo, amount=amount).exists():
             services.record_expense(
                 finance,
                 spent_on,
