@@ -29,6 +29,10 @@ def get_for(user_id: UUID, profile_id: UUID) -> MeasurementProfile | None:
     return MeasurementProfile.objects.filter(user_id=user_id, pk=profile_id).first()
 
 
+def list_for_ids(user_id: UUID, profile_ids) -> list[MeasurementProfile]:
+    return list(MeasurementProfile.objects.filter(user_id=user_id, pk__in=list(profile_ids)))
+
+
 def values_of(profile: MeasurementProfile) -> dict[str, Decimal]:
     return {f: getattr(profile, f) for f in MEASUREMENT_FIELDS if getattr(profile, f) is not None}
 

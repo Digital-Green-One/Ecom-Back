@@ -1,5 +1,6 @@
 """Public surface of the identity module. Other modules import only from here."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -14,6 +15,7 @@ __all__ = [
     "get_address",
     "get_email",
     "get_measurement_profile",
+    "get_measurement_profiles",
     "suspend_user",
 ]
 
@@ -110,9 +112,26 @@ def get_address(user_id: UUID, address_id: UUID) -> AddressInfo | None:
     )
 
 
+def _measurement_info(p) -> MeasurementInfo:
+    return MeasurementInfo(id=p.id, name=p.name, unit=p.unit, snapshot=measurements.snapshot_of(p))
+
+
 def get_measurement_profile(user_id: UUID, profile_id: UUID) -> MeasurementInfo | None:
     """The user's own measurement profile, or None if it does not exist or is someone else's."""
     p = measurements.get_for(user_id, profile_id)
     if p is None:
         return None
-    return MeasurementInfo(id=p.id, name=p.name, unit=p.unit, snapshot=measurements.snapshot_of(p))
+    return _measurement_info(p)
+
+
+def get_measurement_profiles(
+    user_id: UUID, profile_ids: Iterable[UUID]
+) -> dict[UUID, MeasurementInfo]:
+    """The user's own profiles among `profile_ids`, by id (missing or foreign ids are omitted)."""
+    found = measurements.list_for_ids(user_id, profile_ids)
+    return {
+        p.id: MeasurementInfo(
+            id=p.id, name=p.name, unit=p.unit, snapshot=measurements.snapshot_of(p)
+        )
+        for p in found
+    }

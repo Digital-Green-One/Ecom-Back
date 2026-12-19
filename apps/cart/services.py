@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 
 from apps.cart.models import MAX_LINE_QTY, Cart, CartLine  # noqa: F401 (re-exported to the API)
 from apps.catalog import contracts as catalog
+from apps.identity import contracts as identity
 from apps.inventory import contracts as inventory
 from apps.kernel.errors import ApiError
 from apps.kernel.money import Money
@@ -38,8 +39,12 @@ class CartLineView:
     unit_price: Money | None
     line_total: Money | None
     available: int
-    issues: tuple[str, ...] = ()  # UNAVAILABLE, NO_PRICE, INSUFFICIENT_STOCK
+    issues: tuple[str, ...] = ()  # UNAVAILABLE, NO_PRICE, INSUFFICIENT_STOCK, CUSTOM_FIT_*
     weight_kg: Decimal = Decimal("0")  # per unit, from the variant attribute `weight_kg` (if any)
+    custom_fit: bool = False
+    measurement_profile_id: uuid.UUID | None = None
+    measurement_name: str | None = None  # None when the profile no longer exists
+    measurement: dict | None = None  # the profile's snapshot as checkout will copy it
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,13 @@ def _unit_weight(attributes: dict | None) -> Decimal:
     except InvalidOperation:
         return Decimal("0")
     return weight if weight.is_finite() and weight > 0 else Decimal("0")
+
+
+@dataclass(frozen=True)
+class CustomFit:
+    """What the caller wants a line's fit to become. `profile_id=None` returns it to standard."""
+
+    profile_id: uuid.UUID | None = None
 
 
 def _digest(token: str) -> str:
@@ -123,9 +135,34 @@ def _check_qty(variant_id: uuid.UUID, qty: int) -> None:
         raise _stock_error([{"variant_id": variant_id, "requested": qty, "available": available}])
 
 
-def add_line(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> tuple[Cart, str | None]:
-    """Add `qty` units (sums with an existing line). Returns the cart and a new guest token."""
+def _apply_fit(
+    owner: CartOwner, variant_id: uuid.UUID, fit: CustomFit
+) -> tuple[bool, uuid.UUID | None]:
+    """Validate a requested fit for the variant: custom-fit is for signed-in customers, products
+    flagged `allows_custom_fit` and the customer's own saved profiles (anyone else's: 404)."""
+    if fit.profile_id is None:
+        return False, None
+    if owner.user_id is None:
+        raise ApiError("CUSTOM_FIT_LOGIN_REQUIRED", 401, "Sign in to use a measurement profile.")
+    snap = catalog.get_variants([variant_id]).get(variant_id)
+    if snap is None:
+        raise ApiError("VARIANT_NOT_FOUND", 404, "Variant not found.")
+    if not snap.allows_custom_fit:
+        raise ApiError(
+            "CUSTOM_FIT_NOT_ALLOWED", 400, "This product is not available made-to-measure."
+        )
+    if identity.get_measurement_profile(owner.user_id, fit.profile_id) is None:
+        raise ApiError("MEASUREMENT_PROFILE_NOT_FOUND", 404, "Measurement profile not found.")
+    return True, fit.profile_id
+
+
+def add_line(
+    owner: CartOwner, variant_id: uuid.UUID, qty: int, fit: CustomFit | None = None
+) -> tuple[Cart, str | None]:
+    """Add `qty` units (sums with an existing line). Returns the cart and a new guest token.
+    `fit` (None = leave an existing line's fit alone) attaches or clears a measurement profile."""
     _require_sellable(variant_id)
+    wanted = _apply_fit(owner, variant_id, fit) if fit is not None else None
     with transaction.atomic():
         cart = find_cart(owner, lock=True)
         token = None
@@ -136,14 +173,27 @@ def add_line(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> tuple[Cart, s
         _check_qty(variant_id, total)
         if line:
             line.qty = total
-            line.save(update_fields=["qty", "updated_at"])
+            if wanted is not None:
+                line.custom_fit, line.measurement_profile_id = wanted
+            line.save(update_fields=["qty", "custom_fit", "measurement_profile_id", "updated_at"])
         else:
-            CartLine.objects.create(cart=cart, variant_id=variant_id, qty=total)
+            custom_fit, profile_id = wanted or (False, None)
+            CartLine.objects.create(
+                cart=cart,
+                variant_id=variant_id,
+                qty=total,
+                custom_fit=custom_fit,
+                measurement_profile_id=profile_id,
+            )
     return cart, token
 
 
-def set_qty(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> Cart | None:
-    """Set a line's quantity; 0 removes it. Unknown cart or line -> `CART_LINE_NOT_FOUND`."""
+def set_qty(
+    owner: CartOwner, variant_id: uuid.UUID, qty: int, fit: CustomFit | None = None
+) -> Cart | None:
+    """Set a line's quantity; 0 removes it. Unknown cart or line -> `CART_LINE_NOT_FOUND`.
+    `fit` (None = unchanged) attaches a measurement profile or clears it."""
+    wanted = _apply_fit(owner, variant_id, fit) if fit is not None and qty else None
     with transaction.atomic():
         cart = find_cart(owner, lock=True)
         line = cart.lines.filter(variant_id=variant_id).first() if cart else None
@@ -154,7 +204,9 @@ def set_qty(owner: CartOwner, variant_id: uuid.UUID, qty: int) -> Cart | None:
         else:
             _check_qty(variant_id, qty)
             line.qty = qty
-            line.save(update_fields=["qty", "updated_at"])
+            if wanted is not None:
+                line.custom_fit, line.measurement_profile_id = wanted
+            line.save(update_fields=["qty", "custom_fit", "measurement_profile_id", "updated_at"])
     return cart
 
 
@@ -195,6 +247,12 @@ def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
     variants = catalog.get_variants(ids)
     prices = catalog.get_current_prices(ids)
     stock = inventory.get_availability(ids)
+    profile_ids = {r.measurement_profile_id for r in rows if r.measurement_profile_id}
+    profiles = (
+        identity.get_measurement_profiles(cart.user_id, profile_ids)
+        if profile_ids and cart.user_id
+        else {}
+    )
     lines = []
     for row in rows:
         snap = variants.get(row.variant_id)
@@ -206,6 +264,12 @@ def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
             issues.append("NO_PRICE")
         if stock[row.variant_id] < row.qty:
             issues.append("INSUFFICIENT_STOCK")
+        profile = profiles.get(row.measurement_profile_id)
+        if row.custom_fit:
+            if snap is not None and not snap.allows_custom_fit:
+                issues.append("CUSTOM_FIT_NOT_ALLOWED")  # staff switched the product's flag off
+            if profile is None:
+                issues.append("MEASUREMENT_PROFILE_MISSING")  # deleted since it was attached
         lines.append(
             CartLineView(
                 variant_id=row.variant_id,
@@ -221,6 +285,10 @@ def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
                 available=stock[row.variant_id],
                 issues=tuple(issues),
                 weight_kg=_unit_weight(snap.attributes) if snap else Decimal("0"),
+                custom_fit=row.custom_fit,
+                measurement_profile_id=row.measurement_profile_id,
+                measurement_name=profile.name if profile else None,
+                measurement=profile.snapshot if profile else None,
             )
         )
     return CartSnapshot(cart.pk, tuple(lines))

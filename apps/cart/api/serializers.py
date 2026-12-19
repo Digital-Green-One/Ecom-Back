@@ -2,15 +2,47 @@
 
 from rest_framework import serializers
 
-from apps.cart.services import MAX_LINE_QTY
+from apps.cart.services import MAX_LINE_QTY, CustomFit
 
 
-class AddLineSerializer(serializers.Serializer):
+class CustomFitFields(serializers.Serializer):
+    """Optional tailoring fields shared by add and update. Absent = leave the line's fit alone;
+    a null/absent profile with `custom_fit=false` (or a null profile) returns it to standard."""
+
+    measurement_profile_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="One of your saved measurement profiles; only for custom-fit products.",
+    )
+    custom_fit = serializers.BooleanField(
+        required=False, help_text="True needs `measurement_profile_id`; false clears the fit."
+    )
+
+    def validate(self, attrs):
+        profile, flag = attrs.get("measurement_profile_id"), attrs.get("custom_fit")
+        if flag is True and profile is None:
+            raise serializers.ValidationError(
+                {"measurement_profile_id": "Choose a measurement profile for a custom fit."}
+            )
+        if flag is False and profile is not None:
+            raise serializers.ValidationError(
+                {"custom_fit": "custom_fit is false but a measurement profile was given."}
+            )
+        return attrs
+
+    def fit(self) -> CustomFit | None:
+        data = self.validated_data
+        if "measurement_profile_id" not in data and "custom_fit" not in data:
+            return None
+        return CustomFit(data.get("measurement_profile_id"))
+
+
+class AddLineSerializer(CustomFitFields):
     variant = serializers.UUIDField()
     qty = serializers.IntegerField(min_value=1, max_value=MAX_LINE_QTY, default=1)
 
 
-class SetQtySerializer(serializers.Serializer):
+class SetQtySerializer(CustomFitFields):
     qty = serializers.IntegerField(min_value=0, max_value=MAX_LINE_QTY)
 
 
@@ -30,6 +62,11 @@ class CartLineSerializer(serializers.Serializer):
     line_total = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
     available = serializers.IntegerField()
     issues = serializers.ListField(child=serializers.CharField())
+    custom_fit = serializers.BooleanField()
+    measurement_profile_id = serializers.UUIDField(allow_null=True)
+    measurement_name = serializers.CharField(
+        allow_null=True, help_text="Null when the attached profile was deleted."
+    )
 
 
 class AppliedPromotionSerializer(serializers.Serializer):

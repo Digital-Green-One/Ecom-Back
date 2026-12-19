@@ -38,11 +38,20 @@ class CartLine(BaseModel):
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name="lines")
     variant_id = models.UUIDField()
     qty = models.PositiveIntegerField()
+    # Tailoring: a saved measurement profile (identity) attached to the line, by id only. It is
+    # copied onto the order line at checkout; a deleted profile leaves a flagged, unbuyable line.
+    custom_fit = models.BooleanField(default=False)
+    measurement_profile_id = models.UUIDField(null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "id"]
         constraints = [
             models.UniqueConstraint(fields=["cart", "variant_id"], name="uniq_cart_line_variant"),
+            models.CheckConstraint(
+                condition=Q(custom_fit=False, measurement_profile_id__isnull=True)
+                | Q(custom_fit=True, measurement_profile_id__isnull=False),
+                name="cart_line_custom_fit_has_profile",
+            ),
             models.CheckConstraint(
                 condition=Q(qty__gte=1, qty__lte=MAX_LINE_QTY), name="cart_line_qty_range"
             ),

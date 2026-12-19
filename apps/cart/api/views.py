@@ -18,9 +18,10 @@ from apps.promotions import contracts as promotions
 
 PROBLEM = {"$ref": "#/components/schemas/Problem"}
 CODES = {
-    400: "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE",
-    401: "UNAUTHENTICATED",
-    404: "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND",
+    400: "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE, CUSTOM_FIT_NOT_ALLOWED",
+    401: "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED",
+    404: "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, "
+    "MEASUREMENT_PROFILE_NOT_FOUND",
     409: "STOCK_UNAVAILABLE (with `shortages`), WISHLIST_FULL",
     422: "COUPON_NOT_FOUND, COUPON_EXPIRED, COUPON_EXHAUSTED, COUPON_MIN_SUBTOTAL, ...",
 }
@@ -68,6 +69,10 @@ def render(owner: CartOwner, coupon: str | None = None, cart_token: str | None =
             {
                 **{k: getattr(ln, k) for k in ("variant_id", "product_id", "product_name", "sku")},
                 **{k: getattr(ln, k) for k in ("color", "size", "qty", "available", "issues")},
+                **{
+                    k: getattr(ln, k)
+                    for k in ("custom_fit", "measurement_profile_id", "measurement_name")
+                },
                 "unit_price": ln.unit_price.amount if ln.unit_price else None,
                 "line_total": ln.line_total.amount if ln.line_total else None,
             }
@@ -128,14 +133,14 @@ class CartLinesView(CartBase):
         summary="Add units of a variant (creates a guest cart and token when needed)",
         request=serializers.AddLineSerializer,
         parameters=[CART_TOKEN],
-        responses={201: serializers.CartSerializer, **problems(400, 404, 409)},
+        responses={201: serializers.CartSerializer, **problems(400, 401, 404, 409)},
     )
     def post(self, request):
         data = serializers.AddLineSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         owner = owner_of(request)
         cart, token = services.add_line(
-            owner, data.validated_data["variant"], data.validated_data["qty"]
+            owner, data.validated_data["variant"], data.validated_data["qty"], data.fit()
         )
         if token:
             owner = CartOwner(None, token)
@@ -145,16 +150,16 @@ class CartLinesView(CartBase):
 class CartLineView(CartBase):
     @extend_schema(
         operation_id="cart_lines_update",
-        summary="Set a line's quantity (0 removes it)",
+        summary="Set a line's quantity (0 removes it); can attach or clear a measurement profile",
         request=serializers.SetQtySerializer,
         parameters=[CART_TOKEN],
-        responses={200: serializers.CartSerializer, **problems(400, 404, 409)},
+        responses={200: serializers.CartSerializer, **problems(400, 401, 404, 409)},
     )
     def patch(self, request, variant):
         data = serializers.SetQtySerializer(data=request.data)
         data.is_valid(raise_exception=True)
         owner = owner_of(request)
-        services.set_qty(owner, variant, data.validated_data["qty"])
+        services.set_qty(owner, variant, data.validated_data["qty"], data.fit())
         return Response(render(owner))
 
     @extend_schema(
