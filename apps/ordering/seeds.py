@@ -16,7 +16,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.cart import contracts as cart
@@ -284,12 +284,14 @@ class _Catalogue:
         snaps = catalog.get_variants(ids)
         prices = catalog.get_current_prices(ids)
         self.by_product: dict[uuid.UUID, list] = {}
-        for vid in sorted(ids, key=lambda v: snaps[v].sku):
+        for vid in sorted(
+            ids, key=lambda v: (snaps[v].product_name, snaps[v].color, snaps[v].size)
+        ):
             if vid in prices:
                 self.by_product.setdefault(snaps[vid].product_id, []).append(
                     (snaps[vid], prices[vid].amount)
                 )
-        self.products = sorted(self.by_product, key=lambda p: self.by_product[p][0][0].sku)
+        self.products = sorted(self.by_product, key=lambda p: self.by_product[p][0][0].product_name)
 
     def pick(self, source, band: str, fit: bool, lines: int, exclude=()):
         low, high = {
@@ -363,6 +365,11 @@ def _place_online(actors, catalogue, spec, pickup_id) -> Order | None:
                         ),
                         now=when,
                     )
+        except IntegrityError:
+            # SQLite CHECKs compare floats: a discount split into odd cents can trip the order
+            # arithmetic constraints. The transaction rolled back, so draw a different basket.
+            if attempt == 5:
+                raise
         except ApiError as exc:
             if attempt == 5:
                 raise

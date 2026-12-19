@@ -63,8 +63,9 @@ def _once(reason: str) -> bool:
 
 def _sorted_variants() -> list:
     ids = catalog.sellable_variant_ids()
-    by_sku = catalog.get_variants(ids)
-    return [v for v, _ in sorted(by_sku.items(), key=lambda kv: kv[1].sku)]
+    snaps = catalog.get_variants(ids)
+    key = lambda kv: (kv[1].product_name, kv[1].color, kv[1].size)  # noqa: E731 - stable across DBs
+    return [v for v, _ in sorted(snaps.items(), key=key)]
 
 
 def _stamp_transfer(transfer, created, dispatched=None, completed=None) -> None:

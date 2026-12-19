@@ -66,7 +66,7 @@ def seed_carts_demo(actors: dict[uuid.UUID, uuid.UUID]) -> dict[str, int]:
     deterministically from the sellable catalog."""
     ids = catalog.sellable_variant_ids()
     snaps = catalog.get_variants(ids)
-    ordered = sorted(ids, key=lambda v: snaps[v].sku)
+    ordered = sorted(ids, key=lambda v: (snaps[v].product_name, snaps[v].color, snaps[v].size))
     by_product: dict[uuid.UUID, uuid.UUID] = {}
     for vid in ordered:
         by_product.setdefault(snaps[vid].product_id, vid)
