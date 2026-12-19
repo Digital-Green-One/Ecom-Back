@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test import override_settings
 
 from apps.accounting import contracts as accounting
+from apps.ai_manager import contracts as ai_manager
 from apps.cart import contracts as cart
 from apps.catalog import contracts as catalog
 from apps.content import contracts as content
@@ -122,4 +123,5 @@ class Command(BaseCommand):
         self._line("notifications", notifications.seed_notifications(actors))
         self._line("cart", cart.seed_carts_demo(actors))
         self._line("documents", documents.seed_documents(actors, stores))
+        self._line("ai_manager", ai_manager.seed_ai_manager(actors))
         self._line("payouts", payouts.seed_payouts(actors))
