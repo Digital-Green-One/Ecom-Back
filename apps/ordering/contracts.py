@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from apps.kernel.actor import Actor
-from apps.ordering import lifecycle, selectors
+from apps.ordering import lifecycle, seeds, selectors
 
 
 @dataclass(frozen=True)
@@ -218,3 +218,8 @@ def top_customers(start, end, limit: int = 20) -> list[dict]:
         .order_by("-revenue", "user_id")[:limit]
     )
     return [dict(r) for r in rows]
+
+
+def seed_ordering(actors: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only demo orders in every state, POS sales, notes and reviews (idempotent)."""
+    return seeds.seed_ordering(actors)

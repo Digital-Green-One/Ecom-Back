@@ -149,3 +149,36 @@ def pickup_points() -> list[PickupInfo]:
 def seed_fulfillment(flagship_store_id: uuid.UUID | None = None) -> dict[str, int]:
     """Dev-only demo shipping zones and a pickup point (idempotent)."""
     return seeds.seed_fulfillment(flagship_store_id)
+
+
+# --- dev-only demo helpers (the order seeder drives an order's delivery story) ----------------
+
+
+def seed_fulfillment_demo(store_ids_by_code: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only extra shipping zones and pickup points (idempotent)."""
+    return seeds.seed_fulfillment_demo(store_ids_by_code)
+
+
+def seed_couriers():
+    """Context manager: fake Steadfast/Pathao clients (no HTTP); yields them by name."""
+    return seeds.demo_couriers()
+
+
+def seed_book_shipment(actor, order_id: uuid.UUID, courier: str, tracking: str = "", fail=False):
+    """Book a packed order with a courier (a manual shipment takes `tracking`)."""
+    return seeds.book(actor, order_id, courier, tracking, fail)
+
+
+def seed_shipment_steps(path: str) -> int:
+    """How many statuses the demo tracking path has (the first one is the booking)."""
+    return seeds.steps(path)
+
+
+def seed_advance_shipment(actor, order_id: uuid.UUID, path: str, step: int):
+    """Apply status `step` (1-based, after the booking) of a demo tracking path to the shipment."""
+    return seeds.advance(actor, order_id, path, step)
+
+
+def seed_remit_cod(order_id: uuid.UUID, fraction: str, note: str = "") -> None:
+    """The courier remits `fraction` of the cash it collected for the order."""
+    seeds.remit(order_id, fraction, note)

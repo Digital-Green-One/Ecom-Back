@@ -113,7 +113,7 @@ def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
 
     # opening balances: owner's capital in cash, opening stock at cost
     for key, memo, debit, amount in (
-        ("demo-capital", "Owner capital injected", services.CASH, "600000"),
+        ("demo-capital", "Owner capital injected", services.CASH, "1600000"),
         ("demo-opening-stock", "Opening stock at cost", services.INVENTORY, "350000"),
     ):
         if not JournalEntry.objects.filter(source_key=f"manual:{key}").exists():

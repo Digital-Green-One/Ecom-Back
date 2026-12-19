@@ -18,6 +18,8 @@ __all__ = [
     "get_email",
     "get_measurement_profile",
     "get_measurement_profiles",
+    "default_contact",
+    "measurement_profile_ids",
     "seed_demo_people",
     "suspend_user",
 ]
@@ -153,3 +155,31 @@ def seed_demo_people(store_ids_by_code: dict[str, UUID], password: str) -> dict[
 def demo_account_ids() -> dict[str, UUID]:
     """Dev-only: id of every demo account by key ("admin", "manager2", "c01", "customer1", ...)."""
     return seeds.demo_account_ids()
+
+
+def default_contact(user_id: UUID) -> dict[str, str]:
+    """Checkout contact for a customer from their account and default saved address (dev seeds)."""
+    user = selectors.get_user(user_id)
+    address = next((a for a in addresses.list_for(user) if a.is_default), None) or next(
+        iter(addresses.list_for(user)), None
+    )
+    return {
+        "customer_name": (address.recipient_name if address else user.name) or user.mobile,
+        "phone": (address.phone if address else user.mobile).replace("+88", ""),
+        "email": user.email or "",
+        "ship_line1": address.line1 if address else "",
+        "ship_line2": address.line2 if address else "",
+        "ship_city": address.city if address else "",
+        "ship_district": address.district if address else "",
+        "ship_postal_code": address.postal_code if address else "",
+    }
+
+
+def measurement_profile_ids(user_id: UUID) -> list[UUID]:
+    """Ids of the customer's saved measurement profiles, oldest first (dev seeds)."""
+    return [
+        p.id
+        for p in measurements.MeasurementProfile.objects.filter(user_id=user_id).order_by(
+            "created_at"
+        )
+    ]

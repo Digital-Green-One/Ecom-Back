@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
-from apps.payments import services
+from apps.payments import seeds, services
 from apps.payments.models import Payment
 
 
@@ -41,3 +41,40 @@ def payments_summary(start, end) -> list[dict]:
         .order_by("gateway", "status")
     )
     return [dict(r) for r in rows]
+
+
+# --- dev-only demo helpers (the order seeder drives an order's payment story) -----------------
+
+
+def seed_gateways():
+    """Context manager: fake SSLCommerz/Stripe adapters (nothing leaves the process)."""
+    return seeds.demo_gateways()
+
+
+def seed_pay_order(
+    order_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    gateway: str,
+    outcome: str,
+    phone: str = "",
+    txn: str = "",
+) -> str:
+    """Settle an online order's payment as succeeded/failed/cancelled/flagged/pending."""
+    return seeds.pay_order(order_id, user_id, gateway, outcome, phone, txn)
+
+
+def seed_topup_online(user_id: uuid.UUID, gateway: str, amount: str, outcome: str) -> str:
+    """An online wallet top-up (succeeded credits the wallet, failed does not)."""
+    return seeds.topup_online(user_id, gateway, amount, outcome)
+
+
+def seed_refund_order(
+    staff_id: uuid.UUID,
+    order_id: uuid.UUID,
+    method: str,
+    amount: str | None,
+    reason: str,
+    key: str,
+) -> None:
+    """Refund a captured order payment to the gateway or the wallet (idempotent by key)."""
+    seeds.refund_order(staff_id, order_id, method, amount, reason, key)

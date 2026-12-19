@@ -2,7 +2,7 @@
 
 import uuid
 
-from apps.cart import services
+from apps.cart import seeds, services
 from apps.cart.services import CartLineView, CartOwner, CartSnapshot
 
 __all__ = [
@@ -11,6 +11,8 @@ __all__ = [
     "CartSnapshot",
     "checkout_snapshot",
     "clear_cart",
+    "seed_carts",
+    "seed_fill_cart",
     "snapshot",
 ]
 
@@ -28,3 +30,18 @@ def checkout_snapshot(owner: CartOwner) -> CartSnapshot:
 
 def clear_cart(cart_id: uuid.UUID) -> None:
     services.clear_cart(cart_id)
+
+
+Lines = list[tuple[uuid.UUID, int, uuid.UUID | None]]  # (variant id, qty, measurement profile id)
+
+
+def seed_fill_cart(user_id: uuid.UUID | None, lines: Lines) -> CartOwner:
+    """Dev-only: fill a user's (or a new guest) cart through the cart service; returns the owner."""
+    return seeds.fill_cart(user_id, lines)
+
+
+def seed_carts(
+    carts: dict[uuid.UUID, Lines], guest_lines: Lines, wishlists: dict[uuid.UUID, list[uuid.UUID]]
+) -> dict[str, int]:
+    """Dev-only open carts, a guest cart and wishlists (idempotent)."""
+    return seeds.seed_carts(carts, guest_lines, wishlists)
