@@ -30,6 +30,7 @@ from apps.kernel import seeding
 from apps.ordering import contracts as ordering
 from apps.payouts import contracts as payouts
 from apps.promotions import contracts as promotions
+from apps.support import contracts as support
 from apps.wallet import contracts as wallet
 
 
@@ -115,5 +116,6 @@ class Command(BaseCommand):
         self._line("wallet", wallet.seed_wallet(actors))
         self._line("fulfillment (demo)", fulfillment.seed_fulfillment_demo(stores))
         self._line("ordering", ordering.seed_ordering(actors))
+        self._line("support", support.seed_support(actors))
         self._line("cart", cart.seed_carts_demo(actors))
         self._line("payouts", payouts.seed_payouts(actors))

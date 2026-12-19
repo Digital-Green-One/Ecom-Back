@@ -223,3 +223,11 @@ def top_customers(start, end, limit: int = 20) -> list[dict]:
 def seed_ordering(actors: dict[str, uuid.UUID]) -> dict[str, int]:
     """Dev-only demo orders in every state, POS sales, notes and reviews (idempotent)."""
     return seeds.seed_ordering(actors)
+
+
+def seed_order_id(demo_number: int) -> uuid.UUID | None:
+    """Dev-only: id of demo order `demo_number` (its customer note carries a `[demo-NN]` marker)."""
+    from apps.ordering.models import Order
+
+    marker = f"[demo-{demo_number:02d}]"
+    return Order.objects.filter(note__contains=marker).values_list("pk", flat=True).first()
