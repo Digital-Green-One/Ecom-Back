@@ -185,7 +185,7 @@ class VerifyEmailView(_AuthEndpoint):
     @extend_schema(
         operation_id="auth_email_verify",
         summary="Confirm an email address from an emailed link (single use)",
-        request=serializers.TokenSerializer,
+        request=serializers.LinkTokenSerializer,
         responses={
             204: OpenApiResponse(description="Email verified (also when already verified)."),
             400: problem("VALIDATION_ERROR or INVALID_VERIFICATION_TOKEN"),
@@ -193,7 +193,7 @@ class VerifyEmailView(_AuthEndpoint):
         },
     )
     def post(self, request):
-        serializer = serializers.TokenSerializer(data=request.data)
+        serializer = serializers.LinkTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.verify_email(serializer.validated_data["token"])
         return Response(status=status.HTTP_204_NO_CONTENT)

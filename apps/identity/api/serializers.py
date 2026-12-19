@@ -113,12 +113,12 @@ class AcceptedSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
-class TokenSerializer(serializers.Serializer):
+class LinkTokenSerializer(serializers.Serializer):
     # Tokens are `secrets.token_urlsafe(32)`: printable ASCII only.
     token = serializers.RegexField(r"\A[\x21-\x7e]+\Z", max_length=128)
 
 
-class ResetPasswordSerializer(TokenSerializer):
+class ResetPasswordSerializer(LinkTokenSerializer):
     new_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
 
     def validate_new_password(self, value: str) -> str:
