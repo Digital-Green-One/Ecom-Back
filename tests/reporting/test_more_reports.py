@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.fulfillment.models import Shipment
 from apps.reporting import selectors, xlsx
 from tests.catalog.conftest import client_for
-from tests.ordering.conftest import _clean_context, place, staff, store, variants  # noqa: F401
+from tests.ordering.conftest import place, staff
 from tests.ordering.test_lifecycle import advance, move
 
 pytestmark = pytest.mark.django_db
