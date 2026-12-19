@@ -1,9 +1,10 @@
+import importlib
 from decimal import Decimal
 
 import pytest
 
+from apps.accounting import handlers as accounting_handlers
 from apps.accounting.models import JournalEntry
-from apps.kernel.events import autodiscover_handlers
 from apps.kernel.outbox import OutboxEvent, relay_pending
 from apps.payouts.models import PayoutStatusHistory
 from tests.payouts.conftest import (
@@ -128,7 +129,7 @@ def test_gateway_stub_never_moves_money_even_when_configured(maker, checker, set
 
 
 def test_paid_items_post_to_accounting_once(maker, checker):
-    autodiscover_handlers()
+    importlib.reload(accounting_handlers)  # other tests clear the subscriber registry
     b = processing_batch(maker, checker)
     maker.post(f"/payouts/batches/{b['id']}/mark-paid", {"txn_ref": "T1"})
     relay_pending()

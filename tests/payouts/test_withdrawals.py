@@ -1,9 +1,10 @@
+import importlib
 from decimal import Decimal
 
 import pytest
 
+from apps.accounting import handlers as accounting_handlers
 from apps.kernel.errors import ApiError
-from apps.kernel.events import autodiscover_handlers
 from apps.kernel.money import Money
 from apps.kernel.outbox import relay_pending
 from apps.wallet import contracts as wallet
@@ -84,7 +85,7 @@ def test_reject_needs_reason_and_releases_hold(customer, maker):
 
 
 def test_paid_withdrawal_captures_hold_and_posts_accounting(customer, maker, checker):
-    autodiscover_handlers()
+    importlib.reload(accounting_handlers)  # other tests clear the subscriber registry
     fund(customer, "1000.00")
     wd = request_wd(customer).json()
     r = maker.post(f"/payouts/withdrawals/{wd['id']}/approve", {})
