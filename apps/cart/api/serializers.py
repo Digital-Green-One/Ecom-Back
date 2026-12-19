@@ -51,6 +51,11 @@ class CartSerializer(serializers.Serializer):
     total = serializers.DecimalField(max_digits=12, decimal_places=2)
     applied = AppliedPromotionSerializer(many=True)
     free_delivery = serializers.BooleanField()
+    weight_kg = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        help_text="Total weight from the variants' `weight_kg` attribute (0 when none set).",
+    )
     checkoutable = serializers.BooleanField()
 
 

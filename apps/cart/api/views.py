@@ -87,6 +87,7 @@ def render(owner: CartOwner, coupon: str | None = None, cart_token: str | None =
             for a in applied
         ],
         "free_delivery": free_delivery,
+        "weight_kg": snap.weight_kg,
         "checkoutable": snap.is_checkoutable,
     }
     return serializers.CartSerializer(data).data  # Decimal -> "100.00", never a float

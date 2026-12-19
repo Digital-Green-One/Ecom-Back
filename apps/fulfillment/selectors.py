@@ -1,9 +1,11 @@
 """Reads. Scope: admin/manager/finance/support see all; warehouse sees shipments of its stores;
 customers see their own. Anything else is 404, never 403."""
 
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 
-from apps.fulfillment.models import Shipment
+from apps.fulfillment.models import PickupPoint, Shipment, ShippingZone
+from apps.fulfillment.zones import PickupPointNotFound, ZoneNotFound
 from apps.kernel.actor import Actor
 from apps.kernel.errors import ApiError
 
@@ -39,3 +41,26 @@ def get_shipment(actor: Actor, pk) -> Shipment:
         return scoped(actor).get(pk=pk)
     except (Shipment.DoesNotExist, ValueError, TypeError):
         raise ShipmentNotFound() from None
+
+
+def list_zones() -> QuerySet[ShippingZone]:
+    return ShippingZone.objects.all()
+
+
+def get_zone(pk) -> ShippingZone:
+    try:
+        return ShippingZone.objects.get(pk=pk)
+    except (ShippingZone.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise ZoneNotFound() from None
+
+
+def list_points(*, active_only: bool = False) -> QuerySet[PickupPoint]:
+    queryset = PickupPoint.objects.all()
+    return queryset.filter(is_active=True) if active_only else queryset
+
+
+def get_point(pk) -> PickupPoint:
+    try:
+        return PickupPoint.objects.get(pk=pk)
+    except (PickupPoint.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise PickupPointNotFound() from None

@@ -5,7 +5,23 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+from apps.fulfillment import rates
 from apps.fulfillment.models import Shipment
+from apps.fulfillment.rates import DeliveryCharge, DeliveryQuote, MethodQuote, PickupInfo
+
+__all__ = [
+    "DeliveryCharge",
+    "DeliveryQuote",
+    "MethodQuote",
+    "PickupInfo",
+    "ShipmentInfo",
+    "cod_aging",
+    "cod_outstanding",
+    "delivery_charge",
+    "pickup_points",
+    "quote_delivery",
+    "shipment_for_order",
+]
 
 
 @dataclass(frozen=True)
@@ -102,3 +118,28 @@ def cod_aging(today) -> list[dict]:
                 slot["awaiting_remittance"] += max(open_remit, zero)
                 break
     return out
+
+
+def quote_delivery(
+    district: str, subtotal: Decimal, weight_kg: Decimal = Decimal("0"), free_delivery: bool = False
+) -> DeliveryQuote:
+    """What each delivery method costs to `district` (zone fee, urgent surcharge, pickup)."""
+    return rates.quote_delivery(district, subtotal, weight_kg, free_delivery)
+
+
+def delivery_charge(
+    district: str,
+    method: str,
+    subtotal: Decimal,
+    weight_kg: Decimal = Decimal("0"),
+    free_delivery: bool = False,
+    pickup_point_id: uuid.UUID | None = None,
+) -> DeliveryCharge:
+    """The fee checkout charges for `method`; `ApiError` 400 when the method is not available."""
+    return rates.delivery_charge(
+        district, method, subtotal, weight_kg, free_delivery, pickup_point_id
+    )
+
+
+def pickup_points() -> list[PickupInfo]:
+    return rates.pickup_points()

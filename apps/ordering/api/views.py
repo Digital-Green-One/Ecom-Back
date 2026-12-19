@@ -121,6 +121,8 @@ class CheckoutView(IdempotentMixin, GenericAPIView):
                 coupon_code=values.get("coupon_code") or None,
                 payment_method=values["payment_method"],
                 use_wallet=values.get("use_wallet"),
+                delivery_method=values["delivery_method"],
+                pickup_point_id=values.get("pickup_point"),
             ),
         )
         headers = {"Location": f"/api/v1/orders/{order.pk}"} if owner.user_id else {}

@@ -17,6 +17,7 @@ from django.utils import timezone
 from apps.audit import contracts as audit
 from apps.cart import contracts as cart
 from apps.catalog import contracts as catalog
+from apps.fulfillment import contracts as fulfillment
 from apps.inventory import contracts as inventory
 from apps.kernel.errors import ApiError
 from apps.kernel.money import Money
@@ -45,14 +46,8 @@ class CheckoutRequest:
     coupon_code: str | None = None
     payment_method: str = "cod"
     use_wallet: Decimal | None = None  # wallet funds to pay with; the rest is cash on delivery
-
-
-def delivery_fee_for(total_after_discount: Money, free_delivery: bool) -> Money:
-    """Flat fee from settings, free via a free-delivery promotion or above the threshold."""
-    threshold = Decimal(str(settings.ORDERING_FREE_DELIVERY_THRESHOLD))
-    if free_delivery or (threshold > 0 and total_after_discount.amount >= threshold):
-        return Money.of("0")
-    return Money.of(settings.ORDERING_DELIVERY_FEE)
+    delivery_method: str = "standard"  # standard | urgent | pickup
+    pickup_point_id: uuid.UUID | None = None  # required for pickup
 
 
 def _unavailable(lines) -> ApiError:
@@ -86,7 +81,26 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
     ]
     breakdown = promotions.apply(priced, request.coupon_code, owner.user_id)
     discounts = {d.variant_id: d.discount for d in breakdown.line_discounts}
-    fee = delivery_fee_for(breakdown.total, breakdown.free_delivery)
+    # The same function the public quote endpoint uses, so the quoted fee is the charged fee.
+    charge = fulfillment.delivery_charge(
+        request.contact.get("ship_district", ""),
+        request.delivery_method,
+        breakdown.total.amount,
+        snap.weight_kg,
+        breakdown.free_delivery,
+        request.pickup_point_id,
+    )
+    fee = Money.of(charge.fee)
+    contact = dict(request.contact)
+    store_ids = inventory.online_store_ids()
+    if charge.pickup is not None:  # snapshot where the customer collects, prefer that store's stock
+        contact["ship_line1"] = f"Pickup: {charge.pickup.name}"
+        contact["ship_line2"] = charge.pickup.address
+        if charge.pickup.store_id in store_ids:
+            store_ids = [
+                charge.pickup.store_id,
+                *(i for i in store_ids if i != charge.pickup.store_id),
+            ]
     zero = Money.of("0")
 
     order_id = uuid.uuid4()
@@ -94,7 +108,7 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
     reservations = inventory.reserve(
         order_id,
         [(ln.variant_id, ln.qty) for ln in snap.lines],
-        inventory.online_store_ids(),
+        store_ids,
         ttl=timedelta(hours=settings.ORDERING_RESERVATION_TTL_HOURS),
     )
     store_of = {r.variant_id: r.store_id for r in reservations}
@@ -141,7 +155,9 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
         wallet_amount=wallet_part.amount,
         payment_method=request.payment_method,
         coupon_code=coupon,
-        **{k: request.contact.get(k, "") for k in ADDRESS_FIELDS},
+        delivery_method=charge.method,
+        delivery_zone=charge.zone,
+        **{k: contact.get(k, "") for k in ADDRESS_FIELDS},
     )
     _save_with_unique_number(order, now)
     OrderLine.objects.bulk_create(line_rows)
@@ -171,6 +187,7 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
             "subtotal": order.subtotal,
             "discount_total": order.discount_total,
             "delivery_fee": order.delivery_fee,
+            "delivery_method": order.delivery_method,
             "vat_total": order.vat_total,
             "grand_total": order.grand_total,
             "wallet_amount": order.wallet_amount,

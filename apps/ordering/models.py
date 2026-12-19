@@ -23,6 +23,18 @@ class Order(VersionedModel):
     class PaymentMethod(models.TextChoices):
         COD = "cod", "Cash on delivery"
         ONLINE = "online", "Online payment"
+        CASH = "cash", "Cash (in store)"
+        CARD = "card", "Card (in store)"
+
+    class Channel(models.TextChoices):
+        ONLINE = "online", "Online"
+        POS = "pos", "Point of sale"
+
+    class DeliveryMethod(models.TextChoices):
+        STANDARD = "standard", "Standard delivery"
+        URGENT = "urgent", "Urgent delivery"
+        PICKUP = "pickup", "Store pickup"
+        IN_STORE = "in_store", "Handed over in store"
 
     class PaymentStatus(models.TextChoices):
         UNPAID = "unpaid", "Unpaid"
@@ -40,6 +52,12 @@ class Order(VersionedModel):
         max_length=8, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID
     )
     currency = models.CharField(max_length=3, default="BDT")
+    channel = models.CharField(max_length=8, choices=Channel.choices, default=Channel.ONLINE)
+    cashier_id = models.UUIDField(null=True, blank=True)  # the staff member of a POS sale
+    delivery_method = models.CharField(
+        max_length=10, choices=DeliveryMethod.choices, default=DeliveryMethod.STANDARD
+    )
+    delivery_zone = models.CharField(max_length=100, blank=True, default="")  # name at checkout
     customer_name = models.CharField(max_length=120)
     phone = models.CharField(max_length=20)
     email = models.EmailField(blank=True, default="")
@@ -66,10 +84,12 @@ class Order(VersionedModel):
         indexes = [
             models.Index(fields=["user_id", "-placed_at"], name="order_user_idx"),
             models.Index(fields=["status", "-placed_at"], name="order_status_idx"),
+            models.Index(fields=["phone"], name="order_phone_idx"),
         ]
         constraints = [
             models.CheckConstraint(
-                condition=Q(payment_method__in=["cod", "online"]), name="order_payment_method_valid"
+                condition=Q(payment_method__in=["cod", "online", "cash", "card"]),
+                name="order_payment_method_valid",
             ),
             models.CheckConstraint(
                 condition=Q(subtotal__gte=0, discount_total__gte=0, delivery_fee__gte=0)

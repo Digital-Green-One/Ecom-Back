@@ -81,3 +81,58 @@ class ShipmentEvent(BaseModel):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class ShippingZone(VersionedModel):
+    """A delivery zone: the districts it covers and what delivering there costs.
+
+    The fee for a delivery is `standard_fee` (free at/above `free_over`), plus `per_kg_fee` for
+    every started kg over `included_kg`, plus `urgent_surcharge` for the urgent method (null =
+    urgent not offered here). A default zone catches every district no other zone lists.
+    """
+
+    name = models.CharField(max_length=100, unique=True)
+    districts = models.JSONField(default=list, blank=True)  # district names, matched ignoring case
+    is_default = models.BooleanField(default=False)
+    standard_fee = models.DecimalField(max_digits=10, decimal_places=2)
+    urgent_surcharge = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    free_over = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    per_kg_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    included_kg = models.DecimalField(max_digits=6, decimal_places=2, default=1)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=Q(is_default=True, is_active=True),
+                name="uniq_active_default_zone",
+            ),
+            models.CheckConstraint(
+                condition=Q(standard_fee__gte=0, per_kg_fee__gte=0, included_kg__gte=0),
+                name="zone_fees_gte_0",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PickupPoint(VersionedModel):
+    """Where a customer can collect an order. `store_id` (when set) is the store whose stock is
+    reserved first for pickup orders."""
+
+    name = models.CharField(max_length=100, unique=True)
+    address = models.CharField(max_length=300)
+    phone = models.CharField(max_length=20, blank=True, default="")
+    store_id = models.UUIDField(null=True, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self) -> str:
+        return self.name

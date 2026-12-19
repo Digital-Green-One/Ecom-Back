@@ -6,6 +6,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 
@@ -38,6 +39,7 @@ class CartLineView:
     line_total: Money | None
     available: int
     issues: tuple[str, ...] = ()  # UNAVAILABLE, NO_PRICE, INSUFFICIENT_STOCK
+    weight_kg: Decimal = Decimal("0")  # per unit, from the variant attribute `weight_kg` (if any)
 
 
 @dataclass(frozen=True)
@@ -50,8 +52,21 @@ class CartSnapshot:
         return bool(self.lines) and not any(line.issues for line in self.lines)
 
     @property
+    def weight_kg(self) -> Decimal:
+        """Total weight of the cart; 0 when no variant declares a `weight_kg` attribute."""
+        return sum((ln.weight_kg * ln.qty for ln in self.lines), Decimal("0"))
+
+    @property
     def subtotal(self) -> Money:
         return sum((ln.line_total for ln in self.lines if ln.line_total), Money.of("0"))
+
+
+def _unit_weight(attributes: dict | None) -> Decimal:
+    try:
+        weight = Decimal(str((attributes or {}).get("weight_kg", 0)))
+    except InvalidOperation:
+        return Decimal("0")
+    return weight if weight.is_finite() and weight > 0 else Decimal("0")
 
 
 def _digest(token: str) -> str:
@@ -205,6 +220,7 @@ def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
                 line_total=Money.of(price.amount * row.qty, price.currency) if price else None,
                 available=stock[row.variant_id],
                 issues=tuple(issues),
+                weight_kg=_unit_weight(snap.attributes) if snap else Decimal("0"),
             )
         )
     return CartSnapshot(cart.pk, tuple(lines))
