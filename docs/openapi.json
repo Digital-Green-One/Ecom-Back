@@ -922,426 +922,6 @@
         ],
         "type": "object"
       },
-      "Batch": {
-        "properties": {
-          "approved_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "approved_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "completed_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "created_by": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_count": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "number": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "provider_ref": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
-          },
-          "submitted_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "submitted_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "total_amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "approved_at",
-          "approved_by",
-          "completed_at",
-          "created_at",
-          "created_by",
-          "id",
-          "item_count",
-          "name",
-          "note",
-          "number",
-          "provider",
-          "provider_ref",
-          "source",
-          "status",
-          "submitted_at",
-          "submitted_by",
-          "total_amount",
-          "version"
-        ],
-        "type": "object"
-      },
-      "BatchDetail": {
-        "properties": {
-          "approved_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "approved_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "completed_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "counts": {
-            "$ref": "#/components/schemas/ItemCounts"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "created_by": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/History"
-            },
-            "type": "array"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_count": {
-            "type": "integer"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Item"
-            },
-            "type": "array"
-          },
-          "name": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "number": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "provider_ref": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
-          },
-          "submitted_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "submitted_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "total_amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "approved_at",
-          "approved_by",
-          "completed_at",
-          "counts",
-          "created_at",
-          "created_by",
-          "history",
-          "id",
-          "item_count",
-          "items",
-          "name",
-          "note",
-          "number",
-          "provider",
-          "provider_ref",
-          "source",
-          "status",
-          "submitted_at",
-          "submitted_by",
-          "total_amount",
-          "version"
-        ],
-        "type": "object"
-      },
-      "BatchDetailRequest": {
-        "properties": {
-          "approved_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "approved_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "completed_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "counts": {
-            "$ref": "#/components/schemas/ItemCountsRequest"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "created_by": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/HistoryRequest"
-            },
-            "type": "array"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_count": {
-            "type": "integer"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ItemRequest"
-            },
-            "type": "array"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "number": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "provider": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "provider_ref": {
-            "type": "string"
-          },
-          "source": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
-          },
-          "submitted_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "submitted_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "total_amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "approved_at",
-          "approved_by",
-          "completed_at",
-          "counts",
-          "created_at",
-          "created_by",
-          "history",
-          "id",
-          "item_count",
-          "items",
-          "name",
-          "note",
-          "number",
-          "provider",
-          "provider_ref",
-          "source",
-          "status",
-          "submitted_at",
-          "submitted_by",
-          "total_amount",
-          "version"
-        ],
-        "type": "object"
-      },
-      "BatchRequest": {
-        "properties": {
-          "approved_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "approved_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "completed_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "created_by": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_count": {
-            "type": "integer"
-          },
-          "name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "number": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "provider": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "provider_ref": {
-            "type": "string"
-          },
-          "source": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
-          },
-          "submitted_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "submitted_by": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "total_amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "approved_at",
-          "approved_by",
-          "completed_at",
-          "created_at",
-          "created_by",
-          "id",
-          "item_count",
-          "name",
-          "note",
-          "number",
-          "provider",
-          "provider_ref",
-          "source",
-          "status",
-          "submitted_at",
-          "submitted_by",
-          "total_amount",
-          "version"
-        ],
-        "type": "object"
-      },
       "Brand": {
         "properties": {
           "created_at": {
@@ -1852,41 +1432,6 @@
         "required": [
           "slug",
           "title"
-        ],
-        "type": "object"
-      },
-      "Converted": {
-        "properties": {
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "currency"
-        ],
-        "type": "object"
-      },
-      "ConvertedRequest": {
-        "properties": {
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "currency": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "amount",
-          "currency"
         ],
         "type": "object"
       },
@@ -2623,6 +2168,137 @@
         ],
         "type": "object"
       },
+      "FxConverted": {
+        "properties": {
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "FxRate": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
+            "type": "string"
+          },
+          "source_note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "effective_from",
+          "rate",
+          "source_note"
+        ],
+        "type": "object"
+      },
+      "FxRateCreateRequest": {
+        "properties": {
+          "confirm_large_change": {
+            "default": false,
+            "type": "boolean"
+          },
+          "currency": {
+            "minLength": 1,
+            "pattern": "^[A-Za-z]{3}$",
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
+            "type": "string"
+          },
+          "source_note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "rate"
+        ],
+        "type": "object"
+      },
+      "FxRateWithConversion": {
+        "properties": {
+          "converted": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FxConverted"
+              }
+            ],
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rate": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
+            "type": "string"
+          },
+          "source_note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "effective_from",
+          "rate",
+          "source_note"
+        ],
+        "type": "object"
+      },
+      "FxRates": {
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/FxRateWithConversion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "note",
+          "rates"
+        ],
+        "type": "object"
+      },
       "GatewayEnum": {
         "description": "* `sslcommerz` - sslcommerz\n* `stripe` - stripe",
         "enum": [
@@ -2691,128 +2367,6 @@
           "degraded"
         ],
         "type": "string"
-      },
-      "History": {
-        "properties": {
-          "actor_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "from_status": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "to_status": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "actor_id",
-          "created_at",
-          "from_status",
-          "id",
-          "item_id",
-          "note",
-          "to_status"
-        ],
-        "type": "object"
-      },
-      "HistoryRequest": {
-        "properties": {
-          "actor_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "from_status": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "item_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "to_status": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "actor_id",
-          "created_at",
-          "from_status",
-          "id",
-          "item_id",
-          "note",
-          "to_status"
-        ],
-        "type": "object"
-      },
-      "ImportPreview": {
-        "properties": {
-          "errors": {
-            "items": {
-              "$ref": "#/components/schemas/RowError"
-            },
-            "type": "array"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/PreviewRow"
-            },
-            "type": "array"
-          },
-          "total_amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "total_rows": {
-            "type": "integer"
-          },
-          "valid_rows": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "errors",
-          "ok",
-          "rows",
-          "total_amount",
-          "total_rows",
-          "valid_rows"
-        ],
-        "type": "object"
       },
       "InitiateRequest": {
         "properties": {
@@ -3036,194 +2590,6 @@
           "spam"
         ],
         "type": "string"
-      },
-      "Item": {
-        "properties": {
-          "account_ref": {
-            "type": "string"
-          },
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "failure_reason": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "line_no": {
-            "type": "integer"
-          },
-          "method": {
-            "$ref": "#/components/schemas/PayoutMethodEnum"
-          },
-          "paid_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "purpose": {
-            "$ref": "#/components/schemas/PayoutPurposeEnum"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutItemStatusEnum"
-          },
-          "txn_ref": {
-            "type": "string"
-          },
-          "withdrawal_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          }
-        },
-        "required": [
-          "account_ref",
-          "amount",
-          "currency",
-          "failure_reason",
-          "id",
-          "line_no",
-          "method",
-          "paid_at",
-          "payee_name",
-          "purpose",
-          "reference",
-          "status",
-          "txn_ref",
-          "withdrawal_id"
-        ],
-        "type": "object"
-      },
-      "ItemCounts": {
-        "properties": {
-          "cancelled": {
-            "type": "integer"
-          },
-          "failed": {
-            "type": "integer"
-          },
-          "paid": {
-            "type": "integer"
-          },
-          "pending": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "cancelled",
-          "failed",
-          "paid",
-          "pending"
-        ],
-        "type": "object"
-      },
-      "ItemCountsRequest": {
-        "properties": {
-          "cancelled": {
-            "type": "integer"
-          },
-          "failed": {
-            "type": "integer"
-          },
-          "paid": {
-            "type": "integer"
-          },
-          "pending": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "cancelled",
-          "failed",
-          "paid",
-          "pending"
-        ],
-        "type": "object"
-      },
-      "ItemRequest": {
-        "properties": {
-          "account_ref": {
-            "type": "string"
-          },
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "currency": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "failure_reason": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "line_no": {
-            "type": "integer"
-          },
-          "method": {
-            "$ref": "#/components/schemas/PayoutMethodEnum"
-          },
-          "paid_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "payee_name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "purpose": {
-            "$ref": "#/components/schemas/PayoutPurposeEnum"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PayoutItemStatusEnum"
-          },
-          "txn_ref": {
-            "type": "string"
-          },
-          "withdrawal_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string"
-          }
-        },
-        "required": [
-          "account_ref",
-          "amount",
-          "currency",
-          "failure_reason",
-          "id",
-          "line_no",
-          "method",
-          "paid_at",
-          "payee_name",
-          "purpose",
-          "reference",
-          "status",
-          "txn_ref",
-          "withdrawal_id"
-        ],
-        "type": "object"
       },
       "JournalEntry": {
         "properties": {
@@ -4607,32 +3973,6 @@
         ],
         "type": "object"
       },
-      "PaginatedBatchList": {
-        "properties": {
-          "next": {
-            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
-            "format": "uri",
-            "nullable": true,
-            "type": "string"
-          },
-          "previous": {
-            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
-            "format": "uri",
-            "nullable": true,
-            "type": "string"
-          },
-          "results": {
-            "items": {
-              "$ref": "#/components/schemas/Batch"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "results"
-        ],
-        "type": "object"
-      },
       "PaginatedBrandList": {
         "properties": {
           "next": {
@@ -4867,6 +4207,32 @@
         ],
         "type": "object"
       },
+      "PaginatedFxRateList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/FxRate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedInquiryList": {
         "properties": {
           "next": {
@@ -5075,6 +4441,32 @@
         ],
         "type": "object"
       },
+      "PaginatedPayoutBatchList": {
+        "properties": {
+          "next": {
+            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "previous": {
+            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
+            "format": "uri",
+            "nullable": true,
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutBatch"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "PaginatedPayrollList": {
         "properties": {
           "next": {
@@ -5274,32 +4666,6 @@
           "results": {
             "items": {
               "$ref": "#/components/schemas/Purchase"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "results"
-        ],
-        "type": "object"
-      },
-      "PaginatedRateList": {
-        "properties": {
-          "next": {
-            "example": "http://api.example.org/accounts/?cursor=cD00ODY%3D\"",
-            "format": "uri",
-            "nullable": true,
-            "type": "string"
-          },
-          "previous": {
-            "example": "http://api.example.org/accounts/?cursor=cj0xJnA9NDg3",
-            "format": "uri",
-            "nullable": true,
-            "type": "string"
-          },
-          "results": {
-            "items": {
-              "$ref": "#/components/schemas/Rate"
             },
             "type": "array"
           }
@@ -6972,6 +6338,250 @@
         ],
         "type": "object"
       },
+      "PayoutBatch": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "approved_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "provider_ref": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "submitted_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "total_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved_at",
+          "approved_by",
+          "completed_at",
+          "created_at",
+          "created_by",
+          "id",
+          "item_count",
+          "name",
+          "note",
+          "number",
+          "provider",
+          "provider_ref",
+          "source",
+          "status",
+          "submitted_at",
+          "submitted_by",
+          "total_amount",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PayoutBatchCreateRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutItemInputRequest"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PayoutBatchDetail": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "approved_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PayoutItemCounts"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutHistory"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "provider_ref": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PayoutBatchStatusEnum"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "submitted_by": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "total_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approved_at",
+          "approved_by",
+          "completed_at",
+          "counts",
+          "created_at",
+          "created_by",
+          "history",
+          "id",
+          "item_count",
+          "items",
+          "name",
+          "note",
+          "number",
+          "provider",
+          "provider_ref",
+          "source",
+          "status",
+          "submitted_at",
+          "submitted_by",
+          "total_amount",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PayoutBatchPaidRequest": {
+        "properties": {
+          "txn_ref": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "txn_ref"
+        ],
+        "type": "object"
+      },
       "PayoutBatchStatusEnum": {
         "description": "* `draft` - draft\n* `submitted` - submitted\n* `approved` - approved\n* `processing` - processing\n* `paid` - paid\n* `failed` - failed\n* `cancelled` - cancelled",
         "enum": [
@@ -6984,6 +6594,239 @@
           "cancelled"
         ],
         "type": "string"
+      },
+      "PayoutHistory": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from_status": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "to_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_id",
+          "created_at",
+          "from_status",
+          "id",
+          "item_id",
+          "note",
+          "to_status"
+        ],
+        "type": "object"
+      },
+      "PayoutImportPreview": {
+        "properties": {
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutRowError"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutPreviewRow"
+            },
+            "type": "array"
+          },
+          "total_amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "total_rows": {
+            "type": "integer"
+          },
+          "valid_rows": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "errors",
+          "ok",
+          "rows",
+          "total_amount",
+          "total_rows",
+          "valid_rows"
+        ],
+        "type": "object"
+      },
+      "PayoutImportRequest": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 255,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PayoutItem": {
+        "properties": {
+          "account_ref": {
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "failure_reason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "line_no": {
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PayoutMethodEnum"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/PayoutPurposeEnum"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PayoutItemStatusEnum"
+          },
+          "txn_ref": {
+            "type": "string"
+          },
+          "withdrawal_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_ref",
+          "amount",
+          "currency",
+          "failure_reason",
+          "id",
+          "line_no",
+          "method",
+          "paid_at",
+          "payee_name",
+          "purpose",
+          "reference",
+          "status",
+          "txn_ref",
+          "withdrawal_id"
+        ],
+        "type": "object"
+      },
+      "PayoutItemCounts": {
+        "properties": {
+          "cancelled": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "paid": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cancelled",
+          "failed",
+          "paid",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "PayoutItemInputRequest": {
+        "properties": {
+          "account_ref": {
+            "default": "",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PayoutMethodEnum"
+          },
+          "payee_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/PayoutPurposeEnum"
+          },
+          "reference": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method",
+          "payee_name",
+          "purpose"
+        ],
+        "type": "object"
       },
       "PayoutItemStatusEnum": {
         "description": "* `pending` - pending\n* `paid` - paid\n* `failed` - failed\n* `cancelled` - cancelled",
@@ -7005,6 +6848,73 @@
         ],
         "type": "string"
       },
+      "PayoutPaidRequest": {
+        "properties": {
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "txn_ref": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "txn_ref"
+        ],
+        "type": "object"
+      },
+      "PayoutPreviewRow": {
+        "properties": {
+          "account_ref": {
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_ref",
+          "amount",
+          "method",
+          "payee_name",
+          "purpose",
+          "reference",
+          "row"
+        ],
+        "type": "object"
+      },
+      "PayoutProcessRequest": {
+        "properties": {
+          "provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProviderEnum"
+              }
+            ],
+            "default": "manual"
+          }
+        },
+        "type": "object"
+      },
       "PayoutPurposeEnum": {
         "description": "* `vendor` - vendor\n* `employee` - employee\n* `customer_withdrawal` - customer_withdrawal\n* `refund` - refund",
         "enum": [
@@ -7014,6 +6924,123 @@
           "refund"
         ],
         "type": "string"
+      },
+      "PayoutReasonRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PayoutReconcile": {
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutRowError"
+            },
+            "type": "array"
+          },
+          "fail": {
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "pay": {
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PayoutResultRow"
+            },
+            "type": "array"
+          },
+          "still_pending": {
+            "type": "integer"
+          },
+          "total_rows": {
+            "type": "integer"
+          },
+          "unchanged": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applied",
+          "errors",
+          "fail",
+          "ok",
+          "pay",
+          "rows",
+          "still_pending",
+          "total_rows",
+          "unchanged"
+        ],
+        "type": "object"
+      },
+      "PayoutResultRow": {
+        "properties": {
+          "item_ref": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/OutcomeEnum"
+          },
+          "row": {
+            "type": "integer"
+          },
+          "txn_ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_ref",
+          "outcome",
+          "row",
+          "txn_ref"
+        ],
+        "type": "object"
+      },
+      "PayoutRowError": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "message",
+          "row"
+        ],
+        "type": "object"
+      },
+      "PayoutUploadRequest": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
       },
       "Payroll": {
         "properties": {
@@ -7423,43 +7450,6 @@
           "order_updates",
           "payment_updates",
           "promotions"
-        ],
-        "type": "object"
-      },
-      "PreviewRow": {
-        "properties": {
-          "account_ref": {
-            "type": "string"
-          },
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "method": {
-            "type": "string"
-          },
-          "payee_name": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "reference": {
-            "type": "string"
-          },
-          "row": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "account_ref",
-          "amount",
-          "method",
-          "payee_name",
-          "purpose",
-          "reference",
-          "row"
         ],
         "type": "object"
       },
@@ -8048,6 +8038,14 @@
         ],
         "type": "object"
       },
+      "ProviderEnum": {
+        "description": "* `manual` - manual\n* `gateway` - gateway",
+        "enum": [
+          "manual",
+          "gateway"
+        ],
+        "type": "string"
+      },
       "PublicPickupPoint": {
         "properties": {
           "address": {
@@ -8211,147 +8209,6 @@
         },
         "type": "object"
       },
-      "Rate": {
-        "properties": {
-          "currency": {
-            "type": "string"
-          },
-          "effective_from": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "rate": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
-            "type": "string"
-          },
-          "source_note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "effective_from",
-          "rate",
-          "source_note"
-        ],
-        "type": "object"
-      },
-      "RateWithConversion": {
-        "properties": {
-          "converted": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Converted"
-              }
-            ],
-            "nullable": true
-          },
-          "currency": {
-            "type": "string"
-          },
-          "effective_from": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "rate": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
-            "type": "string"
-          },
-          "source_note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "effective_from",
-          "rate",
-          "source_note"
-        ],
-        "type": "object"
-      },
-      "RateWithConversionRequest": {
-        "properties": {
-          "converted": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ConvertedRequest"
-              }
-            ],
-            "nullable": true
-          },
-          "currency": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "effective_from": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "rate": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,6})?$",
-            "type": "string"
-          },
-          "source_note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "currency",
-          "effective_from",
-          "rate",
-          "source_note"
-        ],
-        "type": "object"
-      },
-      "Rates": {
-        "properties": {
-          "base": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "rates": {
-            "items": {
-              "$ref": "#/components/schemas/RateWithConversion"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "base",
-          "note",
-          "rates"
-        ],
-        "type": "object"
-      },
-      "RatesRequest": {
-        "properties": {
-          "base": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "note": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "rates": {
-            "items": {
-              "$ref": "#/components/schemas/RateWithConversionRequest"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "base",
-          "note",
-          "rates"
-        ],
-        "type": "object"
-      },
       "ReasonRequest": {
         "properties": {
           "reason": {
@@ -8399,104 +8256,6 @@
         "required": [
           "lines",
           "store"
-        ],
-        "type": "object"
-      },
-      "Reconcile": {
-        "properties": {
-          "applied": {
-            "type": "boolean"
-          },
-          "errors": {
-            "items": {
-              "$ref": "#/components/schemas/RowError"
-            },
-            "type": "array"
-          },
-          "fail": {
-            "type": "integer"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "pay": {
-            "type": "integer"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ResultRow"
-            },
-            "type": "array"
-          },
-          "still_pending": {
-            "type": "integer"
-          },
-          "total_rows": {
-            "type": "integer"
-          },
-          "unchanged": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "applied",
-          "errors",
-          "fail",
-          "ok",
-          "pay",
-          "rows",
-          "still_pending",
-          "total_rows",
-          "unchanged"
-        ],
-        "type": "object"
-      },
-      "ReconcileRequest": {
-        "properties": {
-          "applied": {
-            "type": "boolean"
-          },
-          "errors": {
-            "items": {
-              "$ref": "#/components/schemas/RowErrorRequest"
-            },
-            "type": "array"
-          },
-          "fail": {
-            "type": "integer"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "pay": {
-            "type": "integer"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/ResultRowRequest"
-            },
-            "type": "array"
-          },
-          "still_pending": {
-            "type": "integer"
-          },
-          "total_rows": {
-            "type": "integer"
-          },
-          "unchanged": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "applied",
-          "errors",
-          "fail",
-          "ok",
-          "pay",
-          "rows",
-          "still_pending",
-          "total_rows",
-          "unchanged"
         ],
         "type": "object"
       },
@@ -8683,54 +8442,6 @@
         ],
         "type": "object"
       },
-      "ResultRow": {
-        "properties": {
-          "item_ref": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/OutcomeEnum"
-          },
-          "row": {
-            "type": "integer"
-          },
-          "txn_ref": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "item_ref",
-          "outcome",
-          "row",
-          "txn_ref"
-        ],
-        "type": "object"
-      },
-      "ResultRowRequest": {
-        "properties": {
-          "item_ref": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/OutcomeEnum"
-          },
-          "row": {
-            "type": "integer"
-          },
-          "txn_ref": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "item_ref",
-          "outcome",
-          "row",
-          "txn_ref"
-        ],
-        "type": "object"
-      },
       "ReversalInRequest": {
         "properties": {
           "reason": {
@@ -8834,46 +8545,6 @@
         },
         "required": [
           "rating"
-        ],
-        "type": "object"
-      },
-      "RowError": {
-        "properties": {
-          "field": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "row": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "field",
-          "message",
-          "row"
-        ],
-        "type": "object"
-      },
-      "RowErrorRequest": {
-        "properties": {
-          "field": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "message": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "row": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "field",
-          "message",
-          "row"
         ],
         "type": "object"
       },
@@ -10370,18 +10041,6 @@
         ],
         "type": "object"
       },
-      "UploadRequest": {
-        "properties": {
-          "file": {
-            "format": "binary",
-            "type": "string"
-          }
-        },
-        "required": [
-          "file"
-        ],
-        "type": "object"
-      },
       "Variant": {
         "properties": {
           "attributes": {
@@ -10844,6 +10503,50 @@
         ],
         "type": "object"
       },
+      "WithdrawalApproveRequest": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "batch_name": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WithdrawalCreateRequest": {
+        "properties": {
+          "account_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "account_ref": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "amount": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/WithdrawalMethodEnum"
+          }
+        },
+        "required": [
+          "account_name",
+          "account_ref",
+          "amount",
+          "method"
+        ],
+        "type": "object"
+      },
       "WithdrawalDetail": {
         "properties": {
           "account_name": {
@@ -10874,7 +10577,7 @@
           },
           "history": {
             "items": {
-              "$ref": "#/components/schemas/History"
+              "$ref": "#/components/schemas/PayoutHistory"
             },
             "type": "array"
           },
@@ -10935,86 +10638,6 @@
           "nagad"
         ],
         "type": "string"
-      },
-      "WithdrawalRequest": {
-        "properties": {
-          "account_name": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "account_ref": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "amount": {
-            "format": "decimal",
-            "pattern": "^-?\\d{0,12}(?:\\.\\d{0,2})?$",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "currency": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "decided_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "decision_reason": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "method": {
-            "$ref": "#/components/schemas/WithdrawalMethodEnum"
-          },
-          "number": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "paid_at": {
-            "format": "date-time",
-            "nullable": true,
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/WithdrawalStatusEnum"
-          },
-          "txn_ref": {
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "account_name",
-          "account_ref",
-          "amount",
-          "created_at",
-          "currency",
-          "decided_at",
-          "decision_reason",
-          "id",
-          "method",
-          "number",
-          "paid_at",
-          "status",
-          "txn_ref",
-          "user_id",
-          "version"
-        ],
-        "type": "object"
       },
       "WithdrawalStatusEnum": {
         "description": "* `requested` - requested\n* `approved` - approved\n* `rejected` - rejected\n* `paid` - paid\n* `failed` - failed\n* `cancelled` - cancelled",
@@ -19523,7 +19146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rates"
+                  "$ref": "#/components/schemas/FxRates"
                 }
               }
             },
@@ -19554,36 +19177,86 @@
       "post": {
         "description": "Public read of the rates in force (display only); finance/admin add a new rate.",
         "operationId": "fx_rates_create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RatesRequest"
+                "$ref": "#/components/schemas/FxRateCreateRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/RatesRequest"
+                "$ref": "#/components/schemas/FxRateCreateRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/RatesRequest"
+                "$ref": "#/components/schemas/FxRateCreateRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rates"
+                  "$ref": "#/components/schemas/FxRate"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FX_RATE_EXISTS, FX_RATE_LARGE_CHANGE"
           }
         },
         "security": [
@@ -19591,6 +19264,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Add a rate to the history (idempotent); never edits old rows",
         "tags": [
           "fx"
         ]
@@ -19634,7 +19308,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedRateList"
+                  "$ref": "#/components/schemas/PaginatedFxRateList"
                 }
               }
             },
@@ -22416,7 +22090,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedBatchList"
+                  "$ref": "#/components/schemas/PaginatedPayoutBatchList"
                 }
               }
             },
@@ -22466,36 +22140,86 @@
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
         "operationId": "payouts_batches_create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchRequest"
+                "$ref": "#/components/schemas/PayoutBatchCreateRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/BatchRequest"
+                "$ref": "#/components/schemas/PayoutBatchCreateRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/BatchRequest"
+                "$ref": "#/components/schemas/PayoutBatchCreateRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Batch"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_ITEMS_INVALID (errors: [{row, field, message}])"
           }
         },
         "security": [
@@ -22503,6 +22227,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Create a draft batch from typed-in items (idempotent)",
         "tags": [
           "payouts"
         ]
@@ -22510,33 +22235,98 @@
     },
     "/api/v1/payouts/batches/import": {
       "post": {
-        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_batches_import_create",
+        "description": "Multipart bodies differ per request (random boundary): key a replay on the file and form\nfields instead, so a browser retry with the same Idempotency-Key replays the first result.",
+        "operationId": "payouts_import_commit",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutImportRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID, VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_FILE_TOO_LARGE"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_FILE_UNSUPPORTED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_IMPORT_INVALID (errors: [{row, field, message}])"
           }
         },
         "security": [
@@ -22544,6 +22334,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Create a draft batch from a CSV/XLSX upload; any row error rejects it all",
         "tags": [
           "payouts"
         ]
@@ -22556,7 +22347,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/UploadRequest"
+                "$ref": "#/components/schemas/PayoutUploadRequest"
               }
             }
           },
@@ -22567,7 +22358,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportPreview"
+                  "$ref": "#/components/schemas/PayoutImportPreview"
                 }
               }
             },
@@ -22654,7 +22445,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
@@ -22705,8 +22496,16 @@
     "/api/v1/payouts/batches/{batch_id}/approve": {
       "post": {
         "description": "POST /payouts/batches/{id}/<action>. Subclasses set `body` and implement `run`.",
-        "operationId": "payouts_batches_approve_create",
+        "operationId": "payouts_batch_approve",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -22717,36 +22516,66 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -22754,6 +22583,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Approve a submitted batch (not by its creator or submitter)",
         "tags": [
           "payouts"
         ]
@@ -22762,8 +22592,16 @@
     "/api/v1/payouts/batches/{batch_id}/cancel": {
       "post": {
         "description": "POST /payouts/batches/{id}/<action>. Subclasses set `body` and implement `run`.",
-        "operationId": "payouts_batches_cancel_create",
+        "operationId": "payouts_batch_cancel",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -22778,17 +22616,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             }
           },
@@ -22799,11 +22637,61 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -22811,6 +22699,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Cancel a batch before payment (holds stay with the requests)",
         "tags": [
           "payouts"
         ]
@@ -22926,8 +22815,16 @@
     "/api/v1/payouts/batches/{batch_id}/mark-paid": {
       "post": {
         "description": "POST /payouts/batches/{id}/<action>. Subclasses set `body` and implement `run`.",
-        "operationId": "payouts_batches_mark_paid_create",
+        "operationId": "payouts_batch_mark_paid",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -22942,17 +22839,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutBatchPaidRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutBatchPaidRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutBatchPaidRequest"
               }
             }
           },
@@ -22963,11 +22860,61 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -22975,6 +22922,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Mark every pending item paid under one bank reference",
         "tags": [
           "payouts"
         ]
@@ -22983,8 +22931,16 @@
     "/api/v1/payouts/batches/{batch_id}/process": {
       "post": {
         "description": "POST /payouts/batches/{id}/<action>. Subclasses set `body` and implement `run`.",
-        "operationId": "payouts_batches_process_create",
+        "operationId": "payouts_batch_process",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -22999,32 +22955,101 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutProcessRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutProcessRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
+                "$ref": "#/components/schemas/PayoutProcessRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_PROVIDER_NOT_IMPLEMENTED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_PROVIDER_NOT_CONFIGURED"
           }
         },
         "security": [
@@ -23032,6 +23057,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Start processing an approved batch through a provider (manual, or a gateway stub)",
         "tags": [
           "payouts"
         ]
@@ -23039,9 +23065,17 @@
     },
     "/api/v1/payouts/batches/{batch_id}/results": {
       "post": {
-        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_batches_results_create",
+        "description": "Multipart bodies differ per request (random boundary): key a replay on the file and form\nfields instead, so a browser retry with the same Idempotency-Key replays the first result.",
+        "operationId": "payouts_results_commit",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -23054,14 +23088,9 @@
         ],
         "requestBody": {
           "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/ReconcileRequest"
-              }
-            },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ReconcileRequest"
+                "$ref": "#/components/schemas/PayoutUploadRequest"
               }
             }
           },
@@ -23072,11 +23101,71 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Reconcile"
+                  "$ref": "#/components/schemas/PayoutReconcile"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_FILE_INVALID, PAYOUT_FILE_HEADER_INVALID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_RESULTS_INVALID (errors: [{row, field, message}])"
           }
         },
         "security": [
@@ -23084,6 +23173,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Apply a paid-results file: marks items paid or failed (all rows valid or nothing)",
         "tags": [
           "payouts"
         ]
@@ -23107,7 +23197,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/UploadRequest"
+                "$ref": "#/components/schemas/PayoutUploadRequest"
               }
             }
           },
@@ -23118,7 +23208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Reconcile"
+                  "$ref": "#/components/schemas/PayoutReconcile"
                 }
               }
             },
@@ -23189,8 +23279,16 @@
     "/api/v1/payouts/batches/{batch_id}/submit": {
       "post": {
         "description": "POST /payouts/batches/{id}/<action>. Subclasses set `body` and implement `run`.",
-        "operationId": "payouts_batches_submit_create",
+        "operationId": "payouts_batch_submit",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "batch_id",
@@ -23201,36 +23299,66 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/BatchDetailRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchDetail"
+                  "$ref": "#/components/schemas/PayoutBatchDetail"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, REASON_REQUIRED, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -23238,6 +23366,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Submit a draft batch for approval",
         "tags": [
           "payouts"
         ]
@@ -23246,8 +23375,16 @@
     "/api/v1/payouts/items/{item_id}/mark-failed": {
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_items_mark_failed_create",
+        "operationId": "payouts_item_mark_failed",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_id",
@@ -23262,17 +23399,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             }
           },
@@ -23283,11 +23420,61 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Item"
+                  "$ref": "#/components/schemas/PayoutItem"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "REASON_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -23295,6 +23482,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Mark one item failed with a reason (a withdrawal's hold is released)",
         "tags": [
           "payouts"
         ]
@@ -23303,8 +23491,16 @@
     "/api/v1/payouts/items/{item_id}/mark-paid": {
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_items_mark_paid_create",
+        "operationId": "payouts_item_mark_paid",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_id",
@@ -23319,17 +23515,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutPaidRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutPaidRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/ItemRequest"
+                "$ref": "#/components/schemas/PayoutPaidRequest"
               }
             }
           },
@@ -23340,11 +23536,61 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Item"
+                  "$ref": "#/components/schemas/PayoutItem"
                 }
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -23352,6 +23598,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Mark one item paid with the bank/MFS transaction reference (idempotent)",
         "tags": [
           "payouts"
         ]
@@ -23461,8 +23708,16 @@
     "/api/v1/payouts/withdrawals/{withdrawal_id}/approve": {
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_withdrawals_approve_create",
+        "operationId": "payouts_withdrawal_approve",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "withdrawal_id",
@@ -23477,21 +23732,20 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalApproveRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalApproveRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalApproveRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -23503,6 +23757,46 @@
               }
             },
             "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -23510,6 +23804,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Put a request into a draft batch (a new one when batch_id is omitted)",
         "tags": [
           "payouts"
         ]
@@ -23518,8 +23813,16 @@
     "/api/v1/payouts/withdrawals/{withdrawal_id}/reject": {
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "payouts_withdrawals_reject_create",
+        "operationId": "payouts_withdrawal_reject",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "withdrawal_id",
@@ -23534,17 +23837,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/PayoutReasonRequest"
               }
             }
           },
@@ -23560,6 +23863,56 @@
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "REASON_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -23567,6 +23920,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Reject a request with a reason; the hold is released",
         "tags": [
           "payouts"
         ]
@@ -33501,28 +33855,38 @@
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
         "operationId": "withdrawals_create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalCreateRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalCreateRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
+                "$ref": "#/components/schemas/WithdrawalCreateRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
@@ -33531,6 +33895,46 @@
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_AMOUNT, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INSUFFICIENT_WALLET_BALANCE, WITHDRAWAL_LIMIT_REACHED"
           }
         },
         "security": [
@@ -33538,6 +33942,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Request a wallet withdrawal; the amount is held at once (idempotent)",
         "tags": [
           "withdrawals"
         ]
@@ -33613,8 +34018,16 @@
     "/api/v1/withdrawals/{withdrawal_id}/cancel": {
       "post": {
         "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
-        "operationId": "withdrawals_cancel_create",
+        "operationId": "withdrawals_cancel",
         "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "withdrawal_id",
@@ -33625,26 +34038,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawalRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
@@ -33655,6 +34048,46 @@
               }
             },
             "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, PAYOUT_MAKER_CHECKER"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_NOT_FOUND, PAYOUT_ITEM_NOT_FOUND, WITHDRAWAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PAYOUT_BATCH_INVALID_STATE, PAYOUT_ITEM_NOT_PENDING, ..."
           }
         },
         "security": [
@@ -33662,6 +34095,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Cancel your own request while it is still waiting (the hold is released)",
         "tags": [
           "withdrawals"
         ]
