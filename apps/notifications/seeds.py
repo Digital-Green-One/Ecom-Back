@@ -112,8 +112,10 @@ def seed_notifications(actors: dict[str, uuid.UUID]) -> dict[str, int]:
                 "amount": "2450.00",
             }
             with backdated(days_ago(age)):
-                services.enqueue(
+                row = services.enqueue(
                     email or f"demo-nl-{n}@example.test", template, context, key, user_id
                 )
+                if row is not None and row.status == "pending":
+                    services.deliver(row.pk)  # a no-op when the commit hook already delivered it
             made["log_entries"] += 1
     return made

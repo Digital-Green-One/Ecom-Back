@@ -201,7 +201,7 @@ ONLINE = (
         {"coupon": "FIRST300", "band": "mid", "lines": 1, "review": 4},
     ),
     (29, "c09", 8, "sslcommerz", "packed", "", {}),
-    (30, "c11", 7, "cod", "packed", "", {}),
+    (30, "c11", 7, "cod", "packed", "steadfast", {"book": True}),
     (31, "guest:Nasrin Akter|Rajshahi|01711200003", 6, "cod", "confirmed", "", {}),
     (32, "c01", 5, "stripe", "confirmed", "", {}),
     (33, "c02", 4, "cod", "confirmed", "", {}),
@@ -422,6 +422,9 @@ def _drive(actors, spec, order) -> None:
         return
     _transition(_staff(actors, "warehouse"), order, "packed", age, 26)
     if final == "packed":
+        if opts.get("book"):  # booked with the courier, waiting for pickup
+            with backdated(_when(age, 30)):
+                fulfillment.seed_book_shipment(manager, order.pk, courier)
         return
 
     moved = max(age - 2, 0)
