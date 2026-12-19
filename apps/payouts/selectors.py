@@ -47,6 +47,13 @@ def item_counts(batch: PayoutBatch) -> dict[str, int]:
     return agg
 
 
+def list_own_withdrawals(
+    user_id: uuid.UUID, status: str | None = None
+) -> QuerySet[WithdrawalRequest]:
+    qs = WithdrawalRequest.objects.filter(user_id=user_id)
+    return qs.filter(status=status) if status else qs
+
+
 def list_withdrawals(
     actor: Actor, status: str | None = None, user_id: uuid.UUID | None = None
 ) -> QuerySet[WithdrawalRequest]:

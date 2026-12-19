@@ -37,9 +37,9 @@ class Person:
     def get(self, path, **params):
         return self.client.get(f"{API}{path}", params)
 
-    def upload(self, path, name, content: bytes, key=None, **fields):
+    def upload(self, path, filename, content: bytes, key=None, **fields):
         f = io.BytesIO(content)
-        f.name = name
+        f.name = filename
         return self.client.post(
             f"{API}{path}",
             {"file": f, **fields},

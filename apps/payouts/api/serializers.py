@@ -185,6 +185,10 @@ class WithdrawalSerializer(serializers.Serializer):
     version = serializers.IntegerField()
 
 
+class WithdrawalOwnQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=WITHDRAWAL_STATUSES, required=False)
+
+
 class WithdrawalQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=WITHDRAWAL_STATUSES, required=False)
     user_id = serializers.UUIDField(required=False)

@@ -81,6 +81,9 @@ ORDERING_FREE_DELIVERY_THRESHOLD = env("ORDERING_FREE_DELIVERY_THRESHOLD", defau
 ORDERING_RESERVATION_TTL_HOURS = int(env("ORDERING_RESERVATION_TTL_HOURS", default="72"))
 # New reviews wait for staff approval when true; otherwise they are published immediately.
 ORDERING_REVIEWS_MODERATED = env.bool("ORDERING_REVIEWS_MODERATED", default=False)
+# Seller block printed on invoice PDFs.
+ORDERING_INVOICE_SELLER_NAME = env("ORDERING_INVOICE_SELLER_NAME", default="Retail Platform")
+ORDERING_INVOICE_SELLER_ADDRESS = env("ORDERING_INVOICE_SELLER_ADDRESS", default="")
 
 # Fulfillment couriers. Credentials come from the environment only; a blank value means the
 # courier is not configured (booking fails with COURIER_NOT_CONFIGURED, webhooks are rejected).
@@ -102,10 +105,12 @@ COURIER_HTTP_TIMEOUT_SECONDS = int(env("COURIER_HTTP_TIMEOUT_SECONDS", default="
 PAYMENTS_HTTP_TIMEOUT_SECONDS = int(env("PAYMENTS_HTTP_TIMEOUT_SECONDS", default="15"))
 PAYMENTS_PUBLIC_BASE_URL = env("PAYMENTS_PUBLIC_BASE_URL", default="http://localhost:8000")
 PAYMENTS_RETURN_URL = env("PAYMENTS_RETURN_URL", default="")  # storefront page; blank = JSON
+PAYMENTS_TOPUP_RETURN_URL = env(
+    "PAYMENTS_TOPUP_RETURN_URL", default=""
+)  # wallet page; blank = JSON
 PAYMENTS_ATTEMPT_TTL_MINUTES = int(env("PAYMENTS_ATTEMPT_TTL_MINUTES", default="60"))
 SSLCOMMERZ_BASE_URL = env("SSLCOMMERZ_BASE_URL", default="https://sandbox.sslcommerz.com")
 SSLCOMMERZ_STORE_ID = env("SSLCOMMERZ_STORE_ID", default="")
-PAYMENTS_TOPUP_RETURN_URL = env("PAYMENTS_TOPUP_RETURN_URL", default="")  # wallet page; blank = JSON
 SSLCOMMERZ_STORE_PASSWORD = env("SSLCOMMERZ_STORE_PASSWORD", default="")
 STRIPE_BASE_URL = env("STRIPE_BASE_URL", default="https://api.stripe.com")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
@@ -133,12 +138,12 @@ ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 ANTHROPIC_BASE_URL = env("ANTHROPIC_BASE_URL", default="https://api.anthropic.com")
 AI_MODEL = env("AI_MODEL", default="claude-sonnet-5-5")
 AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
-
-REDIS_URL = env("REDIS_URL", default="")
-
 # Retention in days (0 = keep forever): conversations by last activity, tool-call audit rows.
 AI_CONVERSATION_RETENTION_DAYS = int(env("AI_CONVERSATION_RETENTION_DAYS", default="90"))
 AI_TOOL_CALL_RETENTION_DAYS = int(env("AI_TOOL_CALL_RETENTION_DAYS", default="365"))
+
+REDIS_URL = env("REDIS_URL", default="")
+
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
@@ -176,13 +181,13 @@ CELERY_BEAT_SCHEDULE = {
         "task": "notifications.send_due",
         "schedule": 60.0,  # every minute: retry pending emails whose backoff has elapsed
     },
-    "inventory-reconcile-levels": {
-        "task": "inventory.reconcile_levels",
-        "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch
     "ai-purge-old": {
         "task": "ai_manager.purge_old",
         "schedule": 86400.0,  # daily: assistant conversation / tool-call retention
     },
+    "inventory-reconcile-levels": {
+        "task": "inventory.reconcile_levels",
+        "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch
     },
 }
 
@@ -225,6 +230,8 @@ REST_FRAMEWORK = {
         "me_verify_resend": "5/hour",  # resend the verification email, per user
         "order_track": "30/minute",  # guest order tracking, per IP
         "payments": "30/minute",  # payment initiation, per IP
+        "contact": "5/hour",  # public contact / inquiry form, per IP
+        "newsletter": "10/hour",  # newsletter subscribe / confirm, per IP
         "ai_chat": "20/minute",  # assistant messages, per user
     },
 }
@@ -265,10 +272,31 @@ SPECTACULAR_SETTINGS = {
         "HealthDbEnum": ["ok", "error"],
         "NotificationStatusEnum": ["pending", "sent", "failed", "skipped", "disabled"],
         "TicketStatusEnum": ["open", "pending", "resolved", "closed"],
+        "ToolCallStatusEnum": ["ok", "denied", "invalid", "error"],
+        "PayoutBatchStatusEnum": [
+            "draft",
+            "submitted",
+            "approved",
+            "processing",
+            "paid",
+            "failed",
+            "cancelled",
+        ],
+        "PayoutItemStatusEnum": ["pending", "paid", "failed", "cancelled"],
+        "WithdrawalStatusEnum": [
+            "requested",
+            "approved",
+            "rejected",
+            "paid",
+            "failed",
+            "cancelled",
+        ],
+        "PayoutMethodEnum": ["bank", "bkash", "nagad", "cash"],
+        "WithdrawalMethodEnum": ["bank", "bkash", "nagad"],
+        "PayoutPurposeEnum": ["vendor", "employee", "customer_withdrawal", "refund"],
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
-        "ToolCallStatusEnum": ["ok", "denied", "invalid", "error"],
         "apps.kernel.api.schema.add_problem_component",
     ],
 }

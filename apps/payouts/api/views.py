@@ -28,6 +28,7 @@ WRITE = RolePermission.for_roles(*services.FINANCE_ROLES)
 CUSTOMER_OR_STAFF = RolePermission.for_roles("customer", *selectors.STAFF_ROLES)
 PROBLEM = {"$ref": "#/components/schemas/Problem"}
 KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
+NOTE = "rate = BDT per 1 unit of the currency. Display only; all money is BDT."
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -439,7 +440,7 @@ class WithdrawalsView(IdempotentMixin, GenericAPIView):
     @extend_schema(
         operation_id="withdrawals_list",
         summary="Your withdrawal requests, newest first",
-        parameters=[sz.WithdrawalQuerySerializer],
+        parameters=[sz.WithdrawalOwnQuerySerializer],
         responses={
             200: sz.WithdrawalSerializer(many=True),
             400: problem("INVALID_FILTER"),
@@ -447,8 +448,10 @@ class WithdrawalsView(IdempotentMixin, GenericAPIView):
         },
     )
     def get(self, request):
-        p = parse_query(request, sz.WithdrawalQuerySerializer)
-        rows = self.paginate_queryset(selectors.list_withdrawals(request.actor, p.get("status")))
+        p = parse_query(request, sz.WithdrawalOwnQuerySerializer)
+        rows = self.paginate_queryset(
+            selectors.list_own_withdrawals(request.actor.user_id, p.get("status"))
+        )
         return self.get_paginated_response(sz.WithdrawalSerializer(rows, many=True).data)
 
     @extend_schema(
@@ -505,7 +508,7 @@ class WithdrawalCancelView(IdempotentMixin, GenericAPIView):
 
 class StaffWithdrawalsView(Staff):
     permission_classes = [READ]
-    pagination_class = None
+    pagination_class = DefaultCursorPagination
     serializer_class = sz.WithdrawalSerializer
 
     @extend_schema(
@@ -521,7 +524,6 @@ class StaffWithdrawalsView(Staff):
     def get(self, request):
         p = parse_query(request, sz.WithdrawalQuerySerializer)
         qs = selectors.list_withdrawals(request.actor, p.get("status"), p.get("user_id"))
-        self.pagination_class = DefaultCursorPagination
         rows = self.paginate_queryset(qs)
         return self.get_paginated_response(sz.WithdrawalSerializer(rows, many=True).data)
 
@@ -600,18 +602,18 @@ class RatesView(IdempotentMixin, GenericAPIView):
         amount = p.get("amount")
         rows = []
         for r in selectors.current_rates():
-            row = dict(sz.RateSerializer(r).data)
+            row = {
+                "currency": r.currency,
+                "rate": r.rate,
+                "effective_from": r.effective_from,
+                "source_note": r.source_note,
+            }
             if amount is not None:
                 found = selectors.convert(amount, r.currency)
                 row["converted"] = {"amount": found["amount"], "currency": r.currency}
             rows.append(row)
-        return Response(
-            {
-                "base": "BDT",
-                "note": "rate = BDT per 1 unit of the currency. Display only; all money is BDT.",
-                "rates": rows,
-            }
-        )
+        data = sz.RatesSerializer({"base": "BDT", "note": NOTE, "rates": rows}).data
+        return Response(data)
 
     @extend_schema(
         operation_id="fx_rates_create",
@@ -642,6 +644,7 @@ class RatesView(IdempotentMixin, GenericAPIView):
 
 class RateHistoryView(Staff):
     permission_classes = [READ]
+    pagination_class = DefaultCursorPagination
     serializer_class = sz.RateSerializer
 
     @extend_schema(
