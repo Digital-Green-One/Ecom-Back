@@ -8,7 +8,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
-from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
@@ -20,7 +20,7 @@ from apps.kernel.api.pagination import DefaultCursorPagination
 from apps.kernel.api.permissions import RolePermission
 from apps.kernel.api.query import parse_query
 from apps.kernel.errors import ApiError
-from apps.ordering import checkout, lifecycle, reviews, selectors
+from apps.ordering import checkout, lifecycle, selectors
 from apps.ordering.api import serializers
 
 READERS = RolePermission.for_roles(*selectors.READ_ROLES)
@@ -237,32 +237,3 @@ class TrackView(GenericAPIView):
         params = parse_query(request, serializers.TrackQuerySerializer)
         order = selectors.track_order(params["number"], params["phone"])
         return Response(serializers.TrackedOrderSerializer(order).data)
-
-
-class ReviewListView(GenericAPIView):
-    pagination_class = DefaultCursorPagination
-    serializer_class = serializers.ReviewSerializer
-
-    def get_permissions(self):
-        return [AllowAny()] if self.request.method in SAFE_METHODS else [IsAuthenticated()]
-
-    @extend_schema(
-        operation_id="product_reviews_list",
-        summary="Reviews of a product (all are verified purchases)",
-        responses={200: serializers.ReviewSerializer(many=True)},
-    )
-    def get(self, request, product):
-        rows = self.paginate_queryset(selectors.list_reviews(product))
-        return self.get_paginated_response(serializers.ReviewSerializer(rows, many=True).data)
-
-    @extend_schema(
-        operation_id="product_reviews_create",
-        summary="Review a product you received (verified purchase only)",
-        request=serializers.ReviewWriteSerializer,
-        responses={201: serializers.ReviewSerializer, **problems(400, 401, 403, 404, 409)},
-    )
-    def post(self, request, product):
-        data = serializers.ReviewWriteSerializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        review = reviews.create_review(request.user.pk, product, **data.validated_data)
-        return Response(serializers.ReviewSerializer(review).data, status=status.HTTP_201_CREATED)

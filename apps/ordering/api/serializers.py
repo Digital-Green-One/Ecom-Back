@@ -140,22 +140,3 @@ class TransitionSerializer(serializers.Serializer):
 
 class CancelSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
-
-
-class ReviewWriteSerializer(serializers.Serializer):
-    rating = serializers.IntegerField(min_value=1, max_value=5)
-    title = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
-    body = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
-
-
-class ReviewSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
-    product_id = serializers.UUIDField()
-    rating = serializers.IntegerField()
-    title = serializers.CharField(allow_blank=True)
-    body = serializers.CharField(allow_blank=True)
-    verified_purchase = serializers.SerializerMethodField()
-    created_at = serializers.DateTimeField()
-
-    def get_verified_purchase(self, obj) -> bool:
-        return True  # a review can only exist for a delivered order
