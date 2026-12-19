@@ -126,7 +126,7 @@ On first init `docker/postgres/init.sql` creates the roles:
 |---|---|
 | `migrator` | owns the `retail` database and its objects; runs `migrate` |
 | `app` | runtime for web and workers: SELECT/INSERT/UPDATE/DELETE and sequence use; not owner, no DDL, no TRUNCATE (audit tables additionally lose UPDATE/DELETE) |
-| `ai_reader` | no grants yet (reporting slice) |
+| `ai_reader` | read-only: SELECT on the assistant's curated `v_*` views only (text-to-SQL, off by default; see docs/ops.md) |
 | `postgres` | superuser (maintenance, running the test suite) |
 
 ```sh

@@ -316,5 +316,6 @@ def create_views(conn=default_connection) -> list[str]:
         if vendor == "postgresql" and made:
             cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'ai_reader'")
             if cur.fetchone():
+                cur.execute("GRANT USAGE ON SCHEMA public TO ai_reader")
                 cur.execute(f"GRANT SELECT ON {', '.join(made)} TO ai_reader")
     return made
