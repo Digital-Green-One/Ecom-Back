@@ -83,14 +83,16 @@ def _authorizer(allowed_views):
     views = {v.lower() for v in allowed_views}
     # SQLite reports a column-less read (e.g. `count(*)` over a view) of the view's source tables
     # without naming the view. That reveals a row count and nothing else: allow it for them only.
+    dataset_views = {v for v in views if v in datasets.BY_NAME}
     bases = {t for v in views if v in datasets.BY_NAME for t in datasets.BY_NAME[v].tables}
 
     def check(action, arg1, arg2, dbname, source):
         if action == sqlite3.SQLITE_SELECT:
             return ok
         if action == sqlite3.SQLITE_READ:
-            if source is not None:  # reading inside a view's own definition
-                return ok
+            if source is not None and str(source).lower() in dataset_views:
+                return ok  # inside the definition of one of this role's views
+                # (a read inside a CTE body names the CTE as source: checked like top level)
             if not arg2 and str(arg1).lower() in bases:
                 return ok
             return ok if str(arg1).lower() in views else deny

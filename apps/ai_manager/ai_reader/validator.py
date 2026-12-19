@@ -18,8 +18,9 @@ DIALECTS = {"sqlite": "sqlite", "postgresql": "postgres"}
 ALLOWED_FUNC_CLASSES = frozenset(
     """Count Sum Avg Min Max Round Coalesce Nullif Abs Lower Upper Length Substring Trim Concat
     And Or Xor Cast TryCast Case If Exists Date TimeToStr TsOrDsToTimestamp TsOrDsToDate
-    TsOrDsToTime DateTrunc Extract DateDiff DateAdd DateSub TsOrDsAdd TsOrDsDiff CurrentDate CurrentTimestamp
-    CurrentTime Floor Ceil Greatest Least RowNumber Rank DenseRank Lag Lead Ntile FirstValue
+    TsOrDsToTime DateTrunc Extract DateDiff DateAdd DateSub TsOrDsAdd TsOrDsDiff CurrentDate
+    CurrentTimestamp CurrentTime Floor Ceil Greatest Least RowNumber Rank DenseRank Lag Lead Ntile
+    FirstValue
     LastValue Sign Replace StrPosition Year Month Day Quarter Week DayOfWeek DayOfMonth DayOfYear
     Left Right Pad Initcap Mod Pow Sqrt Ln Log Exp Stddev StddevPop Variance VariancePop
     Anonymous""".split()

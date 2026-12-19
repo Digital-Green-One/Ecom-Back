@@ -369,6 +369,27 @@ def test_read_only_connection_refuses(sql_on, sql):
     assert raw("SELECT count(*) AS n FROM v_orders").rows == [{"n": before}]
 
 
+def test_authorizer_checks_reads_inside_cte_bodies(sql_on):
+    make_order()
+    probes = [
+        ("WITH a AS (SELECT email FROM identity_user) SELECT * FROM a", {"v_orders", "a"}),
+        ("WITH a AS (SELECT * FROM v_payments_summary) SELECT * FROM a", {"v_orders", "a"}),
+        ("WITH a AS (SELECT phone FROM ordering_order) SELECT count(*) FROM a", {"v_orders", "a"}),
+    ]
+    for sql, views in probes:
+        with pytest.raises(executor.QueryFailed):
+            raw(sql, views=views)
+    ok = raw(
+        "WITH a AS (SELECT order_number FROM v_orders) SELECT * FROM a", views={"v_orders", "a"}
+    )
+    assert len(ok.rows) == 1
+
+
+def test_file_databases_open_with_mode_ro(monkeypatch):
+    monkeypatch.setitem(connection.settings_dict, "NAME", "/var/data/my db.sqlite3")
+    assert executor._sqlite_uri() == ("file:/var/data/my%20db.sqlite3?mode=ro", False)
+
+
 def test_huge_cross_join_times_out(sql_on):
     values = " UNION ALL ".join(f"SELECT {i} AS x" for i in range(40))
     sql = f"WITH n AS ({values}) SELECT count(*) AS c FROM n a, n b, n c, n d, n e, n f"
