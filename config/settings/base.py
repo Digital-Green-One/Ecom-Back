@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.support.apps.SupportConfig",
     "apps.payouts.apps.PayoutsConfig",
     "apps.importer.apps.ImporterConfig",
+    "apps.documents.apps.DocumentsConfig",
     "apps.google_workspace.apps.GoogleWorkspaceConfig",
     "rest_framework",
     "drf_spectacular",
@@ -166,6 +167,30 @@ CELERY_TASK_QUEUES = (
     Queue("critical"),
     Queue("default"),
     Queue("notifications"),
+# Documents (supplier invoices, contracts, policies): upload, text extraction / OCR and search.
+# OFF by default: with DOCUMENT_ENABLED=false every /documents endpoint except /documents/status
+# answers 503 DOCUMENTS_DISABLED. Storage backends: `local` (MEDIA_ROOT/documents) or `google_drive`
+# (blank credentials/folder = 503 DOCUMENT_STORAGE_NOT_CONFIGURED). See docs/ops.md.
+MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
+DOCUMENT_ENABLED = env.bool("DOCUMENT_ENABLED", default=False)
+DOCUMENT_STORAGE_BACKEND = env("DOCUMENT_STORAGE_BACKEND", default="local")
+DOCUMENT_MAX_UPLOAD_BYTES = int(env("DOCUMENT_MAX_UPLOAD_BYTES", default=str(10 * 1024 * 1024)))
+DOCUMENT_MAX_TEXT_CHARS = int(env("DOCUMENT_MAX_TEXT_CHARS", default="500000"))
+DOCUMENT_EXTRACT_MAX_ATTEMPTS = int(env("DOCUMENT_EXTRACT_MAX_ATTEMPTS", default="3"))
+DOCUMENT_DELETED_RETENTION_DAYS = int(env("DOCUMENT_DELETED_RETENTION_DAYS", default="30"))
+DOCUMENT_OCR_ENABLED = env.bool("DOCUMENT_OCR_ENABLED", default=False)
+DOCUMENT_OCR_BINARY = env("DOCUMENT_OCR_BINARY", default="tesseract")
+DOCUMENT_OCR_LANGS = env("DOCUMENT_OCR_LANGS", default="eng")
+DOCUMENT_OCR_TIMEOUT_SECONDS = int(env("DOCUMENT_OCR_TIMEOUT_SECONDS", default="60"))
+DOCUMENT_HTTP_TIMEOUT_SECONDS = int(env("DOCUMENT_HTTP_TIMEOUT_SECONDS", default="30"))
+DOCUMENT_GDRIVE_FOLDER_ID = env("DOCUMENT_GDRIVE_FOLDER_ID", default="")
+# Service account: the key JSON inline or a path to the file. OAuth: client id + secret + refresh
+# token of the account that owns the folder. The service account wins when both are set.
+DOCUMENT_GDRIVE_SERVICE_ACCOUNT_JSON = env("DOCUMENT_GDRIVE_SERVICE_ACCOUNT_JSON", default="")
+DOCUMENT_GDRIVE_CLIENT_ID = env("DOCUMENT_GDRIVE_CLIENT_ID", default="")
+DOCUMENT_GDRIVE_CLIENT_SECRET = env("DOCUMENT_GDRIVE_CLIENT_SECRET", default="")
+DOCUMENT_GDRIVE_REFRESH_TOKEN = env("DOCUMENT_GDRIVE_REFRESH_TOKEN", default="")
+
     Queue("ai"),
     Queue("exports"),
 )
@@ -209,6 +234,14 @@ AUTH_USER_MODEL = "identity.User"
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "documents-requeue-stuck": {
+        "task": "documents.requeue_stuck",
+        "schedule": 300.0,  # every 5 minutes: re-dispatch extraction jobs that never finished
+    },
+    "documents-purge-deleted": {
+        "task": "documents.purge_deleted",
+        "schedule": 86400.0,  # daily: remove soft-deleted documents past their retention
+    },
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
@@ -326,3 +359,6 @@ SPECTACULAR_SETTINGS = {
         "apps.kernel.api.schema.add_problem_component",
     ],
 }
+        "DocumentStatusEnum": ["pending", "processing", "done", "failed", "ocr_unavailable"],
+        "DocumentKindEnum": ["supplier_invoice", "contract", "policy", "other"],
+        "DocumentVisibilityEnum": ["private", "staff", "roles", "store"],

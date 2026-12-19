@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/v1/", include("apps.reporting.api.urls")),
     path("api/v1/", include("apps.payouts.api.urls")),
     path("api/v1/", include("apps.ai_manager.api.urls")),
+    path("api/v1/", include("apps.documents.api.urls")),
     path("api/v1/", include("apps.google_workspace.api.urls")),
     path("api/v1/", include("apps.audit.api.urls")),
     # Must stay last: unknown URLs under /api/ get a problem+json 404.
