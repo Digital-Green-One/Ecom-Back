@@ -84,7 +84,18 @@
         "type": "string"
       },
       "AddLineRequest": {
+        "description": "Optional tailoring fields shared by add and update. Absent = leave the line's fit alone;\na null/absent profile with `custom_fit=false` (or a null profile) returns it to standard.",
         "properties": {
+          "custom_fit": {
+            "description": "True needs `measurement_profile_id`; false clears the fit.",
+            "type": "boolean"
+          },
+          "measurement_profile_id": {
+            "description": "One of your saved measurement profiles; only for custom-fit products.",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "qty": {
             "default": 1,
             "maximum": 99,
@@ -1091,6 +1102,9 @@
           "color": {
             "type": "string"
           },
+          "custom_fit": {
+            "type": "boolean"
+          },
           "issues": {
             "items": {
               "type": "string"
@@ -1101,6 +1115,16 @@
             "format": "decimal",
             "nullable": true,
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "measurement_name": {
+            "description": "Null when the attached profile was deleted.",
+            "nullable": true,
+            "type": "string"
+          },
+          "measurement_profile_id": {
+            "format": "uuid",
+            "nullable": true,
             "type": "string"
           },
           "product_id": {
@@ -1134,8 +1158,11 @@
         "required": [
           "available",
           "color",
+          "custom_fit",
           "issues",
           "line_total",
+          "measurement_name",
+          "measurement_profile_id",
           "product_id",
           "product_name",
           "qty",
@@ -2936,6 +2963,227 @@
         ],
         "type": "string"
       },
+      "MeasurementProfile": {
+        "properties": {
+          "chest": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "hip": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "inseam": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "length": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "neck": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "shoulder": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "sleeve": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitEnum"
+              }
+            ],
+            "default": "cm"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "waist": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "name",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "MeasurementProfileRequest": {
+        "properties": {
+          "chest": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "hip": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "inseam": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "length": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "neck": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "shoulder": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "sleeve": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitEnum"
+              }
+            ],
+            "default": "cm"
+          },
+          "waist": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "MeasurementSnapshot": {
+        "description": "The measurements a custom-fit line was ordered with; frozen at checkout.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/UnitEnum"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "chest, waist, hip, ... as decimal strings.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "notes",
+          "unit",
+          "values"
+        ],
+        "type": "object"
+      },
+      "MeasurementSnapshotRequest": {
+        "description": "The measurements a custom-fit line was ordered with; frozen at checkout.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/UnitEnum"
+          },
+          "values": {
+            "additionalProperties": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "chest, waist, hip, ... as decimal strings.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "notes",
+          "unit",
+          "values"
+        ],
+        "type": "object"
+      },
       "Media": {
         "properties": {
           "alt_text": {
@@ -3446,6 +3694,9 @@
           "color": {
             "type": "string"
           },
+          "custom_fit": {
+            "type": "boolean"
+          },
           "discount": {
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
@@ -3459,6 +3710,20 @@
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
             "type": "string"
+          },
+          "measurement_profile_id": {
+            "description": "The saved profile this was copied from (may be gone since).",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "measurements": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeasurementSnapshot"
+              }
+            ],
+            "nullable": true
           },
           "product_id": {
             "format": "uuid",
@@ -3498,9 +3763,12 @@
         },
         "required": [
           "color",
+          "custom_fit",
           "discount",
           "id",
           "line_total",
+          "measurement_profile_id",
+          "measurements",
           "product_id",
           "product_name",
           "qty",
@@ -3519,6 +3787,9 @@
             "minLength": 1,
             "type": "string"
           },
+          "custom_fit": {
+            "type": "boolean"
+          },
           "discount": {
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
@@ -3532,6 +3803,20 @@
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
             "type": "string"
+          },
+          "measurement_profile_id": {
+            "description": "The saved profile this was copied from (may be gone since).",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "measurements": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeasurementSnapshotRequest"
+              }
+            ],
+            "nullable": true
           },
           "product_id": {
             "format": "uuid",
@@ -3574,9 +3859,12 @@
         },
         "required": [
           "color",
+          "custom_fit",
           "discount",
           "id",
           "line_total",
+          "measurement_profile_id",
+          "measurements",
           "product_id",
           "product_name",
           "qty",
@@ -5367,6 +5655,76 @@
         },
         "type": "object"
       },
+      "PatchedMeasurementProfileRequest": {
+        "properties": {
+          "chest": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "hip": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "inseam": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "length": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "neck": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "shoulder": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "sleeve": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          },
+          "unit": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnitEnum"
+              }
+            ],
+            "default": "cm"
+          },
+          "waist": {
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,4}(?:\\.\\d{0,1})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PatchedPageRequest": {
         "properties": {
           "body": {
@@ -5510,6 +5868,10 @@
       "PatchedProductUpdateRequest": {
         "description": "PATCH body (partial). `slug`, `product_code` and `status` are not editable here.",
         "properties": {
+          "allows_custom_fit": {
+            "description": "Customers may attach a saved measurement profile (tailoring).",
+            "type": "boolean"
+          },
           "brand": {
             "format": "uuid",
             "type": "string"
@@ -5699,7 +6061,18 @@
         "type": "object"
       },
       "PatchedSetQtyRequest": {
+        "description": "Optional tailoring fields shared by add and update. Absent = leave the line's fit alone;\na null/absent profile with `custom_fit=false` (or a null profile) returns it to standard.",
         "properties": {
+          "custom_fit": {
+            "description": "True needs `measurement_profile_id`; false clears the fit.",
+            "type": "boolean"
+          },
+          "measurement_profile_id": {
+            "description": "One of your saved measurement profiles; only for custom-fit products.",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "qty": {
             "maximum": 99,
             "minimum": 0,
@@ -7557,6 +7930,9 @@
       },
       "Product": {
         "properties": {
+          "allows_custom_fit": {
+            "type": "boolean"
+          },
           "archived_at": {
             "format": "date-time",
             "nullable": true,
@@ -7643,6 +8019,7 @@
           }
         },
         "required": [
+          "allows_custom_fit",
           "archived_at",
           "brand",
           "category",
@@ -7670,6 +8047,10 @@
       "ProductCreateRequest": {
         "description": "Fields common to create and update. Master references must be active.",
         "properties": {
+          "allows_custom_fit": {
+            "description": "Customers may attach a saved measurement profile (tailoring).",
+            "type": "boolean"
+          },
           "brand": {
             "format": "uuid",
             "type": "string"
@@ -10029,6 +10410,14 @@
           "name"
         ],
         "type": "object"
+      },
+      "UnitEnum": {
+        "description": "* `cm` - cm\n* `in` - in",
+        "enum": [
+          "cm",
+          "in"
+        ],
+        "type": "string"
       },
       "UnsubscribeAck": {
         "properties": {
@@ -15087,7 +15476,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE, CUSTOM_FIT_NOT_ALLOWED"
           },
           "422": {
             "content": {
@@ -15164,7 +15553,17 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE, CUSTOM_FIT_NOT_ALLOWED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           },
           "404": {
             "content": {
@@ -15174,7 +15573,7 @@
                 }
               }
             },
-            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND"
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, MEASUREMENT_PROFILE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -15240,7 +15639,7 @@
                 }
               }
             },
-            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND"
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, MEASUREMENT_PROFILE_NOT_FOUND"
           }
         },
         "security": [
@@ -15313,7 +15712,17 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE, CUSTOM_FIT_NOT_ALLOWED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           },
           "404": {
             "content": {
@@ -15323,7 +15732,7 @@
                 }
               }
             },
-            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND"
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, MEASUREMENT_PROFILE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -15342,7 +15751,7 @@
           },
           {}
         ],
-        "summary": "Set a line's quantity (0 removes it)",
+        "summary": "Set a line's quantity (0 removes it); can attach or clear a measurement profile",
         "tags": [
           "cart"
         ]
@@ -19784,6 +20193,263 @@
           }
         ],
         "summary": "(Re)send the verification email for your current address",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/measurements": {
+      "get": {
+        "operationId": "me_measurements_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MeasurementProfile"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Your saved measurement profiles (for custom-fit items)",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "operationId": "me_measurements_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementProfileRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementProfileRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementProfile"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "MEASUREMENT_PROFILE_LIMIT_REACHED or MEASUREMENT_PROFILE_NAME_TAKEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Save a measurement profile (at most 10; names are unique per customer)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/measurements/{id}": {
+      "delete": {
+        "operationId": "me_measurements_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "MEASUREMENT_PROFILE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a measurement profile",
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "me_measurements_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedMeasurementProfileRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedMeasurementProfileRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedMeasurementProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementProfile"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "MEASUREMENT_PROFILE_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "MEASUREMENT_PROFILE_NAME_TAKEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a measurement profile (null clears a value); placed orders are unaffected",
         "tags": [
           "me"
         ]
@@ -33547,7 +34213,7 @@
                 }
               }
             },
-            "description": "UNAUTHENTICATED"
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           }
         },
         "security": [
@@ -33587,7 +34253,7 @@
                 }
               }
             },
-            "description": "UNAUTHENTICATED"
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           }
         },
         "security": [
@@ -33628,7 +34294,7 @@
                 }
               }
             },
-            "description": "UNAUTHENTICATED"
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           },
           "404": {
             "content": {
@@ -33638,7 +34304,7 @@
                 }
               }
             },
-            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND"
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, MEASUREMENT_PROFILE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -33715,7 +34381,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE"
+            "description": "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE, CUSTOM_FIT_NOT_ALLOWED"
           },
           "401": {
             "content": {
@@ -33725,7 +34391,7 @@
                 }
               }
             },
-            "description": "UNAUTHENTICATED"
+            "description": "UNAUTHENTICATED, CUSTOM_FIT_LOGIN_REQUIRED"
           },
           "404": {
             "content": {
@@ -33735,7 +34401,7 @@
                 }
               }
             },
-            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND"
+            "description": "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND, MEASUREMENT_PROFILE_NOT_FOUND"
           },
           "409": {
             "content": {
