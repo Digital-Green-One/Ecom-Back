@@ -6,11 +6,38 @@ MONEY = {"max_digits": 14, "decimal_places": 2}
 POSITIVE = {**MONEY, "min_value": Decimal("0.01")}
 
 
-class AccountSerializer(serializers.Serializer):
-    id = serializers.UUIDField(read_only=True)
+TYPES = ["asset", "liability", "equity", "revenue", "expense"]
+
+
+class AccountInSerializer(serializers.Serializer):
     code = serializers.RegexField(r"^[0-9]{3,10}$")
     name = serializers.CharField(max_length=120)
-    type = serializers.ChoiceField(choices=["asset", "liability", "equity", "revenue", "expense"])
+    type = serializers.ChoiceField(choices=TYPES)
+    parent_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    is_postable = serializers.BooleanField(required=False, default=True)
+    system_role = serializers.CharField(
+        max_length=40, required=False, allow_null=True, default=None
+    )
+
+
+class AccountPatchSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, required=False)
+    type = serializers.ChoiceField(choices=TYPES, required=False)
+    parent_id = serializers.UUIDField(required=False, allow_null=True)
+    is_postable = serializers.BooleanField(required=False)
+    system_role = serializers.CharField(max_length=40, required=False, allow_null=True)
+    active = serializers.BooleanField(required=False)
+
+
+class AccountSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    code = serializers.CharField()
+    name = serializers.CharField()
+    type = serializers.ChoiceField(choices=TYPES)
+    normal_side = serializers.ChoiceField(choices=["debit", "credit"])
+    parent_id = serializers.UUIDField(allow_null=True)
+    system_role = serializers.CharField(allow_null=True)
+    is_postable = serializers.BooleanField()
     active = serializers.BooleanField(read_only=True)
     version = serializers.IntegerField(read_only=True)
 

@@ -23,9 +23,24 @@ class Account(VersionedModel):
     name = models.CharField(max_length=120)
     type = models.CharField(max_length=10, choices=AccountType.choices)
     active = models.BooleanField(default=True)
+    parent = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="children"
+    )
+    normal_side = models.CharField(max_length=6, default="debit")  # derived from the type
+    system_role = models.CharField(max_length=40, null=True, blank=True, unique=True)
+    is_postable = models.BooleanField(default=True)  # false = header, takes no journal lines
 
     class Meta:
         ordering = ["code"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(normal_side__in=["debit", "credit"]), name="account_normal_side"
+            ),
+            models.CheckConstraint(
+                condition=Q(system_role__isnull=True) | Q(is_postable=True),
+                name="account_role_postable",
+            ),
+        ]
 
 
 class JournalEntry(BaseModel):

@@ -109,6 +109,10 @@ def accounts():
     return Account.objects.all()
 
 
+def account(account_id):
+    return Account.objects.filter(pk=account_id).first()
+
+
 def vendors():
     return Vendor.objects.order_by("-created_at")
 

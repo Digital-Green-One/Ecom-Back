@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 
+from apps.accounting.chart import create_account, update_account  # noqa: F401 (re-exported)
 from apps.accounting.models import (
     Account,
     Employee,
@@ -36,6 +37,8 @@ def _account(code: str) -> Account:
     acct = Account.objects.filter(code=code, active=True).first()
     if acct is None:
         raise ApiError("ACCOUNT_NOT_FOUND", 400, f"Account {code} does not exist or is inactive.")
+    if not acct.is_postable:
+        raise ApiError("ACCOUNT_NOT_POSTABLE", 400, f"Account {code} is a header account.")
     return acct
 
 
@@ -108,18 +111,6 @@ def reverse_entry(actor: Actor, entry_id: uuid.UUID, reason: str, today: date) -
             "accounting.entry.reversed", "journal_entry", str(original.pk), after={"reason": reason}
         )
     return entry
-
-
-def create_account(actor: Actor, code: str, name: str, type_: str) -> Account:
-    try:
-        with transaction.atomic():
-            acct = Account.objects.create(code=code, name=name, type=type_)
-            audit.record(
-                "accounting.account.created", "account", str(acct.pk), after={"code": code}
-            )
-    except IntegrityError:
-        raise ApiError("ACCOUNT_CODE_EXISTS", 409, "Account code already exists.") from None
-    return acct
 
 
 def create_vendor(actor: Actor, **data) -> Vendor:

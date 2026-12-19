@@ -22,11 +22,19 @@ PROBLEM = {"$ref": "#/components/schemas/Problem"}
 KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
 IF_MATCH = OpenApiParameter("If-Match", str, OpenApiParameter.HEADER, required=True)
 CODES = {
-    400: "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER",
+    400: (
+        "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, "
+        "ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
+    ),
     401: "UNAUTHENTICATED",
     403: "FORBIDDEN",
-    404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND",
-    409: "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT",
+    404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND",
+    409: (
+        "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, "
+        "ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, "
+        "ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, "
+        "IDEMPOTENCY_CONFLICT"
+    ),
     412: "VERSION_CONFLICT",
     428: "IF_MATCH_REQUIRED",
 }
@@ -59,16 +67,45 @@ class AccountsView(Base):
 
     @extend_schema(
         operation_id="accounting_accounts_create",
-        summary="Add an account",
-        request=sz.AccountSerializer,
-        responses={201: sz.AccountSerializer, **problems(400, 401, 403, 409)},
+        summary="Add an account (leaf or header, optionally under a parent)",
+        request=sz.AccountInSerializer,
+        responses={201: sz.AccountSerializer, **problems(400, 401, 403, 404, 409)},
     )
     def post(self, request):
-        s = sz.AccountSerializer(data=request.data)
+        s = sz.AccountInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        acct = services.create_account(request.actor, v["code"], v["name"], v["type"])
+        acct = services.create_account(
+            request.actor,
+            v["code"],
+            v["name"],
+            v["type"],
+            parent_id=v["parent_id"],
+            is_postable=v["is_postable"],
+            system_role=v["system_role"],
+        )
         return Response(sz.AccountSerializer(acct).data, status=status.HTTP_201_CREATED)
+
+
+class AccountDetailView(Base):
+    serializer_class = sz.AccountSerializer
+
+    @extend_schema(
+        operation_id="accounting_accounts_update",
+        summary="Edit, re-parent or deactivate an account",
+        request=sz.AccountPatchSerializer,
+        parameters=[IF_MATCH],
+        responses={200: sz.AccountSerializer, **problems(400, 401, 403, 404, 409, 412, 428)},
+    )
+    def patch(self, request, account_id):
+        version = require_if_match(request)
+        s = sz.AccountPatchSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        acct = selectors.account(account_id)
+        if acct is None:
+            raise ApiError("ACCOUNT_NOT_FOUND", 404, "Account not found.")
+        acct = services.update_account(request.actor, acct, version, dict(s.validated_data))
+        return Response(sz.AccountSerializer(acct).data, headers={"ETag": etag(acct.version)})
 
 
 class EntriesView(IdempotentMixin, Base):

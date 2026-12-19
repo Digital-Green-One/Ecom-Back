@@ -19,7 +19,6 @@
             "type": "boolean"
           },
           "code": {
-            "pattern": "^[0-9]{3,10}$",
             "type": "string"
           },
           "id": {
@@ -27,8 +26,22 @@
             "readOnly": true,
             "type": "string"
           },
+          "is_postable": {
+            "type": "boolean"
+          },
           "name": {
-            "maxLength": 120,
+            "type": "string"
+          },
+          "normal_side": {
+            "$ref": "#/components/schemas/WalletEntryKindEnum"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "system_role": {
+            "nullable": true,
             "type": "string"
           },
           "type": {
@@ -43,22 +56,41 @@
           "active",
           "code",
           "id",
+          "is_postable",
           "name",
+          "normal_side",
+          "parent_id",
+          "system_role",
           "type",
           "version"
         ],
         "type": "object"
       },
-      "AccountRequest": {
+      "AccountInRequest": {
         "properties": {
           "code": {
             "minLength": 1,
             "pattern": "^[0-9]{3,10}$",
             "type": "string"
           },
+          "is_postable": {
+            "default": true,
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "system_role": {
+            "maxLength": 40,
+            "minLength": 1,
+            "nullable": true,
             "type": "string"
           },
           "type": {
@@ -6670,6 +6702,36 @@
         ],
         "type": "object"
       },
+      "PatchedAccountPatchRequest": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "is_postable": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "system_role": {
+            "maxLength": 40,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AccountTypeEnum"
+          }
+        },
+        "type": "object"
+      },
       "PatchedAddressRequest": {
         "properties": {
           "city": {
@@ -12165,10 +12227,10 @@
         "type": "object"
       },
       "WalletEntryKindEnum": {
-        "description": "* `credit` - credit\n* `debit` - debit",
+        "description": "* `debit` - debit\n* `credit` - credit",
         "enum": [
-          "credit",
-          "debit"
+          "debit",
+          "credit"
         ],
         "type": "string"
       },
@@ -12687,17 +12749,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountRequest"
+                "$ref": "#/components/schemas/AccountInRequest"
               }
             },
             "application/x-www-form-urlencoded": {
               "schema": {
-                "$ref": "#/components/schemas/AccountRequest"
+                "$ref": "#/components/schemas/AccountInRequest"
               }
             },
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/AccountRequest"
+                "$ref": "#/components/schemas/AccountInRequest"
               }
             }
           },
@@ -12722,7 +12784,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -12744,6 +12806,16 @@
             },
             "description": "FORBIDDEN"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -12752,7 +12824,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -12760,7 +12832,141 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Add an account",
+        "summary": "Add an account (leaf or header, optionally under a parent)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/accounts/{account_id}": {
+      "patch": {
+        "operationId": "accounting_accounts_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedAccountPatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedAccountPatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedAccountPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit, re-parent or deactivate an account",
         "tags": [
           "accounting"
         ]
@@ -12872,7 +13078,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -12902,7 +13108,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -12912,7 +13118,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -12986,7 +13192,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13016,7 +13222,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "412": {
             "content": {
@@ -13109,7 +13315,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13240,7 +13446,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13270,7 +13476,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13280,7 +13486,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -13400,7 +13606,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13430,7 +13636,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13440,7 +13646,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -13560,7 +13766,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13590,7 +13796,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -13710,7 +13916,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13740,7 +13946,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13750,7 +13956,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [
@@ -13796,7 +14002,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13870,7 +14076,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -13936,7 +14142,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -14076,7 +14282,7 @@
                 }
               }
             },
-            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, INVALID_FILTER"
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
           },
           "401": {
             "content": {
@@ -14106,7 +14312,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14116,7 +14322,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
           }
         },
         "security": [

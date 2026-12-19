@@ -4,6 +4,11 @@ from apps.accounting.api import views
 
 urlpatterns = [
     path("accounting/accounts", views.AccountsView.as_view(), name="acct-accounts"),
+    path(
+        "accounting/accounts/<uuid:account_id>",
+        views.AccountDetailView.as_view(),
+        name="acct-account",
+    ),
     path("accounting/entries", views.EntriesView.as_view(), name="acct-entries"),
     path(
         "accounting/entries/<uuid:entry_id>/reversal",

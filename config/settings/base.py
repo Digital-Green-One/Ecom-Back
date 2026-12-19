@@ -321,6 +321,7 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "HealthStatusEnum": ["ok", "degraded"],
+        "AccountTypeEnum": ["asset", "liability", "equity", "revenue", "expense"],
         "OrderStatusEnum": [
             "pending",
             "confirmed",
