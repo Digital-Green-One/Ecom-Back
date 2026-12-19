@@ -1,9 +1,10 @@
 """Public surface of accounting. Postings come from outbox events (handlers.py); other modules
 only need read access to balances."""
 
+import uuid
 from decimal import Decimal
 
-from apps.accounting import selectors
+from apps.accounting import seeds, selectors
 
 __all__ = ["account_balance"]
 
@@ -40,3 +41,8 @@ def purchases_by_vendor(start, end) -> list[dict]:
         }
         for r in rows
     ]
+
+
+def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only demo vendors, purchases, expenses, employees, payroll and journals (idempotent)."""
+    return seeds.seed_accounting(actors)
