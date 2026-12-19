@@ -49,7 +49,7 @@ class SslcommerzGateway:
             "cus_city": "Dhaka",
             "cus_country": "Bangladesh",
             "shipping_method": "NO",
-            "product_name": f"Order {request.order_number}",
+            "product_name": request.description or f"Order {request.order_number}",
             "product_category": "general",
             "product_profile": "general",
         }

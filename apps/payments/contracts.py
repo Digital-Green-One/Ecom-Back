@@ -33,7 +33,9 @@ def payments_summary(start, end) -> list[dict]:
     from apps.payments.models import Payment
 
     rows = (
-        Payment.objects.filter(created_at__date__gte=start, created_at__date__lte=end)
+        Payment.objects.filter(
+            purpose="order", created_at__date__gte=start, created_at__date__lte=end
+        )
         .values("gateway", "status")
         .annotate(n=Count("id"), amount=Sum("amount"), refunded=Sum("refunded_amount"))
         .order_by("gateway", "status")

@@ -40,6 +40,7 @@ class SessionRequest:
     fail_url: str
     cancel_url: str
     ipn_url: str
+    description: str = ""  # shown to the payer; blank = "Order <order_number>"
 
 
 @dataclass(frozen=True)

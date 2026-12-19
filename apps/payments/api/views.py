@@ -26,12 +26,14 @@ REFUNDERS = RolePermission.for_roles(*selectors.REFUND_ROLES)
 PROBLEM = {"$ref": "#/components/schemas/Problem"}
 IDEMPOTENCY_KEY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)
 CODES = {
-    400: "VALIDATION_ERROR, GATEWAY_UNSUPPORTED, IDEMPOTENCY_KEY_REQUIRED",
+    400: "VALIDATION_ERROR, GATEWAY_UNSUPPORTED, IDEMPOTENCY_KEY_REQUIRED, INVALID_AMOUNT, "
+    "TOPUP_AMOUNT_OUT_OF_RANGE",
     401: "UNAUTHENTICATED, WEBHOOK_UNAUTHORIZED",
     403: "FORBIDDEN",
     404: "ORDER_NOT_FOUND, PAYMENT_NOT_FOUND",
     409: "ORDER_NOT_ONLINE, ORDER_NOT_PAYABLE, NOTHING_TO_PAY, ALREADY_PAID, PAYMENT_NOT_CAPTURED, "
-    "REFUND_EXCEEDS_PAYMENT, WALLET_REFUND_UNAVAILABLE, IDEMPOTENCY_CONFLICT",
+    "PAYMENT_NOT_REFUNDABLE, REFUND_EXCEEDS_PAYMENT, WALLET_REFUND_UNAVAILABLE, "
+    "IDEMPOTENCY_CONFLICT",
     502: "GATEWAY_ERROR",
     503: "GATEWAY_NOT_CONFIGURED",
 }
@@ -77,6 +79,33 @@ class InitiateView(GenericAPIView):
         )
 
 
+class TopUpInitiateView(IdempotentMixin, GenericAPIView):
+    """Signed-in customers only. The wallet is credited by the verified gateway outcome."""
+
+    permission_classes = [RolePermission.for_roles("customer")]
+    pagination_class = None
+    serializer_class = serializers.PaymentAttemptSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "payments"
+
+    @extend_schema(
+        operation_id="payments_wallet_topup_initiate",
+        summary="Start an online wallet top-up; returns the gateway redirect (idempotent)",
+        request=serializers.TopUpInitiateSerializer,
+        parameters=[IDEMPOTENCY_KEY],
+        responses={201: serializers.PaymentAttemptSerializer, **problems(400, 401, 403, 502, 503)},
+    )
+    def handle_idempotent(self, request):
+        data = serializers.TopUpInitiateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        attempt = services.initiate_topup(
+            request.actor, data.validated_data["gateway"], Money.of(data.validated_data["amount"])
+        )
+        return Response(
+            serializers.PaymentAttemptSerializer(attempt).data, status=status.HTTP_201_CREATED
+        )
+
+
 class PaymentListView(GenericAPIView):
     permission_classes = [READERS]
     pagination_class = DefaultCursorPagination
@@ -97,6 +126,8 @@ class PaymentListView(GenericAPIView):
             qs = qs.filter(gateway=params["gateway"])
         if "order_id" in params:
             qs = qs.filter(order_id=params["order_id"])
+        if "purpose" in params:
+            qs = qs.filter(purpose=params["purpose"])
         rows = self.paginate_queryset(qs)
         return self.get_paginated_response(serializers.PaymentSerializer(rows, many=True).data)
 
@@ -179,7 +210,10 @@ class ReturnView(GenericAPIView):
     @extend_schema(
         operation_id="payments_return",
         summary="Gateway browser return (verifies, then redirects to the storefront)",
-        parameters=[OpenApiParameter("outcome", str, OpenApiParameter.QUERY)],
+        parameters=[
+            OpenApiParameter("outcome", str, OpenApiParameter.QUERY),
+            OpenApiParameter("purpose", str, OpenApiParameter.QUERY),
+        ],
         responses={200: serializers.PaymentWebhookAckSerializer, 302: None, **problems(404, 503)},
     )
     def get(self, request, gateway):
@@ -193,8 +227,8 @@ class ReturnView(GenericAPIView):
         result = webhooks.handle_return(gateway, outcome, request.body)
         from django.conf import settings
 
-        if settings.PAYMENTS_RETURN_URL:
-            return HttpResponseRedirect(
-                f"{settings.PAYMENTS_RETURN_URL}?{urlencode({'status': result})}"
-            )
+        topup = request.query_params.get("purpose") == "wallet_topup"
+        target = settings.PAYMENTS_TOPUP_RETURN_URL if topup else settings.PAYMENTS_RETURN_URL
+        if target:
+            return HttpResponseRedirect(f"{target}?{urlencode({'status': result})}")
         return Response({"status": result})

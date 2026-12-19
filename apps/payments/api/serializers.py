@@ -42,7 +42,8 @@ class PaymentRefundSerializer(serializers.Serializer):
 
 class PaymentSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    order_id = serializers.UUIDField()
+    order_id = serializers.UUIDField(allow_null=True)
+    purpose = serializers.ChoiceField(choices=["order", "wallet_topup"])
     order_number = serializers.CharField()
     user_id = serializers.UUIDField(allow_null=True)
     gateway = serializers.CharField(allow_blank=True)
@@ -68,6 +69,7 @@ class PaymentQuerySerializer(serializers.Serializer):
     )
     gateway = serializers.ChoiceField(choices=["sslcommerz", "stripe"], required=False)
     order_id = serializers.UUIDField(required=False)
+    purpose = serializers.ChoiceField(choices=["order", "wallet_topup"], required=False)
 
 
 class RefundRequestSerializer(serializers.Serializer):
@@ -82,3 +84,8 @@ class RefundRequestSerializer(serializers.Serializer):
 class PaymentWebhookAckSerializer(serializers.Serializer):
     status = serializers.CharField()
     order_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class TopUpInitiateSerializer(serializers.Serializer):
+    gateway = serializers.ChoiceField(choices=["sslcommerz", "stripe"])
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))

@@ -24,9 +24,16 @@ class PaymentStatus(models.TextChoices):
     FLAGGED = "flagged", "Flagged for review"
 
 
+class Purpose(models.TextChoices):
+    ORDER = "order", "Order payment"
+    WALLET_TOPUP = "wallet_topup", "Wallet top-up"
+
+
 class Payment(VersionedModel):
-    order_id = models.UUIDField(unique=True)
-    order_number = models.CharField(max_length=24)
+    # Order payments have an order; a wallet top-up has none (and credits the wallet instead).
+    order_id = models.UUIDField(unique=True, null=True, blank=True)
+    purpose = models.CharField(max_length=12, choices=Purpose.choices, default=Purpose.ORDER)
+    order_number = models.CharField(max_length=24)  # a top-up gets a TU... number
     user_id = models.UUIDField(null=True, blank=True)  # null = guest order
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=3, default="BDT")

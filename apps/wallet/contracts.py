@@ -56,3 +56,13 @@ def liability_summary() -> dict:
         "held": agg["held"] or zero,
         "currency": "BDT",
     }
+
+
+def topup_limits() -> tuple[Decimal, Decimal]:
+    """(minimum, maximum) accepted for one top-up, manual or online."""
+    return services.TOPUP_MIN, services.TOPUP_MAX
+
+
+def check_topup_amount(amount: Decimal) -> None:
+    """TOPUP_AMOUNT_OUT_OF_RANGE (400) outside the limits."""
+    services.check_topup_amount(amount)

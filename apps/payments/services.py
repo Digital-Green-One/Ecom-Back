@@ -12,6 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import contracts as audit
+from apps.identity import contracts as identity
 from apps.kernel.actor import Actor
 from apps.kernel.errors import ApiError
 from apps.kernel.money import Money
@@ -27,6 +28,7 @@ from apps.payments.models import (
     PaymentAttempt,
     PaymentEvent,
     PaymentStatus,
+    Purpose,
     Refund,
 )
 from apps.wallet import contracts as wallet
@@ -70,13 +72,14 @@ def _publish(kind: str, payment: Payment, **extra) -> None:
     )
 
 
-def _urls(gateway: str) -> dict[str, str]:
+def _urls(gateway: str, purpose: str = Purpose.ORDER) -> dict[str, str]:
     base = f"{settings.PAYMENTS_PUBLIC_BASE_URL}/api/v1/payments"
     ret = f"{base}/return/{gateway}"
+    extra = "" if purpose == Purpose.ORDER else f"&purpose={purpose}"
     return {
-        "success_url": f"{ret}?outcome=success",
-        "fail_url": f"{ret}?outcome=fail",
-        "cancel_url": f"{ret}?outcome=cancel",
+        "success_url": f"{ret}?outcome=success{extra}",
+        "fail_url": f"{ret}?outcome=fail{extra}",
+        "cancel_url": f"{ret}?outcome=cancel{extra}",
         "ipn_url": f"{base}/webhooks/{gateway}",
     }
 
@@ -124,27 +127,65 @@ def initiate(
             amount=payment.amount,
             currency=payment.currency,
         )
+    return _open_session(gw, gateway, payment, attempt, info.number, info.customer_name,
+                         info.email, info.phone, info.address)  # fmt: skip
+
+
+def _open_session(gw, gateway, payment, attempt, number, name, email, phone, address):
     try:  # the gateway call stays outside any transaction
         session = gw.create_session(
             SessionRequest(
                 reference=attempt.reference,
                 amount=payment.amount,
                 currency=payment.currency,
-                order_number=info.number,
-                customer_name=info.customer_name,
-                email=info.email,
-                phone=info.phone,
-                address=info.address,
-                **_urls(gateway),
+                order_number=number,
+                customer_name=name,
+                email=email,
+                phone=phone,
+                address=address,
+                description="Wallet top-up" if payment.purpose == Purpose.WALLET_TOPUP else "",
+                **_urls(gateway, payment.purpose),
             )
         )
     except ApiError as exc:
         PaymentAttempt.objects.filter(pk=attempt.pk).update(status="failed", note=exc.code)
+        if payment.purpose == Purpose.WALLET_TOPUP:  # nothing else will ever settle this payment
+            Payment.objects.filter(pk=payment.pk).update(status=PaymentStatus.FAILED, note=exc.code)
         raise
     attempt.gateway_ref, attempt.redirect_url = session.gateway_ref, session.redirect_url
     attempt.save(update_fields=["gateway_ref", "redirect_url", "updated_at"])
     Payment.objects.filter(pk=payment.pk).update(gateway=gateway)
     return attempt
+
+
+def initiate_topup(actor: Actor, gateway: str, amount: Money) -> PaymentAttempt:
+    """Start an online wallet top-up. The wallet is credited only when the verified gateway
+    outcome arrives (once: the credit key is the payment id), never from the browser return."""
+    if gateway not in NAMES:
+        raise ApiError("GATEWAY_UNSUPPORTED", 400, "Unknown payment gateway.")
+    if amount.amount <= 0:
+        raise ApiError("INVALID_AMOUNT", 400, "Amount must be greater than zero.")
+    wallet.check_topup_amount(amount.amount)
+    gw = get_gateway(gateway)
+    with transaction.atomic():
+        payment = Payment.objects.create(
+            purpose=Purpose.WALLET_TOPUP,
+            user_id=actor.user_id,
+            order_number="TU" + uuid.uuid4().hex[:10].upper(),
+            amount=amount.amount,
+            currency=amount.currency,
+        )
+        attempt = PaymentAttempt.objects.create(
+            payment=payment,
+            gateway=gateway,
+            reference=f"PAY{uuid.uuid4().hex[:28]}",
+            amount=payment.amount,
+            currency=payment.currency,
+        )
+    return _open_session(
+        gw, gateway, payment, attempt, "Wallet top-up", "Customer",
+        identity.get_email(actor.user_id) or "", "01000000000", "N/A",
+    )  # fmt: skip
 
 
 def handle_outcome(gateway: str, outcome: Outcome) -> str:
@@ -208,6 +249,8 @@ def _succeed(payment: Payment, attempt: PaymentAttempt, outcome: Outcome) -> str
     payment.captured_at = timezone.now()
     payment.gateway = attempt.gateway
     _set_status(payment, PaymentStatus.SUCCEEDED, attempt, "captured")
+    if payment.purpose == Purpose.WALLET_TOPUP:
+        return _credit_topup(payment, attempt)
     order_status = ordering.confirm_paid(payment.order_id)
     if order_status in ("cancelled", "returned"):
         payment.note = "order was cancelled before payment arrived; refund required"
@@ -217,6 +260,26 @@ def _succeed(payment: Payment, attempt: PaymentAttempt, outcome: Outcome) -> str
         "payments.payment.succeeded", "payment", str(payment.pk), after={"gateway": attempt.gateway}
     )
     _publish("succeeded", payment, gateway=attempt.gateway)
+    return "applied"
+
+
+def _credit_topup(payment: Payment, attempt: PaymentAttempt) -> str:
+    """Wallet ledger credit (idempotent on the payment id). Accounting books the cash from the
+    wallet's own `wallet.credited` event, so this deliberately emits no `payment.succeeded`."""
+    wallet.credit(
+        payment.user_id,
+        Money.of(payment.amount, payment.currency),
+        "topup",
+        f"payment:{payment.pk}",
+        f"payment-topup:{payment.pk}",
+    )
+    audit.record(
+        "payments.topup.succeeded",
+        "payment",
+        str(payment.pk),
+        after={"gateway": attempt.gateway, "amount": payment.amount},
+    )
+    _publish("topup_succeeded", payment, gateway=attempt.gateway)
     return "applied"
 
 
@@ -233,6 +296,8 @@ def _fail(payment: Payment, attempt: PaymentAttempt, status: str) -> str:
     if not still_open:
         if payment.status != PaymentStatus.FLAGGED:
             _set_status(payment, status, attempt)
+        if payment.purpose == Purpose.WALLET_TOPUP:
+            return "applied"  # nothing was reserved, nothing to undo
         ordering.cancel_unpaid(payment.order_id, f"payment {status}")
         _publish("failed", payment, status=status)
     return "applied"
@@ -269,6 +334,12 @@ def refund(
         payment = Payment.objects.select_for_update().filter(pk=payment_id).first()
         if payment is None:
             raise ApiError("PAYMENT_NOT_FOUND", 404, "Payment not found.")
+        if payment.purpose == Purpose.WALLET_TOPUP:
+            raise ApiError(
+                "PAYMENT_NOT_REFUNDABLE",
+                409,
+                "A wallet top-up is reversed with a wallet adjustment.",
+            )
         if payment.status != PaymentStatus.SUCCEEDED:
             raise ApiError("PAYMENT_NOT_CAPTURED", 409, "Only a captured payment can be refunded.")
         left = payment.amount - payment.refunded_amount

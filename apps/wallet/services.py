@@ -8,13 +8,22 @@ import uuid
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.audit import contracts as audit
 from apps.identity import contracts as identity
 from apps.kernel.errors import ApiError
 from apps.kernel.money import Money
 from apps.kernel.outbox import publish_event
-from apps.wallet.models import Hold, HoldStatus, Kind, LedgerEntry, Wallet
+from apps.wallet.models import (
+    Hold,
+    HoldStatus,
+    Kind,
+    LedgerEntry,
+    TopUpRequest,
+    TopUpStatus,
+    Wallet,
+)
 
 REASONS = ("topup", "refund", "spend", "adjustment")
 
@@ -214,3 +223,173 @@ def reconcile(user_id) -> bool:
     for e in LedgerEntry.objects.filter(wallet=wallet).values_list("kind", "amount"):
         total += e[1] if e[0] == Kind.CREDIT else -e[1]
     return total == wallet.balance
+
+
+# --- Top-up requests (manual deposits reviewed by staff) -------------------------------------
+
+TOPUP_MIN = Decimal("10.00")
+TOPUP_MAX = Decimal("500000.00")
+TOPUP_MAX_PENDING = 5
+
+
+def _topup_key(request_id) -> str:
+    return f"topup-request:{request_id}"
+
+
+def check_topup_amount(value: Decimal) -> None:
+    if not TOPUP_MIN <= value <= TOPUP_MAX:
+        raise ApiError(
+            "TOPUP_AMOUNT_OUT_OF_RANGE",
+            400,
+            f"Top-up amount must be between {TOPUP_MIN} and {TOPUP_MAX}.",
+            {"min": str(TOPUP_MIN), "max": str(TOPUP_MAX)},
+        )
+
+
+def submit_topup(
+    actor, amount: Money, method: str, reference: str, proof_url: str = "", note: str = ""
+) -> TopUpRequest:
+    """A customer reports an outside payment. Customers only: staff use `adjust`."""
+    value = _positive(amount)
+    check_topup_amount(value)
+    reference = reference.strip().upper()
+    with transaction.atomic():
+        mine = TopUpRequest.objects.filter(user_id=actor.user_id, status=TopUpStatus.PENDING)
+        if mine.count() >= TOPUP_MAX_PENDING:
+            raise ApiError(
+                "TOPUP_TOO_MANY_PENDING", 409, "Too many top-up requests are awaiting review."
+            )
+        if (
+            reference
+            and TopUpRequest.objects.filter(
+                method=method,
+                reference=reference,
+                status__in=[TopUpStatus.PENDING, TopUpStatus.APPROVED],
+            ).exists()
+        ):
+            raise ApiError(
+                "TOPUP_REFERENCE_USED", 409, "That payment reference was already submitted."
+            )
+        try:
+            with transaction.atomic():
+                row = TopUpRequest.objects.create(
+                    user_id=actor.user_id,
+                    amount=value,
+                    currency=amount.currency,
+                    method=method,
+                    reference=reference,
+                    proof_url=proof_url,
+                    note=note[:255],
+                )
+        except IntegrityError:
+            raise ApiError(
+                "TOPUP_REFERENCE_USED", 409, "That payment reference was already submitted."
+            ) from None
+        publish_event(
+            "wallet.topup.requested",
+            1,
+            "topup",
+            row.pk,
+            {"topup_id": row.pk, "user_id": row.user_id, "amount": value, "method": method},
+        )
+    return row
+
+
+def _decidable(request_id) -> TopUpRequest:
+    row = TopUpRequest.objects.select_for_update().filter(pk=request_id).first()
+    if row is None:
+        raise ApiError("TOPUP_NOT_FOUND", 404, "Top-up request not found.")
+    return row
+
+
+def approve_topup(actor, request_id, approved_amount: Money | None, note: str = "") -> TopUpRequest:
+    """Credit the wallet through the ledger (one entry, keyed by the request) and mark approved.
+    Replaying an approval returns the decided request; approving a rejected one is a conflict."""
+    with transaction.atomic():
+        row = _decidable(request_id)
+        if row.status == TopUpStatus.APPROVED:
+            return row
+        if row.status != TopUpStatus.PENDING:
+            raise ApiError("TOPUP_NOT_PENDING", 409, f"This request is already {row.status}.")
+        value = row.amount if approved_amount is None else _positive(approved_amount)
+        check_topup_amount(value)
+        entry = credit(
+            row.user_id,
+            Money.of(value, row.currency),
+            "topup",
+            f"topup:{row.pk}",
+            _topup_key(row.pk),
+            actor.user_id,
+            f"Top-up via {row.method}" + (f" ref {row.reference}" if row.reference else ""),
+        )
+        row.status = TopUpStatus.APPROVED
+        row.approved_amount = value
+        row.decided_by, row.decided_at = actor.user_id, timezone.now()
+        row.decision_note, row.entry_id = note[:255], entry.pk
+        row.save_with_version(row.version)
+        audit.record(
+            "wallet.topup.approved",
+            "topup",
+            str(row.pk),
+            before={"status": "pending", "requested": row.amount},
+            after={"status": "approved", "amount": value, "entry": str(entry.pk), "note": note},
+        )
+        publish_event(
+            "wallet.topup.approved",
+            1,
+            "topup",
+            row.pk,
+            {"topup_id": row.pk, "user_id": row.user_id, "amount": value, "entry_id": entry.pk},
+        )
+    return row
+
+
+def reject_topup(actor, request_id, reason: str) -> TopUpRequest:
+    if not reason.strip():
+        raise ApiError("REASON_REQUIRED", 400, "A reason is required.")
+    with transaction.atomic():
+        row = _decidable(request_id)
+        if row.status == TopUpStatus.REJECTED:
+            return row
+        if row.status != TopUpStatus.PENDING:
+            raise ApiError("TOPUP_NOT_PENDING", 409, f"This request is already {row.status}.")
+        row.status = TopUpStatus.REJECTED
+        row.decided_by, row.decided_at = actor.user_id, timezone.now()
+        row.decision_note = reason.strip()[:255]
+        row.save_with_version(row.version)
+        audit.record(
+            "wallet.topup.rejected",
+            "topup",
+            str(row.pk),
+            before={"status": "pending"},
+            after={"status": "rejected", "reason": row.decision_note},
+        )
+        publish_event(
+            "wallet.topup.rejected",
+            1,
+            "topup",
+            row.pk,
+            {
+                "topup_id": row.pk,
+                "user_id": row.user_id,
+                "amount": row.amount,
+                "reason": row.decision_note,
+            },
+        )
+    return row
+
+
+def cancel_topup(actor, request_id) -> TopUpRequest:
+    """The customer withdraws a request that has not been reviewed yet."""
+    with transaction.atomic():
+        row = _decidable(request_id)
+        if row.user_id != actor.user_id:
+            raise ApiError("TOPUP_NOT_FOUND", 404, "Top-up request not found.")
+        if row.status == TopUpStatus.CANCELLED:
+            return row
+        if row.status != TopUpStatus.PENDING:
+            raise ApiError("TOPUP_NOT_PENDING", 409, f"This request is already {row.status}.")
+        row.status = TopUpStatus.CANCELLED
+        row.save_with_version(row.version)
+        audit.record("wallet.topup.cancelled", "topup", str(row.pk))
+    return row

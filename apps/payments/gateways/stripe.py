@@ -54,7 +54,8 @@ class StripeGateway:
             "line_items[0][quantity]": "1",
             "line_items[0][price_data][currency]": request.currency.lower(),
             "line_items[0][price_data][unit_amount]": str(_minor(request.amount)),
-            "line_items[0][price_data][product_data][name]": f"Order {request.order_number}",
+            "line_items[0][price_data][product_data][name]": request.description
+            or f"Order {request.order_number}",
         }
         if request.email:
             data["customer_email"] = request.email

@@ -105,6 +105,7 @@ PAYMENTS_RETURN_URL = env("PAYMENTS_RETURN_URL", default="")  # storefront page;
 PAYMENTS_ATTEMPT_TTL_MINUTES = int(env("PAYMENTS_ATTEMPT_TTL_MINUTES", default="60"))
 SSLCOMMERZ_BASE_URL = env("SSLCOMMERZ_BASE_URL", default="https://sandbox.sslcommerz.com")
 SSLCOMMERZ_STORE_ID = env("SSLCOMMERZ_STORE_ID", default="")
+PAYMENTS_TOPUP_RETURN_URL = env("PAYMENTS_TOPUP_RETURN_URL", default="")  # wallet page; blank = JSON
 SSLCOMMERZ_STORE_PASSWORD = env("SSLCOMMERZ_STORE_PASSWORD", default="")
 STRIPE_BASE_URL = env("STRIPE_BASE_URL", default="https://api.stripe.com")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
