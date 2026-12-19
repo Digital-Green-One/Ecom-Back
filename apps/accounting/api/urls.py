@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.accounting.api import views
+from apps.accounting.api import report_views, views
 
 urlpatterns = [
     path("accounting/accounts", views.AccountsView.as_view(), name="acct-accounts"),
@@ -35,6 +35,16 @@ urlpatterns = [
         views.PeriodLockView.as_view(),
         name="acct-period-lock",
     ),
+    path("accounting/tax-codes", views.TaxCodesView.as_view(), name="acct-tax-codes"),
+    path(
+        "accounting/tax-codes/<uuid:tax_code_id>",
+        views.TaxCodeDetailView.as_view(),
+        name="acct-tax-code",
+    ),
+    path("accounting/reports/vat-return", views.VatReturnView.as_view(), name="acct-vat"),
+    path(
+        "accounting/reports/vat-return.csv", views.VatReturnCsvView.as_view(), name="acct-vat-csv"
+    ),
     path("accounting/entries", views.EntriesView.as_view(), name="acct-entries"),
     path(
         "accounting/entries/<uuid:entry_id>/reversal",
@@ -53,5 +63,15 @@ urlpatterns = [
     path("accounting/payroll-runs", views.PayrollView.as_view(), name="acct-payroll"),
     path("accounting/reports/trial-balance", views.TrialBalanceView.as_view(), name="acct-trial"),
     path("accounting/reports/profit-loss", views.ProfitLossView.as_view(), name="acct-pnl"),
+    path(
+        "accounting/reports/general-ledger",
+        report_views.GeneralLedgerView.as_view(),
+        name="acct-general-ledger",
+    ),
+    path(
+        "accounting/reports/balance-sheet",
+        report_views.BalanceSheetView.as_view(),
+        name="acct-balance-sheet",
+    ),
     path("accounting/reports/daily-cash", views.DailyCashView.as_view(), name="acct-cash"),
 ]
