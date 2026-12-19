@@ -126,7 +126,9 @@ def read_table(filename: str, data: bytes) -> tuple[list[str], list[tuple[int, l
     header = [normalize_header(c) for c in table[0][1]]
     rows = [(n, cells) for n, cells in table[1:] if any(c for c in cells)]
     if len(rows) > MAX_ROWS:
-        raise _invalid(f"The file has more than {MAX_ROWS} data rows.", 413, "PAYOUT_FILE_TOO_LARGE")
+        raise _invalid(
+            f"The file has more than {MAX_ROWS} data rows.", 413, "PAYOUT_FILE_TOO_LARGE"
+        )
     return header, rows
 
 

@@ -64,4 +64,6 @@ def get_provider(code: str) -> PayoutProvider:
     try:
         return PROVIDERS[code]
     except KeyError:
-        raise ApiError("PAYOUT_PROVIDER_UNKNOWN", 400, f"Unknown payout provider: {code}.") from None
+        raise ApiError(
+            "PAYOUT_PROVIDER_UNKNOWN", 400, f"Unknown payout provider: {code}."
+        ) from None

@@ -68,3 +68,26 @@ def wallet_spent(event: EventEnvelope) -> None:
         _post(
             event, s.WALLET_LIABILITY, s.RECEIVABLE, p["amount"], f"Wallet spend {p['reference']}"
         )
+
+
+# Payouts (finance pays out through a bank or mobile-money portal): cash leaves, and the matching
+# liability or contra-revenue is cleared. A customer withdrawal clears the wallet liability here;
+# the wallet's own `wallet.debited` (reason "withdrawal") is deliberately not posted above.
+PAYOUT_DEBIT = {
+    "vendor": s.PAYABLE,
+    "employee": s.SALARIES_PAYABLE,
+    "customer_withdrawal": s.WALLET_LIABILITY,
+    "refund": s.SALES_RETURNS,
+}
+
+
+@subscribe("payout.item_paid", 1, CONSUMER)
+def payout_paid(event: EventEnvelope) -> None:
+    p = event.payload
+    _post(
+        event,
+        PAYOUT_DEBIT[p["purpose"]],
+        s.CASH,
+        p["amount"],
+        f"Payout {p['purpose']} {p['batch_number']} {p.get('reference', '')}".strip(),
+    )
