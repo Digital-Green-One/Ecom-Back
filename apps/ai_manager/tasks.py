@@ -6,7 +6,7 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 
-from apps.ai_manager.models import Conversation, ToolCallLog
+from apps.ai_manager.models import Conversation, SqlQueryLog, ToolCallLog
 
 
 @shared_task(name="ai_manager.purge_old", ignore_result=True)
@@ -25,7 +25,7 @@ def purge_old() -> dict[str, int]:
         ).update(result=None)
     days = settings.AI_TOOL_CALL_RETENTION_DAYS
     if days > 0:
-        out["tool_calls"], _ = ToolCallLog.objects.filter(
-            created_at__lt=now - timedelta(days=days)
-        ).delete()
+        cutoff = now - timedelta(days=days)
+        out["tool_calls"], _ = ToolCallLog.objects.filter(created_at__lt=cutoff).delete()
+        SqlQueryLog.objects.filter(created_at__lt=cutoff).delete()
     return out

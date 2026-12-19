@@ -54,3 +54,27 @@ class ToolCallLog(BaseModel):
 
     class Meta:
         indexes = [models.Index(fields=["created_at"], name="aitoolcall_created_idx")]
+
+
+class SqlQueryLog(BaseModel):
+    """Audit of every text-to-SQL attempt: the SQL as proposed by the model, the SQL actually
+    run (outer row cap added), outcome, row count and duration. Never holds result rows."""
+
+    class Status(models.TextChoices):
+        OK = "ok", "Ok"
+        REJECTED = "rejected", "Rejected by validation"
+        ERROR = "error", "Database error"
+        TIMEOUT = "timeout", "Timed out"
+
+    user_id = models.UUIDField(db_index=True)
+    roles = models.CharField(max_length=120)
+    dialect = models.CharField(max_length=12)
+    sql = models.TextField()
+    executed_sql = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=8, choices=Status.choices)
+    error = models.CharField(max_length=255, blank=True, default="")
+    row_count = models.PositiveIntegerField(default=0)
+    duration_ms = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["created_at"], name="aisqlq_created_idx")]

@@ -143,7 +143,7 @@ class ToolsView(Base):
         },
     )
     def get(self, request):
-        return Response([t.for_llm() for t in tools.tools_for(request.actor)])
+        return Response([t.for_llm(request.actor) for t in tools.tools_for(request.actor)])
 
 
 class _NewestFirst(DefaultCursorPagination):

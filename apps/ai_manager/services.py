@@ -83,13 +83,31 @@ def _envelope(payload) -> str:
     )
 
 
-def execute_tool(actor: Actor, conversation: Conversation, call: llm.ToolCall) -> str:
+def _invalid_this_turn(conversation: Conversation, tool: tools.Tool, turn_start) -> int:
+    return ToolCallLog.objects.filter(
+        conversation_id=conversation.pk,
+        tool=tool.name,
+        status__in=(ToolCallLog.Status.INVALID, ToolCallLog.Status.ERROR),
+        created_at__gte=turn_start,
+    ).count()
+
+
+def execute_tool(
+    actor: Actor, conversation: Conversation, call: llm.ToolCall, turn_start=None
+) -> str:
     started = time.monotonic()
-    tool = tools.REGISTRY.get(call.name)
+    tool = tools.get_tool(call.name)
     status, detail, out = ToolCallLog.Status.OK, "", None
     if tool is None or not actor.has_role(*tool.roles):
         status, detail = ToolCallLog.Status.DENIED, "tool not available to this role"
         out = {"error": "tool not available"}
+    elif (
+        tool.max_invalid_per_turn
+        and turn_start is not None
+        and _invalid_this_turn(conversation, tool, turn_start) >= tool.max_invalid_per_turn
+    ):
+        status, detail = ToolCallLog.Status.DENIED, "attempt limit reached for this question"
+        out = {"error": "attempt limit reached; explain to the user what failed instead"}
     else:
         try:
             args = tools.validate(tool.schema, call.arguments)
@@ -124,6 +142,7 @@ def send_message(actor: Actor, conversation: Conversation, content: str) -> Mess
     content = content.strip()
     if not content or len(content) > MAX_USER_CHARS:
         raise ApiError("VALIDATION_ERROR", 400, f"Message must be 1-{MAX_USER_CHARS} characters.")
+    turn_start = timezone.now()
     history = list(conversation.messages.order_by("-created_at", "-id")[:HISTORY_MESSAGES])
     messages = [{"role": m.role, "content": m.content} for m in reversed(history)]
     messages.append({"role": "user", "content": content})
@@ -131,7 +150,7 @@ def send_message(actor: Actor, conversation: Conversation, content: str) -> Mess
     if not conversation.title:
         conversation.title = content[:120]
         conversation.save(update_fields=["title"])
-    specs = [t.for_llm() for t in tools.tools_for(actor)]
+    specs = [t.for_llm(actor) for t in tools.tools_for(actor)]
     reply = llm.LLMReply()
     try:
         for _ in range(MAX_STEPS):
@@ -148,7 +167,7 @@ def send_message(actor: Actor, conversation: Conversation, content: str) -> Mess
                 {
                     "type": "tool_result",
                     "tool_use_id": c.id,
-                    "content": execute_tool(actor, conversation, c),
+                    "content": execute_tool(actor, conversation, c, turn_start),
                 }
                 for c in reply.tool_calls
             ]

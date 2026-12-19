@@ -73,11 +73,18 @@ class Tool:
     schema: dict
     roles: frozenset[str]
     handler: Callable[[dict, Actor], object]
+    # Optional per-actor text appended to the description (e.g. the SQL schema of the views this
+    # role may read), and a cap on invalid/failed calls per user message (0 = unlimited).
+    describe: Callable[[Actor], str] | None = None
+    max_invalid_per_turn: int = 0
 
-    def for_llm(self) -> dict:
+    def for_llm(self, actor: Actor | None = None) -> dict:
+        text = self.description
+        if self.describe is not None and actor is not None:
+            text = self.describe(actor)
         return {
             "name": self.name,
-            "description": self.description,
+            "description": text,
             "input_schema": {**self.schema, "type": "object", "additionalProperties": False},
         }
 
@@ -364,5 +371,17 @@ REGISTRY: dict[str, Tool] = {
 }
 
 
+def _gated() -> dict[str, Tool]:
+    """Env-gated tools: present only while their feature flag (and backing config) is on."""
+    from apps.ai_manager.ai_reader import service, tool
+
+    return {tool.NAME: tool.build()} if service.enabled() else {}
+
+
+def get_tool(name: str) -> Tool | None:
+    """A registered tool by name, including the env-gated ones that are currently enabled."""
+    return REGISTRY.get(name) or _gated().get(name)
+
+
 def tools_for(actor: Actor) -> list[Tool]:
-    return [t for t in REGISTRY.values() if actor.has_role(*t.roles)]
+    return [t for t in (*REGISTRY.values(), *_gated().values()) if actor.has_role(*t.roles)]
