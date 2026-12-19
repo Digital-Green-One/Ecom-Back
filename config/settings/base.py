@@ -268,6 +268,7 @@ SPECTACULAR_SETTINGS = {
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
+        "ToolCallStatusEnum": ["ok", "denied", "invalid", "error"],
         "apps.kernel.api.schema.add_problem_component",
     ],
 }
