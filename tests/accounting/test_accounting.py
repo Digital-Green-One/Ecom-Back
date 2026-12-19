@@ -124,6 +124,23 @@ def test_event_postings_and_reports():
     assert selectors.daily_cash(date.today())["closing"] == D("600.00") + 400 - 100 + 50
 
 
+def test_pos_payment_clears_receivable_into_cash_or_card_clearing():
+    handlers.order_delivered(envelope("order.delivered", {"grand_total": "500.00", "number": "P1"}))
+    cash = envelope(
+        "order.pos_paid", {"amount": "300.00", "number": "P1", "payment_method": "cash"}
+    )
+    handlers.pos_paid(cash)
+    handlers.pos_paid(cash)  # direct redelivery: same source key, no second entry
+    handlers.pos_paid(
+        envelope("order.pos_paid", {"amount": "200.00", "number": "P1", "payment_method": "card"})
+    )
+    assert JournalEntry.objects.filter(memo__startswith="POS payment").count() == 2
+    assert (selectors.account_balance("1010"), selectors.account_balance("1020")) == (300, 200)
+    assert selectors.account_balance("1100") == 0
+    tb = selectors.trial_balance(date.today())
+    assert tb["total_debit"] == tb["total_credit"]
+
+
 def test_outbox_delivery_posts_once():
     importlib.reload(handlers)  # other tests clear the subscriber registry
     with transaction.atomic():

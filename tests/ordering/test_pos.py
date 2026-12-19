@@ -163,7 +163,9 @@ def test_customer_search_from_orders(variants, store):
 def test_pos_events_reach_the_real_consumers(variants, store):
     """The outbox relay delivers a POS sale to accounting and notifications without errors."""
     import importlib
+    from decimal import Decimal
 
+    from apps.accounting import contracts
     from apps.accounting import handlers as accounting_handlers
     from apps.accounting.models import JournalEntry
     from apps.kernel.outbox import relay_pending
@@ -176,6 +178,14 @@ def test_pos_events_reach_the_real_consumers(variants, store):
     relay_pending()
     delivered = OutboxEvent.objects.get(type="order.delivered")
     assert delivered.status == "published" and delivered.last_error == ""
-    # `order.pos_paid` has no subscriber yet: it is still delivered (nothing to fail).
-    assert OutboxEvent.objects.get(type="order.pos_paid").status == "published"
+    pos_paid = OutboxEvent.objects.get(type="order.pos_paid")
+    assert pos_paid.status == "published" and pos_paid.last_error == ""
     assert JournalEntry.objects.filter(memo=f"Sale: order {order['number']}").count() == 1
+    assert (
+        JournalEntry.objects.filter(
+            memo__startswith=f"POS payment (cash): order {order['number']}"
+        ).count()
+        == 1
+    )
+    assert contracts.account_balance("1100") == 0  # the receivable is opened and settled at once
+    assert contracts.account_balance("1010") == Decimal(order["grand_total"])

@@ -48,6 +48,21 @@ def payment_refunded(event: EventEnvelope) -> None:
     _post(event, s.SALES_RETURNS, credit, p["refund_amount"], f"Refund: order {p['order_id']}")
 
 
+@subscribe("order.pos_paid", 1, CONSUMER)
+def pos_paid(event: EventEnvelope) -> None:
+    """Counter sale: the till takes the money at once (cash on hand, or the card terminal's
+    clearing account), settling the receivable that `order.delivered` opened for the same sale."""
+    p = event.payload
+    debit = s.GATEWAY if p.get("payment_method") == "card" else s.CASH
+    _post(
+        event,
+        debit,
+        s.RECEIVABLE,
+        p["amount"],
+        f"POS payment ({p['payment_method']}): order {p['number']}",
+    )
+
+
 @subscribe("shipment.cod_remitted", 1, CONSUMER)
 def cod_remitted(event: EventEnvelope) -> None:
     p = event.payload
