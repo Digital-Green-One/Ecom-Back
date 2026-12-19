@@ -136,6 +136,12 @@ class OrderStatusEvent(BaseModel):
         ordering = ["created_at", "id"]
 
 
+class ReviewStatus(models.TextChoices):
+    PENDING = "pending", "Awaiting moderation"
+    APPROVED = "approved", "Published"
+    HIDDEN = "hidden", "Hidden by staff"
+
+
 class Review(BaseModel):
     """A product review; only customers with a delivered order of the product may write one."""
 
@@ -145,6 +151,10 @@ class Review(BaseModel):
     rating = models.PositiveSmallIntegerField()
     title = models.CharField(max_length=120, blank=True, default="")
     body = models.TextField(blank=True, default="")
+    images = models.JSONField(default=list, blank=True)  # up to 5 image URLs
+    status = models.CharField(max_length=10, choices=ReviewStatus.choices, default="approved")
+    moderated_by = models.UUIDField(null=True, blank=True)
+    moderated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -153,7 +163,14 @@ class Review(BaseModel):
                 fields=["user_id", "product_id"], name="uniq_review_user_product"
             ),
             models.CheckConstraint(
+                condition=Q(status__in=["pending", "approved", "hidden"]),
+                name="review_status_valid",
+            ),
+            models.CheckConstraint(
                 condition=Q(rating__gte=1, rating__lte=5), name="review_rating_1_5"
             ),
         ]
-        indexes = [models.Index(fields=["product_id", "-created_at"], name="review_product_idx")]
+        indexes = [
+            models.Index(fields=["product_id", "-created_at"], name="review_product_idx"),
+            models.Index(fields=["status", "-created_at"], name="review_status_idx"),
+        ]

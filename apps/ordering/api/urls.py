@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.ordering.api import views
+from apps.ordering.api import review_views, views
 
 urlpatterns = [
     path("checkout", views.CheckoutView.as_view(), name="checkout"),
@@ -11,5 +11,18 @@ urlpatterns = [
     path(
         "orders/<str:pk>/transition", views.OrderTransitionView.as_view(), name="orders-transition"
     ),
-    path("products/<uuid:product>/reviews", views.ReviewListView.as_view(), name="reviews"),
+    path("products/<uuid:product>/reviews", review_views.ReviewListView.as_view(), name="reviews"),
+    path("me/reviews", review_views.MyReviewsView.as_view(), name="reviews-mine"),
+    path("reviews/<str:pk>", review_views.MyReviewDetailView.as_view(), name="reviews-detail"),
+    path("admin/reviews", review_views.AdminReviewListView.as_view(), name="admin-reviews"),
+    path(
+        "admin/reviews/<str:pk>/approve",
+        review_views.AdminReviewApproveView.as_view(),
+        name="admin-reviews-approve",
+    ),
+    path(
+        "admin/reviews/<str:pk>/hide",
+        review_views.AdminReviewHideView.as_view(),
+        name="admin-reviews-hide",
+    ),
 ]

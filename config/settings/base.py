@@ -79,6 +79,8 @@ TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 ORDERING_DELIVERY_FEE = env("ORDERING_DELIVERY_FEE", default="100.00")
 ORDERING_FREE_DELIVERY_THRESHOLD = env("ORDERING_FREE_DELIVERY_THRESHOLD", default="0.00")
 ORDERING_RESERVATION_TTL_HOURS = int(env("ORDERING_RESERVATION_TTL_HOURS", default="72"))
+# New reviews wait for staff approval when true; otherwise they are published immediately.
+ORDERING_REVIEWS_MODERATED = env.bool("ORDERING_REVIEWS_MODERATED", default=False)
 
 # Fulfillment couriers. Credentials come from the environment only; a blank value means the
 # courier is not configured (booking fails with COURIER_NOT_CONFIGURED, webhooks are rejected).

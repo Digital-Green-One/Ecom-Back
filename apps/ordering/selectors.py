@@ -7,6 +7,7 @@ caller's scope is reported as not found (404), never 403, so ids cannot be probe
 
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q, QuerySet
 
 from apps.kernel.actor import Actor
@@ -71,8 +72,41 @@ def has_delivered_purchase(user_id: uuid.UUID, product_id: uuid.UUID) -> uuid.UU
     )
 
 
+class ReviewNotFound(ApiError):
+    def __init__(self) -> None:
+        super().__init__("REVIEW_NOT_FOUND", 404, "Review not found.")
+
+
 def list_reviews(product_id: uuid.UUID) -> QuerySet[Review]:
-    return Review.objects.filter(product_id=product_id)
+    """The published reviews of a product (pending and hidden ones are not public)."""
+    return Review.objects.filter(product_id=product_id, status="approved")
+
+
+def my_reviews(user_id: uuid.UUID) -> QuerySet[Review]:
+    return Review.objects.filter(user_id=user_id)
+
+
+def get_own_review(user_id: uuid.UUID, pk) -> Review:
+    try:
+        return Review.objects.get(pk=pk, user_id=user_id)
+    except (Review.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise ReviewNotFound() from None
+
+
+def get_review(pk) -> Review:
+    try:
+        return Review.objects.get(pk=pk)
+    except (Review.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise ReviewNotFound() from None
+
+
+def moderation_queue(*, status: str | None = None, product_id=None) -> QuerySet[Review]:
+    queryset = Review.objects.all()
+    if status:
+        queryset = queryset.filter(status=status)
+    if product_id:
+        queryset = queryset.filter(product_id=product_id)
+    return queryset
 
 
 def order_by_id(order_id) -> Order | None:
