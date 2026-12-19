@@ -1,14 +1,15 @@
 """Reads for the ordering module. Every API-facing selector takes an `Actor`.
 
 Scope: admin, manager, finance and support read every order; warehouse reads orders that have a
-line reserved in one of its stores; a customer reads their own orders only. Anything outside the
+line reserved in one of its stores; a cashier reads the point-of-sale orders of its stores; a
+customer reads their own orders only. Anything outside the
 caller's scope is reported as not found (404), never 403, so ids cannot be probed.
 """
 
 import uuid
 
 from django.core.exceptions import ValidationError
-from django.db.models import Prefetch, Q, QuerySet
+from django.db.models import Count, Max, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 
 from apps.kernel.actor import Actor
 from apps.kernel.errors import ApiError
@@ -16,7 +17,7 @@ from apps.ordering.models import Order, OrderLine, Review
 
 GLOBAL_READ_ROLES = ("admin", "manager", "finance", "support")
 SCOPED_READ_ROLES = ("warehouse",)
-READ_ROLES = ("customer", *GLOBAL_READ_ROLES, *SCOPED_READ_ROLES)
+READ_ROLES = ("customer", *GLOBAL_READ_ROLES, *SCOPED_READ_ROLES, "cashier")
 
 
 class OrderNotFound(ApiError):
@@ -36,6 +37,8 @@ def scoped_orders(actor: Actor) -> QuerySet[Order]:
         return queryset
     if actor.has_role(*SCOPED_READ_ROLES):
         return queryset.filter(lines__store_id__in=actor.store_ids).distinct()
+    if actor.has_role("cashier"):
+        return queryset.filter(channel="pos", lines__store_id__in=actor.store_ids).distinct()
     return queryset.filter(user_id=actor.user_id)  # customers (the only other allowed role)
 
 
@@ -111,3 +114,28 @@ def moderation_queue(*, status: str | None = None, product_id=None) -> QuerySet[
 
 def order_by_id(order_id) -> Order | None:
     return Order.objects.filter(pk=order_id).first()
+
+
+def customer_search(search: str = "", *, repeat_only: bool = False, limit: int = 20) -> list[dict]:
+    """Customers as seen by the shop: one row per phone number that ordered (cancelled and
+    returned orders do not count), newest first. Built from orders, so it covers guests and
+    walk-ins too. `registered` is true when any of the orders belongs to an account."""
+    queryset = Order.objects.exclude(status__in=("cancelled", "returned")).exclude(phone="")
+    search = search.strip()
+    if search:
+        queryset = queryset.filter(Q(phone__icontains=search) | Q(customer_name__icontains=search))
+    latest = Order.objects.filter(phone=OuterRef("phone")).order_by("-placed_at", "-id")
+    rows = (
+        queryset.values("phone")
+        .annotate(
+            orders=Count("id"),
+            total_spent=Sum("grand_total"),
+            last_order_at=Max("placed_at"),
+            registered=Count("user_id"),
+            name=Subquery(latest.values("customer_name")[:1]),
+        )
+        .order_by("-last_order_at", "phone")
+    )
+    if repeat_only:
+        rows = rows.filter(orders__gte=2)
+    return [{**r, "registered": r["registered"] > 0} for r in rows[:limit]]

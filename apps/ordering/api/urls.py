@@ -1,9 +1,11 @@
 from django.urls import path
 
-from apps.ordering.api import invoice_views, review_views, views
+from apps.ordering.api import invoice_views, pos_views, review_views, views
 
 urlpatterns = [
     path("checkout", views.CheckoutView.as_view(), name="checkout"),
+    path("pos/orders", pos_views.PosOrderView.as_view(), name="pos-orders"),
+    path("customers", pos_views.CustomerSearchView.as_view(), name="customers"),
     path("orders", views.OrderListView.as_view(), name="orders-list"),
     path("orders/track", views.TrackView.as_view(), name="orders-track"),
     path(

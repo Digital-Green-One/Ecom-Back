@@ -149,7 +149,8 @@ def test_read_scope(variants, store):
     assert len(inside.get(f"{API}/orders").json()["results"]) == 2
     assert outside.get(f"{API}/orders").json()["results"] == []
     assert outside.get(f"{API}/orders/{mine['id']}").status_code == 404
-    assert client_for("cashier").get(f"{API}/orders").status_code == 403
+    assert client_for("cashier").get(f"{API}/orders").json()["results"] == []  # POS orders only
+    assert client_for("finance").get(f"{API}/orders/{mine['id']}").status_code == 200
 
 
 def test_reviews_need_a_delivered_purchase(variants):
