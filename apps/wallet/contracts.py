@@ -30,8 +30,9 @@ def hold(user_id: uuid.UUID, amount: Money, reference: str) -> None:
     services.hold(user_id, amount, reference)
 
 
-def capture(reference: str) -> None:
-    services.capture(reference)
+def capture(reference: str, reason: str = "spend") -> None:
+    """Turn the hold into a debit; `reason` labels the ledger entry (spend | withdrawal)."""
+    services.capture(reference, reason)
 
 
 def release(reference: str) -> None:

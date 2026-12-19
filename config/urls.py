@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/v1/", include("apps.content.api.urls")),
     path("api/v1/", include("apps.support.api.urls")),
     path("api/v1/", include("apps.reporting.api.urls")),
+    path("api/v1/", include("apps.payouts.api.urls")),
     path("api/v1/", include("apps.ai_manager.api.urls")),
     path("api/v1/", include("apps.audit.api.urls")),
     # Must stay last: unknown URLs under /api/ get a problem+json 404.

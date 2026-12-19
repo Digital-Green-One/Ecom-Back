@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.notifications.apps.NotificationsConfig",
     "apps.content.apps.ContentConfig",
     "apps.support.apps.SupportConfig",
+    "apps.payouts.apps.PayoutsConfig",
     "apps.importer.apps.ImporterConfig",
     "rest_framework",
     "drf_spectacular",
@@ -108,10 +109,16 @@ STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 STRIPE_WEBHOOK_TOLERANCE_SECONDS = int(env("STRIPE_WEBHOOK_TOLERANCE_SECONDS", default="300"))
 
+# Payouts: `manual` needs no config; the gateway disbursement adapter is a disabled stub (blank = 503).
+PAYOUT_GATEWAY_BASE_URL = env("PAYOUT_GATEWAY_BASE_URL", default="")
+PAYOUT_GATEWAY_API_KEY = env("PAYOUT_GATEWAY_API_KEY", default="")
+
 # Email notifications (Resend only; no SMS). Blank API key = disabled: emails are logged, not sent.
 RESEND_API_KEY = env("RESEND_API_KEY", default="")
 RESEND_BASE_URL = env("RESEND_BASE_URL", default="https://api.resend.com")
 NOTIFICATIONS_FROM_EMAIL = env("NOTIFICATIONS_FROM_EMAIL", default="Shop <onboarding@resend.dev>")
+# Where the storefront lives: emailed verify/reset links point here (not at the API).
+STOREFRONT_BASE_URL = env("STOREFRONT_BASE_URL", default="http://localhost:3000").rstrip("/")
 NOTIFICATIONS_PUBLIC_BASE_URL = env(
     "NOTIFICATIONS_PUBLIC_BASE_URL", default="http://localhost:8000"
 )
@@ -203,6 +210,9 @@ REST_FRAMEWORK = {
         "auth_refresh": "30/minute",  # per refresh token (sha256); all tabs of one session
         "auth_refresh_ip": "600/minute",  # per IP, generous: shared NAT/BFF addresses
         "auth_logout_ip": "600/minute",  # per IP, generous
+        "auth_reset_email": "5/hour",  # forgot-password, per submitted email (anti mail-bombing)
+        "me_password": "10/hour",  # change password, per user
+        "me_verify_resend": "5/hour",  # resend the verification email, per user
         "order_track": "30/minute",  # guest order tracking, per IP
         "payments": "30/minute",  # payment initiation, per IP
         "ai_chat": "20/minute",  # assistant messages, per user
