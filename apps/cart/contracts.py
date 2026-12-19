@@ -11,7 +11,7 @@ __all__ = [
     "CartSnapshot",
     "checkout_snapshot",
     "clear_cart",
-    "seed_carts",
+    "seed_carts_demo",
     "seed_fill_cart",
     "snapshot",
 ]
@@ -40,8 +40,6 @@ def seed_fill_cart(user_id: uuid.UUID | None, lines: Lines) -> CartOwner:
     return seeds.fill_cart(user_id, lines)
 
 
-def seed_carts(
-    carts: dict[uuid.UUID, Lines], guest_lines: Lines, wishlists: dict[uuid.UUID, list[uuid.UUID]]
-) -> dict[str, int]:
+def seed_carts_demo(actors: dict[str, uuid.UUID]) -> dict[str, int]:
     """Dev-only open carts, a guest cart and wishlists (idempotent)."""
-    return seeds.seed_carts(carts, guest_lines, wishlists)
+    return seeds.seed_carts_demo(actors)

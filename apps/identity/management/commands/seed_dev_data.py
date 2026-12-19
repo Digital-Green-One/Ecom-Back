@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.test import override_settings
 
 from apps.accounting import contracts as accounting
+from apps.cart import contracts as cart
 from apps.catalog import contracts as catalog
 from apps.content import contracts as content
 from apps.fulfillment import contracts as fulfillment
@@ -114,4 +115,5 @@ class Command(BaseCommand):
         self._line("wallet", wallet.seed_wallet(actors))
         self._line("fulfillment (demo)", fulfillment.seed_fulfillment_demo(stores))
         self._line("ordering", ordering.seed_ordering(actors))
+        self._line("cart", cart.seed_carts_demo(actors))
         self._line("payouts", payouts.seed_payouts(actors))

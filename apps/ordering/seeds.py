@@ -179,7 +179,15 @@ ONLINE = (
         {"delivery": "urgent", "remit": "1", "review": 5, "images": True},
     ),
     (23, "c02", 15, "cod", "delivered", "", {"delivery": "pickup"}),
-    (24, "c03", 14, "sslcommerz", "delivered", "steadfast", {"coupon": "FIRST300", "band": "mid", "lines": 1}),
+    (
+        24,
+        "c03",
+        14,
+        "sslcommerz",
+        "delivered",
+        "steadfast",
+        {"coupon": "FIRST300", "band": "mid", "lines": 1},
+    ),
     (25, "c05", 12, "cod", "delivered", "steadfast", {"fit": True, "remit": "1"}),
     (26, "c07", 11, "stripe", "shipped", "pathao", {}),
     (27, "c08", 10, "cod", "shipped", "steadfast", {}),
@@ -567,7 +575,10 @@ def seed_ordering(actors: dict[str, uuid.UUID]) -> dict[str, int]:
 
     # moderation: hide two reviews, and a staff note that held a wrong phone number
     manager = _staff(actors, "manager")
-    for review in Review.objects.filter(status="approved").order_by("rating", "created_at")[:2]:
+    already = Review.objects.filter(status="hidden").count()
+    for review in Review.objects.filter(status="approved").order_by("rating", "created_at")[
+        : max(0, 2 - already)
+    ]:
         with backdated(days_ago(3)):
             reviews.moderate(actors["manager"], review.pk, "hidden")
         made["hidden_reviews"] += 1

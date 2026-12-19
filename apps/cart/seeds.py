@@ -8,7 +8,9 @@ import uuid
 
 from apps.cart import services, wishlist
 from apps.cart.models import CartLine, WishlistItem
-from apps.kernel.seeding import backdated, days_ago
+from apps.catalog import contracts as catalog
+from apps.identity import contracts as identity
+from apps.kernel.seeding import backdated, days_ago, rng
 
 
 def fill_cart(
@@ -52,3 +54,37 @@ def seed_carts(
                     wishlist.add(user_id, product_id)
                 made["wishlist_items"] += 1
     return made
+
+
+# customers who never order in the demo: they keep an open cart and a wishlist
+CART_ONLY = ("c04", "c06", "c10", "c12", "c13")
+WISHLIST_ONLY = ("c04", "c06", "customer2", "c03", "c08", "c10")
+
+
+def seed_carts_demo(actors: dict[uuid.UUID, uuid.UUID]) -> dict[str, int]:
+    """Open carts (one with a custom-fit line), a guest cart and wishlists, picked
+    deterministically from the sellable catalog."""
+    ids = catalog.sellable_variant_ids()
+    snaps = catalog.get_variants(ids)
+    ordered = sorted(ids, key=lambda v: snaps[v].sku)
+    by_product: dict[uuid.UUID, uuid.UUID] = {}
+    for vid in ordered:
+        by_product.setdefault(snaps[vid].product_id, vid)
+    products = list(by_product)
+    fit_variants = [v for v in by_product.values() if snaps[v].allows_custom_fit]
+    carts: dict = {}
+    for i, key in enumerate(CART_ONLY):
+        source = rng(f"cart-{key}")
+        lines = [
+            (by_product[p], source.choice((1, 2)), None) for p in source.sample(products, 2 + i % 2)
+        ]
+        profiles = identity.measurement_profile_ids(actors[key])
+        if i == 1 and profiles and fit_variants:
+            lines.append((source.choice(fit_variants), 1, profiles[0]))
+        carts[actors[key]] = lines
+    source = rng("cart-guest")
+    guest = [(by_product[p], 1, None) for p in source.sample(products, 2)]
+    wishlists = {
+        actors[key]: source.sample(products, 3 + i % 3) for i, key in enumerate(WISHLIST_ONLY)
+    }
+    return seed_carts(carts, guest, wishlists)
