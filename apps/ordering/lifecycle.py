@@ -166,6 +166,7 @@ def transition(
                 "from_status": current,
                 "to_status": target,
                 "grand_total": order.grand_total,
+                "vat_total": order.vat_total,
                 "payment_status": order.payment_status,
             },
         )

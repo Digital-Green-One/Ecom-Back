@@ -3,12 +3,13 @@ and the manual journal/reversal/payroll endpoints are idempotent or naturally un
 
 from datetime import date
 
+from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 
-from apps.accounting import periods, selectors, services
+from apps.accounting import periods, selectors, services, tax
 from apps.accounting.api import serializers as sz
 from apps.kernel.api.concurrency import etag, require_if_match
 from apps.kernel.api.idempotency import IdempotentMixin
@@ -24,19 +25,20 @@ IF_MATCH = OpenApiParameter("If-Match", str, OpenApiParameter.HEADER, required=T
 CODES = {
     400: (
         "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, "
-        "ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
+        "ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER, TAX_KIND_MISMATCH, "
+        "TAX_CODE_NOT_VALID, INVALID_TAX_ACCOUNT"
     ),
     401: "UNAUTHENTICATED",
     403: "FORBIDDEN",
     404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, "
-    "FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND",
+    "FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND",
     409: (
         "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, "
         "ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, "
         "ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, "
         "IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, "
         "FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, "
-        "PERIOD_NOT_CLOSED"
+        "PERIOD_NOT_CLOSED, TAX_CODE_EXISTS"
     ),
     412: "VERSION_CONFLICT",
     428: "IF_MATCH_REQUIRED",
@@ -137,7 +139,10 @@ class EntriesView(IdempotentMixin, Base):
         s = sz.JournalEntryInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         v = s.validated_data
-        lines = [(ln["account"], ln["debit"], ln["credit"]) for ln in v["lines"]]
+        lines = [
+            (ln["account"], ln["debit"], ln["credit"], ln["tax_code"], ln["tax_amount"])
+            for ln in v["lines"]
+        ]
         key = request.headers["Idempotency-Key"].strip()
         entry = services.post_manual(request.actor, lines, v["memo"], v["entry_date"], key)
         return Response(sz.JournalEntrySerializer(entry).data, status=status.HTTP_201_CREATED)
@@ -208,7 +213,7 @@ ExpensesView = _list_create(
     sz.ExpenseSerializer,
     sz.ExpenseInSerializer,
     lambda r, v: services.record_expense(
-        r.actor, v["spent_on"], v["account"], v["amount"], v["vendor_id"], v["memo"]
+        r.actor, v["spent_on"], v["account"], v["amount"], v["vendor_id"], v["memo"], v["tax_code"]
     ),
     summary="an expense (Dr expense, Cr cash)",
 )
@@ -218,7 +223,13 @@ PurchasesView = _list_create(
     sz.PurchaseSerializer,
     sz.PurchaseInSerializer,
     lambda r, v: services.record_purchase(
-        r.actor, v["vendor_id"], v["purchased_on"], v["total"], v["reference"], v["paid"]
+        r.actor,
+        v["vendor_id"],
+        v["purchased_on"],
+        v["total"],
+        v["reference"],
+        v["paid"],
+        v["tax_code"],
     ),
     summary="a stock purchase",
 )
@@ -409,3 +420,99 @@ PeriodReopenView = _period_view(
 PeriodLockView = _period_view(
     "lock", "Lock a closed period (admin only)", periods.lock_period, ("admin",)
 )
+
+
+class TaxCodesView(Base):
+    serializer_class = sz.TaxCodeSerializer
+
+    @extend_schema(
+        operation_id="accounting_tax_codes_list",
+        summary="Tax codes",
+        responses={200: sz.TaxCodeSerializer(many=True), **problems(401, 403)},
+    )
+    def get(self, request):
+        return Response(sz.TaxCodeSerializer(selectors.tax_codes(), many=True).data)
+
+    @extend_schema(
+        operation_id="accounting_tax_codes_create",
+        summary="Add a tax code",
+        request=sz.TaxCodeInSerializer,
+        responses={201: sz.TaxCodeSerializer, **problems(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        s = sz.TaxCodeInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        tc = tax.create_tax_code(request.actor, **s.validated_data)
+        return Response(sz.TaxCodeSerializer(tc).data, status=status.HTTP_201_CREATED)
+
+
+class TaxCodeDetailView(Base):
+    serializer_class = sz.TaxCodeSerializer
+
+    @extend_schema(
+        operation_id="accounting_tax_codes_update",
+        summary="Edit or deactivate a tax code",
+        request=sz.TaxCodePatchSerializer,
+        parameters=[IF_MATCH],
+        responses={200: sz.TaxCodeSerializer, **problems(400, 401, 403, 404, 412, 428)},
+    )
+    def patch(self, request, tax_code_id):
+        version = require_if_match(request)
+        s = sz.TaxCodePatchSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        tc = selectors.tax_code(tax_code_id)
+        if tc is None:
+            raise ApiError("TAX_CODE_NOT_FOUND", 404, "Tax code not found.")
+        tc = tax.update_tax_code(request.actor, tc, version, dict(s.validated_data))
+        return Response(sz.TaxCodeSerializer(tc).data, headers={"ETag": etag(tc.version)})
+
+
+def _vat_range(request) -> tuple[date, date]:
+    start, end = _range(request)
+    end = end or date.today()
+    return start or end.replace(day=1), end
+
+
+class VatReturnView(Base):
+    serializer_class = sz.VatReturnSerializer
+
+    @extend_schema(
+        operation_id="accounting_vat_return",
+        summary="VAT return for a period: output VAT, input VAT, net payable, by tax code",
+        parameters=[sz.RangeQuerySerializer],
+        responses={200: sz.VatReturnSerializer, **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        return Response(sz.VatReturnSerializer(tax.vat_return(*_vat_range(request))).data)
+
+
+class VatReturnCsvView(Base):
+    @extend_schema(
+        operation_id="accounting_vat_return_csv",
+        summary="VAT return as CSV",
+        parameters=[sz.RangeQuerySerializer],
+        responses={200: {"text/csv": {"type": "string"}}, **problems(400, 401, 403)},
+    )
+    def get(self, request):
+        r = tax.vat_return(*_vat_range(request))
+        out = [["Code", "Name", "Kind", "Rate %", "Taxable", "VAT"]]
+        out += [
+            [x["code"], x["name"], x["kind"], x["rate"], x["taxable"], x["vat"]] for x in r["rows"]
+        ]
+        out += [
+            ["", "Output VAT", "", "", "", r["output_vat"]],
+            ["", "Input VAT", "", "", "", r["input_vat"]],
+            ["", "Net VAT payable", "", "", "", r["net_payable"]],
+        ]
+        return csv_response(out, f"vat-return-{r['start']}-{r['end']}.csv")
+
+
+def csv_response(rows, filename: str) -> HttpResponse:
+    import csv
+    import io
+
+    buf = io.StringIO()
+    csv.writer(buf).writerows(rows)
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return resp

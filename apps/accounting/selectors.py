@@ -16,6 +16,7 @@ from apps.accounting.models import (
     JournalLine,
     PayrollRun,
     Purchase,
+    TaxCode,
     Vendor,
 )
 
@@ -155,3 +156,11 @@ def fiscal_years():
 
 def period(period_id):
     return AccountingPeriod.objects.filter(pk=period_id).first()
+
+
+def tax_codes():
+    return TaxCode.objects.all()
+
+
+def tax_code(tax_code_id):
+    return TaxCode.objects.filter(pk=tax_code_id).first()

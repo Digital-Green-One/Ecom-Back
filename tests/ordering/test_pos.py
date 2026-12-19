@@ -51,6 +51,7 @@ def test_cashier_sells_from_own_store_paid_and_handed_over(variants, store):
     assert types == ["order.delivered", "order.pos_paid"]
     delivered = OutboxEvent.objects.get(type="order.delivered").payload
     assert delivered["channel"] == "pos" and delivered["grand_total"] == "300.00"
+    assert delivered["vat_total"] == str(row.vat_total)  # accounting splits output VAT from this
     assert OutboxEvent.objects.get(type="order.pos_paid").payload["amount"] == "300.00"
 
 

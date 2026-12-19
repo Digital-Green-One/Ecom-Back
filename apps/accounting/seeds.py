@@ -148,6 +148,7 @@ def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
                 Decimal(total),
                 reference,
                 paid,
+                "VAT15-IN" if vendor_i in (0, 2) else None,  # some suppliers charge input VAT
             )
             made["purchases"] += 1
 
@@ -161,6 +162,7 @@ def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
                 Decimal(amount),
                 vendors[vendor_i].pk if vendor_i is not None else None,
                 memo,
+                "VAT15-IN" if account in ("5200", "5400") else None,
             )
             made["expenses"] += 1
 

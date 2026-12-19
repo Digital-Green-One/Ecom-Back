@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 
-from apps.accounting import periods
+from apps.accounting import periods, tax
 from apps.accounting.chart import create_account, update_account  # noqa: F401 (re-exported)
 from apps.accounting.models import (
     Account,
@@ -21,6 +21,7 @@ from apps.accounting.models import (
     PayrollRun,
     Purchase,
     SalaryRecord,
+    TaxCode,
     Vendor,
 )
 from apps.audit import contracts as audit
@@ -44,7 +45,7 @@ def _account(code: str) -> Account:
 
 
 def post_entry(
-    lines: list[tuple[str, Decimal, Decimal]],
+    lines: list[tuple],
     memo: str,
     source_key: str,
     entry_date: date,
@@ -59,7 +60,8 @@ def post_entry(
     existing = JournalEntry.objects.filter(source_key=source_key).first()
     if existing is not None:
         return existing
-    lines = [(c, Decimal(d), Decimal(k)) for c, d, k in lines]
+    tags = [(ln[3], Decimal(ln[4] or 0)) if len(ln) > 3 and ln[3] else (None, None) for ln in lines]
+    lines = [(ln[0], Decimal(ln[1]), Decimal(ln[2])) for ln in lines]
     debit = sum((d for _, d, _ in lines), ZERO)
     credit = sum((k for _, _, k in lines), ZERO)
     if len(lines) < 2 or debit != credit or debit <= 0:
@@ -85,12 +87,25 @@ def post_entry(
         except IntegrityError:  # a concurrent identical posting won
             return JournalEntry.objects.get(source_key=source_key)
         JournalLine.objects.bulk_create(
-            JournalLine(entry=entry, account=accounts[c], debit=d, credit=k) for c, d, k in lines
+            JournalLine(
+                entry=entry, account=accounts[c], debit=d, credit=k, tax_code=tc, tax_amount=amt
+            )
+            for (c, d, k), (tc, amt) in zip(lines, tags, strict=True)
         )
     return entry
 
 
 def post_manual(actor: Actor, lines, memo: str, entry_date: date, key: str) -> JournalEntry:
+    """Manual journal; a line may carry (tax code string, tax amount) to tag a taxable line."""
+    resolved = []
+    for ln in lines:
+        if len(ln) > 3 and ln[3]:
+            tc = TaxCode.objects.filter(code=ln[3], active=True).first()
+            if tc is None:
+                raise ApiError("TAX_CODE_NOT_FOUND", 404, f"Tax code {ln[3]} not found.")
+            ln = (*ln[:3], tc, ln[4])
+        resolved.append(ln)
+    lines = resolved
     with transaction.atomic():
         entry = post_entry(lines, memo, f"manual:{key}", entry_date, actor.user_id)
         audit.record(
@@ -109,8 +124,8 @@ def reverse_entry(actor: Actor, entry_id: uuid.UUID, reason: str, today: date) -
         if JournalEntry.objects.filter(reverses=original).exists():
             raise ApiError("ENTRY_ALREADY_REVERSED", 409, "Entry was already reversed.")
         lines = [
-            (ln.account.code, ln.credit, ln.debit)
-            for ln in original.lines.select_related("account")
+            (ln.account.code, ln.credit, ln.debit, ln.tax_code, ln.tax_amount)
+            for ln in original.lines.select_related("account", "tax_code")
         ]
         entry = post_entry(
             lines, f"Reversal: {reason}", f"reversal:{original.pk}", today, actor.user_id, original
@@ -130,21 +145,30 @@ def create_vendor(actor: Actor, **data) -> Vendor:
     return vendor
 
 
-def record_expense(actor: Actor, spent_on, account_code, amount, vendor_id, memo) -> Expense:
-    """Dr expense account, Cr cash."""
+def _vat_split(tax_code: str | None, kind: str, gross: Decimal, day: date):
+    """(tax code row or None, VAT inside the VAT-inclusive `gross`)."""
+    if not tax_code:
+        return None, ZERO
+    tc = tax.get_by_code(tax_code, kind, day)
+    return tc, tax.vat_inclusive(gross, tc.rate)
+
+
+def record_expense(
+    actor: Actor, spent_on, account_code, amount, vendor_id, memo, tax_code=None
+) -> Expense:
+    """Dr expense account (net) and input VAT, Cr cash (gross; `amount` includes any VAT)."""
     acct = _account(account_code)
     if acct.type != "expense":
         raise ApiError("NOT_AN_EXPENSE_ACCOUNT", 400, "Choose an expense account.")
     vendor = _vendor(vendor_id)
+    tc, vat = _vat_split(tax_code, "input", amount, spent_on)
     with transaction.atomic():
         key = uuid.uuid4()
-        entry = post_entry(
-            [(acct.code, amount, ZERO), (CASH, ZERO, amount)],
-            memo or "Expense",
-            f"expense:{key}",
-            spent_on,
-            actor.user_id,
-        )
+        lines = [(acct.code, amount - vat, ZERO, tc, vat) if tc else (acct.code, amount, ZERO)]
+        if vat > 0:
+            lines.append((tax.vat_account(tc).code, vat, ZERO))
+        lines.append((CASH, ZERO, amount))
+        entry = post_entry(lines, memo or "Expense", f"expense:{key}", spent_on, actor.user_id)
         row = Expense.objects.create(
             spent_on=spent_on,
             account=acct,
@@ -152,6 +176,8 @@ def record_expense(actor: Actor, spent_on, account_code, amount, vendor_id, memo
             amount=amount,
             memo=memo,
             entry=entry,
+            tax_code=tc,
+            vat_amount=vat,
             actor_id=actor.user_id,
         )
         audit.record(
@@ -169,14 +195,22 @@ def _vendor(vendor_id) -> Vendor | None:
     return vendor
 
 
-def record_purchase(actor: Actor, vendor_id, purchased_on, total, reference, paid) -> Purchase:
+def record_purchase(
+    actor: Actor, vendor_id, purchased_on, total, reference, paid, tax_code=None
+) -> Purchase:
+    """Dr inventory (net) and input VAT, Cr cash (paid) or payable (gross `total`)."""
     vendor = _vendor(vendor_id)
     if vendor is None:
         raise ApiError("VENDOR_NOT_FOUND", 404, "Vendor not found.")
+    tc, vat = _vat_split(tax_code, "input", total, purchased_on)
     with transaction.atomic():
         credit_to = CASH if paid else PAYABLE
+        lines = [(INVENTORY, total - vat, ZERO, tc, vat) if tc else (INVENTORY, total, ZERO)]
+        if vat > 0:
+            lines.append((tax.vat_account(tc).code, vat, ZERO))
+        lines.append((credit_to, ZERO, total))
         entry = post_entry(
-            [(INVENTORY, total, ZERO), (credit_to, ZERO, total)],
+            lines,
             f"Purchase {reference}".strip(),
             f"purchase:{uuid.uuid4()}",
             purchased_on,
@@ -189,6 +223,8 @@ def record_purchase(actor: Actor, vendor_id, purchased_on, total, reference, pai
             total=total,
             paid=paid,
             entry=entry,
+            tax_code=tc,
+            vat_amount=vat,
             actor_id=actor.user_id,
         )
         audit.record(

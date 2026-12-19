@@ -8,6 +8,7 @@ the wallet liability, and refunds are contra-revenue (Dr sales returns).
 
 from decimal import Decimal
 
+from apps.accounting import chart, tax
 from apps.accounting import services as s
 from apps.kernel.events import EventEnvelope, subscribe
 
@@ -32,8 +33,26 @@ def _post(
 
 @subscribe("order.delivered", 1, CONSUMER)
 def order_delivered(event: EventEnvelope) -> None:
+    """Dr receivable (gross); Cr sales (net) and output VAT when the order snapshotted VAT."""
     p = event.payload
-    _post(event, s.RECEIVABLE, s.SALES, p["grand_total"], f"Sale: order {p['number']}")
+    total = Decimal(str(p["grand_total"]))
+    vat = Decimal(str(p.get("vat_total") or 0))
+    if total <= 0:
+        return
+    day = event.occurred_at.date()
+    code = tax.active_code("output", day) if vat > 0 else None
+    lines = [(s.RECEIVABLE, total, ZERO)]
+    if vat > 0 and total - vat > 0:
+        sales = (s.SALES, ZERO, total - vat, code, vat) if code else (s.SALES, ZERO, total - vat)
+        vat_acct = (
+            tax.vat_account(code).code if code else chart.account_for_role("vat_payable").code
+        )
+        lines += [sales, (vat_acct, ZERO, vat)]
+    else:
+        lines.append((s.SALES, ZERO, total))
+    s.post_entry(
+        lines, f"Sale: order {p['number']}", f"event:{event.id}", day, shift_if_closed=True
+    )
 
 
 @subscribe("payment.succeeded", 1, CONSUMER)

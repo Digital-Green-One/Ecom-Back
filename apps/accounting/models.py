@@ -43,6 +43,34 @@ class Account(VersionedModel):
         ]
 
 
+class TaxKind(models.TextChoices):
+    OUTPUT = "output", "Output (sales)"
+    INPUT = "input", "Input (purchases)"
+
+
+class TaxCode(VersionedModel):
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=120)
+    rate = models.DecimalField(max_digits=5, decimal_places=2)  # percent, e.g. 15.00
+    kind = models.CharField(max_length=6, choices=TaxKind.choices)
+    payable_account = models.ForeignKey(
+        "Account", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )  # output VAT account; default: role vat_payable
+    receivable_account = models.ForeignKey(
+        "Account", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )  # input VAT account; default: role vat_receivable
+    valid_from = models.DateField(null=True, blank=True)
+    valid_to = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["code"]
+        constraints = [
+            models.CheckConstraint(condition=Q(rate__gte=0, rate__lte=100), name="tax_rate_pct"),
+            models.CheckConstraint(condition=Q(kind__in=["output", "input"]), name="tax_kind"),
+        ]
+
+
 class JournalEntry(BaseModel):
     entry_date = models.DateField()
     memo = models.CharField(max_length=255, blank=True, default="")
@@ -69,6 +97,11 @@ class JournalLine(BaseModel):
     account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="lines")
     debit = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     credit = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    # Tags the taxable (base) line: the VAT that goes with it (the VAT account has its own line).
+    tax_code = models.ForeignKey(
+        TaxCode, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["account", "entry"], name="journal_line_acct_idx")]
@@ -94,6 +127,10 @@ class Expense(BaseModel):
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     memo = models.CharField(max_length=255, blank=True, default="")
     entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="+")
+    tax_code = models.ForeignKey(
+        TaxCode, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    vat_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)  # inside `amount`
     actor_id = models.UUIDField(null=True, blank=True)
 
     class Meta:
@@ -110,6 +147,10 @@ class Purchase(BaseModel):
     total = models.DecimalField(max_digits=14, decimal_places=2)
     paid = models.BooleanField(default=False)
     entry = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="+")
+    tax_code = models.ForeignKey(
+        TaxCode, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    vat_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)  # inside `total`
     actor_id = models.UUIDField(null=True, blank=True)
 
     class Meta:

@@ -46,6 +46,10 @@ class JournalLineInSerializer(serializers.Serializer):
     account = serializers.CharField(max_length=10)
     debit = serializers.DecimalField(**MONEY, min_value=Decimal("0"), default=Decimal("0"))
     credit = serializers.DecimalField(**MONEY, min_value=Decimal("0"), default=Decimal("0"))
+    tax_code = serializers.CharField(max_length=20, required=False, allow_null=True, default=None)
+    tax_amount = serializers.DecimalField(
+        **MONEY, min_value=Decimal("0"), required=False, allow_null=True, default=None
+    )
 
 
 class JournalEntryInSerializer(serializers.Serializer):
@@ -62,6 +66,8 @@ class JournalLineSerializer(serializers.Serializer):
     account = serializers.CharField(source="account.code")
     debit = serializers.DecimalField(**MONEY)
     credit = serializers.DecimalField(**MONEY)
+    tax_code = serializers.CharField(source="tax_code.code", allow_null=True, default=None)
+    tax_amount = serializers.DecimalField(**MONEY, allow_null=True)
 
 
 class JournalEntrySerializer(serializers.Serializer):
@@ -101,6 +107,10 @@ class ExpenseInSerializer(serializers.Serializer):
     amount = serializers.DecimalField(**POSITIVE)
     vendor_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     memo = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    tax_code = serializers.CharField(
+        max_length=20, required=False, allow_null=True, default=None,
+        help_text="Input tax code; `amount` is VAT-inclusive.",
+    )  # fmt: skip
 
 
 class ExpenseSerializer(serializers.Serializer):
@@ -111,6 +121,7 @@ class ExpenseSerializer(serializers.Serializer):
     vendor_id = serializers.UUIDField(allow_null=True)
     memo = serializers.CharField()
     entry_id = serializers.UUIDField()
+    vat_amount = serializers.DecimalField(**MONEY)
 
 
 class PurchaseInSerializer(serializers.Serializer):
@@ -119,6 +130,10 @@ class PurchaseInSerializer(serializers.Serializer):
     total = serializers.DecimalField(**POSITIVE)
     reference = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
     paid = serializers.BooleanField(default=False)
+    tax_code = serializers.CharField(
+        max_length=20, required=False, allow_null=True, default=None,
+        help_text="Input tax code; `total` is VAT-inclusive.",
+    )  # fmt: skip
 
 
 class PurchaseSerializer(serializers.Serializer):
@@ -129,6 +144,7 @@ class PurchaseSerializer(serializers.Serializer):
     total = serializers.DecimalField(**MONEY)
     paid = serializers.BooleanField()
     entry_id = serializers.UUIDField()
+    vat_amount = serializers.DecimalField(**MONEY)
 
 
 class EmployeeInSerializer(serializers.Serializer):
@@ -241,3 +257,53 @@ class FiscalYearSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["open", "closed"])
     closing_entry_id = serializers.UUIDField(allow_null=True)
     periods = PeriodSerializer(many=True)
+
+
+KINDS = ["output", "input"]
+
+
+class TaxCodeInSerializer(serializers.Serializer):
+    code = serializers.RegexField(r"^[A-Za-z0-9._-]{2,20}$")
+    name = serializers.CharField(max_length=120)
+    rate = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100)
+    kind = serializers.ChoiceField(choices=KINDS)
+    payable_account_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    receivable_account_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    valid_from = serializers.DateField(required=False, allow_null=True, default=None)
+    valid_to = serializers.DateField(required=False, allow_null=True, default=None)
+
+
+class TaxCodePatchSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, required=False)
+    rate = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False
+    )
+    payable_account_id = serializers.UUIDField(required=False, allow_null=True)
+    receivable_account_id = serializers.UUIDField(required=False, allow_null=True)
+    valid_from = serializers.DateField(required=False, allow_null=True)
+    valid_to = serializers.DateField(required=False, allow_null=True)
+    active = serializers.BooleanField(required=False)
+
+
+class TaxCodeSerializer(TaxCodeInSerializer):
+    id = serializers.UUIDField(read_only=True)
+    active = serializers.BooleanField(read_only=True)
+    version = serializers.IntegerField(read_only=True)
+
+
+class VatRowSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    kind = serializers.ChoiceField(choices=KINDS)
+    rate = serializers.DecimalField(max_digits=5, decimal_places=2)
+    taxable = serializers.DecimalField(**MONEY)
+    vat = serializers.DecimalField(**MONEY)
+
+
+class VatReturnSerializer(serializers.Serializer):
+    start = serializers.DateField()
+    end = serializers.DateField()
+    rows = VatRowSerializer(many=True)
+    output_vat = serializers.DecimalField(**MONEY)
+    input_vat = serializers.DecimalField(**MONEY)
+    net_payable = serializers.DecimalField(**MONEY)

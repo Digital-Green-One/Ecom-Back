@@ -49,6 +49,10 @@ def test_full_lifecycle_commits_stock_and_collects_cash(variants):
 
     types = set(OutboxEvent.objects.values_list("type", flat=True))
     assert {"order.placed", "order.confirmed", "order.packed", "order.delivered"} <= types
+    snapshot = OutboxEvent.objects.get(type="order.delivered").payload
+    assert (
+        snapshot["vat_total"] == OutboxEvent.objects.get(type="order.placed").payload["vat_total"]
+    )
 
 
 def test_invalid_transitions_and_version_checks(variants):

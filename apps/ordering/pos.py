@@ -165,6 +165,7 @@ def place_pos_order(actor: Actor, request: PosRequest, now=None) -> Order:
         "store_id": request.store_id,
         "currency": order.currency,
         "grand_total": order.grand_total,
+        "vat_total": order.vat_total,
     }
     publish_event(
         "order.delivered",
