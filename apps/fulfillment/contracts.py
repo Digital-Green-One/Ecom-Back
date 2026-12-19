@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
-from apps.fulfillment import rates
+from apps.fulfillment import rates, seeds
 from apps.fulfillment.models import Shipment
 from apps.fulfillment.rates import DeliveryCharge, DeliveryQuote, MethodQuote, PickupInfo
 
@@ -20,6 +20,7 @@ __all__ = [
     "delivery_charge",
     "pickup_points",
     "quote_delivery",
+    "seed_fulfillment",
     "shipment_for_order",
 ]
 
@@ -143,3 +144,8 @@ def delivery_charge(
 
 def pickup_points() -> list[PickupInfo]:
     return rates.pickup_points()
+
+
+def seed_fulfillment(flagship_store_id: uuid.UUID | None = None) -> dict[str, int]:
+    """Dev-only demo shipping zones and a pickup point (idempotent)."""
+    return seeds.seed_fulfillment(flagship_store_id)

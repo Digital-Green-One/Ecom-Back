@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 from apps.catalog import seeds as catalog_seeds
@@ -36,3 +38,16 @@ def test_seed_dev_data_runs_all_seeders_and_still_refuses_without_debug(settings
     call_command("seed_dev_data", stdout=StringIO())
     call_command("seed_dev_data", stdout=StringIO())
     assert Product.objects.count() == 12 and Store.objects.count() == 2
+    from apps.fulfillment import contracts as fulfillment
+    from apps.fulfillment.models import PickupPoint, ShippingZone
+
+    assert ShippingZone.objects.count() == 2 and PickupPoint.objects.count() == 1
+    assert PickupPoint.objects.get().store_id is not None
+    quote = fulfillment.quote_delivery("Dhaka", Decimal("1000"))
+    assert quote.zone == "Inside Dhaka"
+    assert {o.method: o.fee for o in quote.options if o.available} == {
+        "standard": Decimal("60.00"),
+        "urgent": Decimal("160.00"),
+        "pickup": Decimal("0.00"),
+    }
+    assert fulfillment.quote_delivery("Sylhet", Decimal("1000")).zone == "Outside Dhaka"

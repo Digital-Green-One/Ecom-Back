@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.catalog import contracts as catalog
+from apps.fulfillment import contracts as fulfillment
 from apps.identity import seeds
 from apps.inventory import contracts as inventory
 from apps.promotions import contracts as promotions
@@ -48,6 +49,12 @@ class Command(BaseCommand):
             ("catalog", catalog.seed_catalog()),
             ("inventory", inventory.seed_inventory()),
             ("promotions", promotions.seed_promotions()),
+            (
+                "fulfillment",
+                fulfillment.seed_fulfillment(
+                    inventory.store_ids_by_code(("DHK-SHOP",)).get("DHK-SHOP")
+                ),
+            ),
         ):
             self.stdout.write(f"{label}: " + ", ".join(f"{n} {k}" for k, n in made.items()))
         scoped = seeds.scope_demo_staff(inventory.store_ids_by_code(("DHK-SHOP", "CTR-WH")))
