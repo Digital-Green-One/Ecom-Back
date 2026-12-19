@@ -4,19 +4,21 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
-from apps.identity import addresses, measurements, selectors, services
+from apps.identity import addresses, measurements, seeds, selectors, services
 from apps.kernel.actor import Actor
 
 __all__ = [
     "AddressInfo",
     "MeasurementInfo",
     "change_password",
+    "demo_account_ids",
     "display_names",
     "get_actor",
     "get_address",
     "get_email",
     "get_measurement_profile",
     "get_measurement_profiles",
+    "seed_demo_people",
     "suspend_user",
 ]
 
@@ -141,3 +143,13 @@ def get_measurement_profiles(
 def display_names(user_ids: Iterable[UUID]) -> dict[UUID, str]:
     """Display name per known user id (empty string when the user has no name set)."""
     return selectors.display_names(user_ids)
+
+
+def seed_demo_people(store_ids_by_code: dict[str, UUID], password: str) -> dict[str, int]:
+    """Dev-only: demo customers, staff, saved addresses and measurement profiles (idempotent)."""
+    return seeds.seed_demo_people(store_ids_by_code, password)
+
+
+def demo_account_ids() -> dict[str, UUID]:
+    """Dev-only: id of every demo account by key ("admin", "manager2", "c01", "customer1", ...)."""
+    return seeds.demo_account_ids()
