@@ -10,6 +10,20 @@ class ReportQuerySerializer(serializers.Serializer):
     threshold = serializers.IntegerField(required=False, min_value=0, max_value=10_000, default=5)
 
 
+class ReportExportQuerySerializer(ReportQuerySerializer):
+    format = serializers.ChoiceField(
+        choices=["csv", "xlsx"], required=False, default="csv", help_text="File format."
+    )
+
+
+class ReportInfoSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    title = serializers.CharField()
+    uses_dates = serializers.BooleanField()
+    uses_limit = serializers.BooleanField()
+    uses_threshold = serializers.BooleanField()
+
+
 class ReportSerializer(serializers.Serializer):
     name = serializers.CharField()
     start = serializers.DateField()

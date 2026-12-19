@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.accounting import contracts as accounting
 from apps.catalog import contracts as catalog
 from apps.fulfillment import contracts as fulfillment
 from apps.inventory import contracts as inventory
@@ -160,6 +161,77 @@ def _cod_outstanding(**_):
     return list(row), [row]
 
 
+def _top_customers(start, end, limit, **_):
+    """Registered customers by revenue. Aggregates only: a short reference, never contact data."""
+    rows = []
+    for r in ordering.top_customers(start, end, limit):
+        avg = Decimal(r["revenue"]) / r["orders"] if r["orders"] else Decimal(0)
+        rows.append(
+            {
+                "customer_ref": str(r["user_id"])[:8],
+                "orders": r["orders"],
+                "revenue": _m(r["revenue"]),
+                "avg_order": _m(avg),
+            }
+        )
+    return ["customer_ref", "orders", "revenue", "avg_order"], rows
+
+
+def _sales_by_store(start, end, **_):
+    data = ordering.sales_by_store(start, end)
+    names = inventory.store_names([r["store_id"] for r in data])
+    rows = [
+        {
+            "store": names.get(r["store_id"], "Unknown"),
+            "orders": r["orders"],
+            "qty": r["qty"],
+            "revenue": _m(r["revenue"]),
+        }
+        for r in data
+    ]
+    return ["store", "orders", "qty", "revenue"], rows
+
+
+def _returns_summary(start, end, **_):
+    rows = [
+        {
+            "status": r["status"],
+            "orders": r["orders"],
+            "value": _m(r["value"]),
+            "share_percent": _m(Decimal(r["orders"]) * 100 / r["total_orders"]),
+        }
+        for r in ordering.returns_summary(start, end)
+    ]
+    return ["status", "orders", "value", "share_percent"], rows
+
+
+def _purchases_by_supplier(start, end, **_):
+    rows = [
+        {
+            "vendor": r["vendor"],
+            "purchases": r["purchases"],
+            "total": _m(r["total"]),
+            "paid": _m(r["paid"]),
+            "unpaid": _m(r["unpaid"]),
+        }
+        for r in accounting.purchases_by_vendor(start, end)
+    ]
+    return ["vendor", "purchases", "total", "paid", "unpaid"], rows
+
+
+def _cod_aging(**_):
+    rows = [
+        {
+            "bucket": r["bucket"],
+            "shipments": r["shipments"],
+            "awaiting_collection": _m(r["awaiting_collection"]),
+            "awaiting_remittance": _m(r["awaiting_remittance"]),
+        }
+        for r in fulfillment.cod_aging(timezone.now().date())
+    ]
+    return ["bucket", "shipments", "awaiting_collection", "awaiting_remittance"], rows
+
+
 REPORTS = {
     "sales-by-day": _sales_by_day,
     "sales-by-product": _sales_by_product,
@@ -170,7 +242,71 @@ REPORTS = {
     "payments-summary": _payments_summary,
     "wallet-liability": _wallet_liability,
     "cod-outstanding": _cod_outstanding,
+    "cod-aging": _cod_aging,
+    "sales-by-store": _sales_by_store,
+    "returns-summary": _returns_summary,
+    "top-customers": _top_customers,
+    "purchases-by-supplier": _purchases_by_supplier,
 }
+# Gross margin by product is deliberately absent: the catalog stores no unit cost, and purchases
+# carry a vendor total but no product lines, so any "margin" would be invented.
+
+ALL_REPORT_ROLES = frozenset({"admin", "manager", "finance"})
+_RESTRICTED = {
+    "top-customers": frozenset({"admin", "finance"}),
+    "purchases-by-supplier": frozenset({"admin", "finance"}),
+}
+TITLES = {
+    "sales-by-day": "Sales by day",
+    "sales-by-product": "Sales by product",
+    "sales-by-category": "Sales by category",
+    "sales-by-store": "Sales by store",
+    "orders-by-status": "Orders by status",
+    "returns-summary": "Returns and cancellations",
+    "top-customers": "Top customers",
+    "stock-value": "Stock value",
+    "low-stock": "Low stock",
+    "payments-summary": "Payments summary",
+    "wallet-liability": "Wallet liability",
+    "cod-outstanding": "COD outstanding",
+    "cod-aging": "COD aging",
+    "purchases-by-supplier": "Purchases by supplier",
+}
+
+
+_DATED = {
+    "sales-by-day",
+    "sales-by-product",
+    "sales-by-category",
+    "sales-by-store",
+    "orders-by-status",
+    "returns-summary",
+    "top-customers",
+    "payments-summary",
+    "purchases-by-supplier",
+}
+_LIMITED = {"sales-by-product", "top-customers"}
+
+
+def catalogue(roles) -> list[dict]:
+    """Reports the given roles may run, with the filters each one honours."""
+    roles = set(roles)
+    return [
+        {
+            "name": name,
+            "title": TITLES[name],
+            "uses_dates": name in _DATED,
+            "uses_limit": name in _LIMITED,
+            "uses_threshold": name == "low-stock",
+        }
+        for name in REPORTS
+        if roles & allowed_roles(name)
+    ]
+
+
+def allowed_roles(name: str) -> frozenset[str]:
+    """Roles that may run the report (a subset of admin/manager/finance)."""
+    return _RESTRICTED.get(name, ALL_REPORT_ROLES)
 
 
 def run(

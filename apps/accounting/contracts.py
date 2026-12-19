@@ -23,14 +23,20 @@ def purchases_by_vendor(start, end) -> list[dict]:
         Purchase.objects.filter(purchased_on__gte=start, purchased_on__lte=end)
         .values("vendor__name")
         .annotate(
-            purchases=Count("id"),
-            total=Sum("total"),
-            paid=Sum("total", filter=Q(paid=True)),
-            unpaid=Sum("total", filter=Q(paid=False)),
+            n=Count("id"),
+            amount=Sum("total"),
+            paid_amount=Sum("total", filter=Q(paid=True)),
+            unpaid_amount=Sum("total", filter=Q(paid=False)),
         )
-        .order_by("-total", "vendor__name")
+        .order_by("-amount", "vendor__name")
     )
     return [
-        {"vendor": r["vendor__name"], **{k: r[k] for k in ("purchases", "total", "paid", "unpaid")}}
+        {
+            "vendor": r["vendor__name"],
+            "purchases": r["n"],
+            "total": r["amount"],
+            "paid": r["paid_amount"],
+            "unpaid": r["unpaid_amount"],
+        }
         for r in rows
     ]

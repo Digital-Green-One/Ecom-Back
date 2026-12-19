@@ -16,3 +16,8 @@ def run_report(
 ) -> dict:
     """`{"name", "start", "end", "columns", "rows"}`; cached briefly. 404 REPORT_NOT_FOUND."""
     return selectors.run(name, start, end, limit, threshold)
+
+
+def allowed_roles(name: str) -> frozenset[str]:
+    """Roles that may run the report `name` (the report endpoints enforce the same rule)."""
+    return selectors.allowed_roles(name)
