@@ -48,6 +48,26 @@ TEMPLATES = {
         "Wallet top-up received",
         "Your online top-up of {amount} {currency} was received and added to your wallet.",
     ),
+    "withdrawal_approved": (
+        "Withdrawal {number} approved",
+        "Your withdrawal request {number} of {amount} {currency} was approved and is queued "
+        "for payout. We will email you again once it is paid.",
+    ),
+    "withdrawal_rejected": (
+        "Withdrawal {number} not approved",
+        "We could not approve your withdrawal request {number} of {amount} {currency}. "
+        "Reason: {reason}\nThe amount is back in your available wallet balance.",
+    ),
+    "withdrawal_paid": (
+        "Withdrawal {number} paid",
+        "Your withdrawal {number} of {amount} {currency} was paid out. "
+        "Transaction reference: {txn_ref}",
+    ),
+    "withdrawal_failed": (
+        "Withdrawal {number} could not be paid",
+        "The payout for your withdrawal {number} of {amount} {currency} failed. "
+        "Reason: {reason}\nThe amount is back in your available wallet balance.",
+    ),
     "password_reset": (
         "Reset your password",
         "Use this link to reset your password: {link}\n"
@@ -80,6 +100,10 @@ CATEGORY = {
     "topup_approved": "payment",
     "topup_rejected": "payment",
     "topup_received": "payment",
+    "withdrawal_approved": "payment",
+    "withdrawal_rejected": "payment",
+    "withdrawal_paid": "payment",
+    "withdrawal_failed": "payment",
 }
 
 

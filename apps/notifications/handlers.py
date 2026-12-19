@@ -100,6 +100,34 @@ def topup_received(event: EventEnvelope) -> None:
     _topup_mail(event, "topup_received")
 
 
+def _withdrawal_mail(event: EventEnvelope, template: str, *keys: str) -> None:
+    p = event.payload
+    user_id = p["user_id"]
+    ctx = {"number": p["number"], "amount": p["amount"], "currency": "BDT"}
+    ctx.update({k: p.get(k, "") for k in keys})
+    services.enqueue(identity.get_email(user_id), template, ctx, f"{event.id}:{template}", user_id)
+
+
+@subscribe("withdrawal.approved", 1, CONSUMER)
+def withdrawal_approved(event: EventEnvelope) -> None:
+    _withdrawal_mail(event, "withdrawal_approved")
+
+
+@subscribe("withdrawal.rejected", 1, CONSUMER)
+def withdrawal_rejected(event: EventEnvelope) -> None:
+    _withdrawal_mail(event, "withdrawal_rejected", "reason")
+
+
+@subscribe("withdrawal.paid", 1, CONSUMER)
+def withdrawal_paid(event: EventEnvelope) -> None:
+    _withdrawal_mail(event, "withdrawal_paid", "txn_ref")
+
+
+@subscribe("withdrawal.failed", 1, CONSUMER)
+def withdrawal_failed(event: EventEnvelope) -> None:
+    _withdrawal_mail(event, "withdrawal_failed", "reason")
+
+
 @subscribe("support.inquiry.received", 1, CONSUMER)
 def inquiry_received(event: EventEnvelope) -> None:
     p = event.payload

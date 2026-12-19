@@ -185,3 +185,43 @@ def test_open_request_limit(customer):
     for _ in range(5):
         assert request_wd(customer, amount="100.00").status_code == 201
     assert request_wd(customer, amount="100.00").json()["code"] == "WITHDRAWAL_LIMIT_REACHED"
+
+
+def test_withdrawal_decisions_email_the_customer(customer, maker, checker):
+    from apps.identity.models import User
+    from apps.notifications import handlers
+    from apps.notifications.models import Notification
+
+    importlib.reload(handlers)  # other tests clear the subscriber registry
+    User.objects.filter(pk=customer.id).update(email="wd@example.com")
+    fund(customer, "2000.00")
+    rejected = request_wd(customer).json()
+    maker.post(f"/payouts/withdrawals/{rejected['id']}/reject", {"reason": "Name mismatch"})
+    paid = request_wd(customer).json()
+    failing = request_wd(customer, amount="100.00").json()
+    assert maker.post(f"/payouts/withdrawals/{paid['id']}/approve", {}).status_code == 200
+    bid = maker.get("/payouts/batches").json()["results"][0]["id"]
+    approve = maker.post(f"/payouts/withdrawals/{failing['id']}/approve", {"batch_id": bid})
+    assert approve.status_code == 200
+    maker.post(f"/payouts/batches/{bid}/submit")
+    checker.post(f"/payouts/batches/{bid}/approve")
+    checker.post(f"/payouts/batches/{bid}/process", {})
+    items = {i["reference"]: i for i in checker.get(f"/payouts/batches/{bid}").json()["items"]}
+    checker.post(f"/payouts/items/{items[paid['number']]['id']}/mark-paid", {"txn_ref": "BK-9"})
+    checker.post(
+        f"/payouts/items/{items[failing['number']]['id']}/mark-failed", {"reason": "wallet closed"}
+    )
+    relay_pending()
+    relay_pending()  # redelivery never sends twice
+    mails = {n.template: n for n in Notification.objects.filter(to_email="wd@example.com")}
+    assert {
+        "withdrawal_approved",
+        "withdrawal_rejected",
+        "withdrawal_paid",
+        "withdrawal_failed",
+    } <= set(mails)
+    assert Notification.objects.filter(template="withdrawal_approved").count() == 2
+    assert "Name mismatch" in mails["withdrawal_rejected"].body_text
+    assert "BK-9" in mails["withdrawal_paid"].body_text
+    assert "wallet closed" in mails["withdrawal_failed"].body_text
+    assert paid["number"] in mails["withdrawal_paid"].body_text
