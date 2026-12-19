@@ -80,3 +80,11 @@ def test_move_rejects_foreign_variant_and_unsaved_product(variants):
     )
     assert foreign.status_code == 404 and foreign.json()["code"] == "VARIANT_NOT_FOUND"
     assert len(user.get(f"{API}/wishlist").json()["results"]) == 1
+
+
+def test_summary_lists_only_active_variants(variants):
+    ProductVariant.objects.filter(pk=variants[1]).update(is_active=False)
+    user, product = client_for("customer"), product_of(variants[0])
+    user.put(f"{API}/wishlist/items/{product}")
+    rows = user.get(f"{API}/wishlist").json()["results"]
+    assert rows[0]["variant_ids"] == [str(variants[0])]

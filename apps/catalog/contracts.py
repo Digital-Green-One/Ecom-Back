@@ -178,14 +178,19 @@ class ProductSummary:
     slug: str
     image_url: str | None
     price: Decimal | None  # lowest current price of the active variants
-    variant_ids: tuple[uuid.UUID, ...]
+    variant_ids: tuple[uuid.UUID, ...]  # the active variants
 
 
 def product_summaries(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, ProductSummary]:
     """Cards for the active products among `ids` (draft, archived and unknown ids are omitted)."""
     ids = list(ids)
     rows = selectors.list_products(staff=False).filter(pk__in=ids)
-    variants = selectors.variant_ids_by_product(ids)
+    variants: dict[uuid.UUID, list[uuid.UUID]] = {}
+    active = ProductVariant.objects.filter(product_id__in=ids, is_active=True)
+    for product_id, variant_id in active.order_by("created_at", "id").values_list(
+        "product_id", "id"
+    ):
+        variants.setdefault(product_id, []).append(variant_id)
     return {
         p.pk: ProductSummary(
             p.pk,

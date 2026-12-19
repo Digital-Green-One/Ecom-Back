@@ -158,3 +158,24 @@ def test_customer_search_from_orders(variants, store):
     assert client_for("customer").get(f"{API}/customers").status_code == 403
     assert client_for("warehouse").get(f"{API}/customers").status_code == 403
     assert cashier.get(f"{API}/customers?bogus=1").status_code == 400
+
+
+def test_pos_events_reach_the_real_consumers(variants, store):
+    """The outbox relay delivers a POS sale to accounting and notifications without errors."""
+    import importlib
+
+    from apps.accounting import handlers as accounting_handlers
+    from apps.accounting.models import JournalEntry
+    from apps.kernel.outbox import relay_pending
+    from apps.notifications import handlers as notification_handlers
+
+    importlib.reload(accounting_handlers)  # other tests clear the subscriber registry
+    importlib.reload(notification_handlers)
+    cashier = client_for("cashier", [store.pk])
+    order = sell(cashier, store, [(variants[0], 2)], phone="01711111111").json()
+    relay_pending()
+    delivered = OutboxEvent.objects.get(type="order.delivered")
+    assert delivered.status == "published" and delivered.last_error == ""
+    # `order.pos_paid` has no subscriber yet: it is still delivered (nothing to fail).
+    assert OutboxEvent.objects.get(type="order.pos_paid").status == "published"
+    assert JournalEntry.objects.filter(memo=f"Sale: order {order['number']}").count() == 1
