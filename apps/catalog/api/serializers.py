@@ -308,6 +308,9 @@ class ProductBodySerializer(serializers.Serializer):
     seo_description = serializers.CharField(max_length=160, required=False, allow_blank=True)
     seo_keywords = serializers.CharField(max_length=255, required=False, allow_blank=True)
     video_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
+    allows_custom_fit = serializers.BooleanField(
+        required=False, help_text="Customers may attach a saved measurement profile (tailoring)."
+    )
 
     _MASTER_FIELDS = {
         "brand": selectors.BRAND,
@@ -356,6 +359,7 @@ class ProductSerializer(serializers.Serializer):
     seo_description = serializers.CharField()
     seo_keywords = serializers.CharField()
     video_url = serializers.CharField()
+    allows_custom_fit = serializers.BooleanField()
     archived_at = serializers.DateTimeField(allow_null=True)
     version = serializers.IntegerField()
     created_at = serializers.DateTimeField()
@@ -389,6 +393,7 @@ class ProductSerializer(serializers.Serializer):
             "seo_description": product.seo_description,
             "seo_keywords": product.seo_keywords,
             "video_url": product.video_url,
+            "allows_custom_fit": product.allows_custom_fit,
             "archived_at": dt(product.archived_at),
             "version": product.version,
             "created_at": dt(product.created_at),

@@ -370,6 +370,22 @@ def test_patch_product_needs_if_match_and_ignores_lifecycle(manager, warehouse, 
     _code(long_title, 400, "VALIDATION_ERROR")
 
 
+def test_allows_custom_fit_defaults_off_and_is_editable(manager, anon, refs):
+    product = _create(manager, refs)
+    assert product["allows_custom_fit"] is False
+    on = manager.patch(
+        f"{URL}/{product['id']}", {"allows_custom_fit": True}, format="json", HTTP_IF_MATCH='"1"'
+    )
+    assert on.status_code == 200 and on.json()["allows_custom_fit"] is True
+    assert _create(manager, refs, allows_custom_fit=True)["allows_custom_fit"] is True
+    variant = ProductVariant.objects.filter(product_id=product["id"]).first()
+    if variant is None:
+        variant = ProductVariant.objects.create(product_id=product["id"], sku="CF-1")
+    from apps.catalog import contracts
+
+    assert contracts.get_variants([variant.pk])[variant.pk].allows_custom_fit is True
+
+
 # --- variants ---------------------------------------------------------------------------------
 
 

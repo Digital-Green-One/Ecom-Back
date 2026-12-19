@@ -129,6 +129,8 @@ class Product(VersionedModel):
     seo_description = models.CharField(max_length=160, blank=True)
     seo_keywords = models.CharField(max_length=255, blank=True)
     video_url = models.URLField(max_length=500, blank=True)
+    # Tailoring: the customer may attach a saved measurement profile to a line of this product.
+    allows_custom_fit = models.BooleanField(default=False)
     archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

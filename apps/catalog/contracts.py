@@ -28,6 +28,7 @@ class VariantSnapshot:
     product_status: str
     tax_percent: Decimal
     is_customizable: bool
+    allows_custom_fit: bool = False  # the product accepts a measurement profile
 
 
 def _snapshot(variant: ProductVariant) -> VariantSnapshot:
@@ -45,6 +46,7 @@ def _snapshot(variant: ProductVariant) -> VariantSnapshot:
         product_status=product.status,
         tax_percent=product.tax_rate.percent,
         is_customizable=variant.is_customizable,
+        allows_custom_fit=product.allows_custom_fit,
     )
 
 
