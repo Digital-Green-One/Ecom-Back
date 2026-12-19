@@ -27,6 +27,7 @@ from apps.identity import contracts as identity
 from apps.identity import seeds
 from apps.inventory import contracts as inventory
 from apps.kernel import seeding
+from apps.notifications import contracts as notifications
 from apps.ordering import contracts as ordering
 from apps.payouts import contracts as payouts
 from apps.promotions import contracts as promotions
@@ -117,5 +118,6 @@ class Command(BaseCommand):
         self._line("fulfillment (demo)", fulfillment.seed_fulfillment_demo(stores))
         self._line("ordering", ordering.seed_ordering(actors))
         self._line("support", support.seed_support(actors))
+        self._line("notifications", notifications.seed_notifications(actors))
         self._line("cart", cart.seed_carts_demo(actors))
         self._line("payouts", payouts.seed_payouts(actors))
