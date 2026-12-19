@@ -52,3 +52,22 @@ class CartSerializer(serializers.Serializer):
     applied = AppliedPromotionSerializer(many=True)
     free_delivery = serializers.BooleanField()
     checkoutable = serializers.BooleanField()
+
+
+class WishlistItemSerializer(serializers.Serializer):
+    product_id = serializers.UUIDField()
+    name = serializers.CharField()
+    slug = serializers.CharField()
+    image_url = serializers.CharField(allow_null=True)
+    price = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    variant_ids = serializers.ListField(child=serializers.UUIDField())
+    added_at = serializers.DateTimeField()
+
+
+class WishlistSerializer(serializers.Serializer):
+    results = WishlistItemSerializer(many=True)
+
+
+class MoveToCartSerializer(serializers.Serializer):
+    variant = serializers.UUIDField()
+    qty = serializers.IntegerField(min_value=1, max_value=MAX_LINE_QTY, default=1)

@@ -6,10 +6,10 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.generics import GenericAPIView
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from apps.cart import services
+from apps.cart import services, wishlist
 from apps.cart.api import serializers
 from apps.cart.services import CartOwner
 from apps.kernel.api.query import parse_query
@@ -19,8 +19,9 @@ from apps.promotions import contracts as promotions
 PROBLEM = {"$ref": "#/components/schemas/Problem"}
 CODES = {
     400: "VALIDATION_ERROR, INVALID_FILTER, QTY_TOO_LARGE",
-    404: "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND",
-    409: "STOCK_UNAVAILABLE (with `shortages`)",
+    401: "UNAUTHENTICATED",
+    404: "VARIANT_NOT_FOUND, CART_LINE_NOT_FOUND, PRODUCT_NOT_FOUND, WISHLIST_ITEM_NOT_FOUND",
+    409: "STOCK_UNAVAILABLE (with `shortages`), WISHLIST_FULL",
     422: "COUPON_NOT_FOUND, COUPON_EXPIRED, COUPON_EXHAUSTED, COUPON_MIN_SUBTOTAL, ...",
 }
 CART_TOKEN = OpenApiParameter(
@@ -165,3 +166,63 @@ class CartLineView(CartBase):
         owner = owner_of(request)
         services.set_qty(owner, variant, 0)
         return Response(render(owner))
+
+
+class WishlistView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+    serializer_class = serializers.WishlistSerializer
+
+    @extend_schema(
+        operation_id="wishlist_list",
+        summary="The signed-in customer's saved products (newest first, at most 200)",
+        responses={200: serializers.WishlistSerializer, **problems(401)},
+    )
+    def get(self, request):
+        rows = wishlist.list_entries(request.user.pk)
+        return Response(serializers.WishlistSerializer({"results": rows}).data)
+
+
+class WishlistItemView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+    serializer_class = serializers.WishlistSerializer
+
+    @extend_schema(
+        operation_id="wishlist_add",
+        summary="Save a product (idempotent: 201 when new, 200 when already saved)",
+        request=None,
+        responses={201: None, 200: None, **problems(401, 404, 409)},
+    )
+    def put(self, request, product):
+        created = wishlist.add(request.user.pk, product)
+        return Response(status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @extend_schema(
+        operation_id="wishlist_remove",
+        summary="Remove a product (idempotent)",
+        responses={204: None, **problems(401)},
+    )
+    def delete(self, request, product):
+        wishlist.remove(request.user.pk, product)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WishlistMoveView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+    serializer_class = serializers.CartSerializer
+
+    @extend_schema(
+        operation_id="wishlist_move_to_cart",
+        summary="Put a variant of a saved product into the cart and drop it from the wishlist",
+        request=serializers.MoveToCartSerializer,
+        responses={200: serializers.CartSerializer, **problems(400, 401, 404, 409)},
+    )
+    def post(self, request, product):
+        data = serializers.MoveToCartSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        wishlist.move_to_cart(
+            request.user.pk, product, data.validated_data["variant"], data.validated_data["qty"]
+        )
+        return Response(render(CartOwner(user_id=request.user.pk)))

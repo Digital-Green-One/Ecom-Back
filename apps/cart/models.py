@@ -47,3 +47,16 @@ class CartLine(BaseModel):
                 condition=Q(qty__gte=1, qty__lte=MAX_LINE_QTY), name="cart_line_qty_range"
             ),
         ]
+
+
+class WishlistItem(BaseModel):
+    """A product a signed-in customer saved for later (guests have no wishlist)."""
+
+    user_id = models.UUIDField()
+    product_id = models.UUIDField()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user_id", "product_id"], name="uniq_wishlist_item")
+        ]

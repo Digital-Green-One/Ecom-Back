@@ -169,6 +169,36 @@ def seed_catalog() -> dict[str, int]:
     return seeds.seed_catalog()
 
 
+@dataclass(frozen=True)
+class ProductSummary:
+    """A storefront card: only active products are summarised."""
+
+    product_id: uuid.UUID
+    name: str
+    slug: str
+    image_url: str | None
+    price: Decimal | None  # lowest current price of the active variants
+    variant_ids: tuple[uuid.UUID, ...]
+
+
+def product_summaries(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, ProductSummary]:
+    """Cards for the active products among `ids` (draft, archived and unknown ids are omitted)."""
+    ids = list(ids)
+    rows = selectors.list_products(staff=False).filter(pk__in=ids)
+    variants = selectors.variant_ids_by_product(ids)
+    return {
+        p.pk: ProductSummary(
+            p.pk,
+            p.name,
+            p.slug,
+            p.primary_image_url,
+            p.price_amount,
+            tuple(variants.get(p.pk, ())),
+        )
+        for p in rows
+    }
+
+
 def categories_for_products(ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
     """product_id -> (category_id, category name); unknown ids are omitted."""
     from apps.catalog.models import Product
