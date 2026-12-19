@@ -135,6 +135,19 @@ def test_staff_adjustment_needs_reason_role_and_is_idempotent():
     assert r.status_code == 409
 
 
+def test_staff_adjustment_for_an_unknown_user_is_404_and_creates_nothing():
+    ghost = "00000000-0000-4000-8000-000000000001"
+    r = staff("finance").post(
+        f"{API}/wallet/adjustments",
+        {"user_id": ghost, "kind": "credit", "amount": "25.00", "reason": "goodwill"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="ghost-1",
+    )
+    assert r.status_code == 404 and r.json()["code"] == "USER_NOT_FOUND"
+    assert not Wallet.objects.filter(user_id=ghost).exists()
+    assert not LedgerEntry.objects.filter(wallet__user_id=ghost).exists()
+
+
 def _checkout(c, variant, use_wallet, qty=1):
     fill_cart(c, variant, qty)
     return c.post(

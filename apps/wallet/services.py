@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 
 from apps.audit import contracts as audit
+from apps.identity import contracts as identity
 from apps.kernel.errors import ApiError
 from apps.kernel.money import Money
 from apps.kernel.outbox import publish_event
@@ -180,6 +181,10 @@ def adjust(actor, user_id, kind: str, amount: Money, reason: str, key: str) -> L
     """Staff manual correction; the reason is mandatory and the action is audited."""
     if not reason.strip():
         raise ApiError("REASON_REQUIRED", 400, "A reason is required.")
+    try:
+        identity.get_actor(user_id)  # never open a wallet for an id that is not a user
+    except LookupError:
+        raise ApiError("USER_NOT_FOUND", 404, "User not found.") from None
     with transaction.atomic():
         fn = credit if kind == Kind.CREDIT else debit
         entry = fn(
