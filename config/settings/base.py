@@ -136,6 +136,9 @@ AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
 
 REDIS_URL = env("REDIS_URL", default="")
 
+# Retention in days (0 = keep forever): conversations by last activity, tool-call audit rows.
+AI_CONVERSATION_RETENTION_DAYS = int(env("AI_CONVERSATION_RETENTION_DAYS", default="90"))
+AI_TOOL_CALL_RETENTION_DAYS = int(env("AI_TOOL_CALL_RETENTION_DAYS", default="365"))
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
 CELERY_BROKER_URL = REDIS_URL or "memory://"
 CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
@@ -176,6 +179,10 @@ CELERY_BEAT_SCHEDULE = {
     "inventory-reconcile-levels": {
         "task": "inventory.reconcile_levels",
         "schedule": 86400.0,  # nightly: levels vs ledger, one audit row per mismatch
+    "ai-purge-old": {
+        "task": "ai_manager.purge_old",
+        "schedule": 86400.0,  # daily: assistant conversation / tool-call retention
+    },
     },
 }
 

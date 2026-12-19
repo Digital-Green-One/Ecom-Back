@@ -82,10 +82,17 @@ def test_role_allowlist_invalid_args_unknown_tool_all_logged(fake):
     ]
     client = fake(llm.LLMReply(tool_calls=calls), llm.LLMReply("done"))
     support = client_for("support")
-    assert support.get(f"{API}/tools").json()[0]["name"] == "get_order_status"
+    names = [t["name"] for t in support.get(f"{API}/tools").json()]
+    assert names == [
+        "get_order_status",
+        "search_products",
+        "list_orders",
+        "payment_status",
+        "shipment_status",
+    ]
     _, r = ask(support)
     assert r.status_code == 200
-    assert client.seen[0][2] == ["get_order_status"]
+    assert client.seen[0][2] == names
     assert [x.status for x in ToolCallLog.objects.order_by("created_at")] == [
         "denied",
         "denied",
@@ -118,7 +125,17 @@ def test_validator_and_registry_are_read_only():
         tools.validate(schema, {"name": "sales-by-day", "start": "2026-13-01"})
     with pytest.raises(tools.ToolArgError):
         tools.validate(schema, {"name": "sales-by-day", "limit": True})
-    assert set(tools.REGISTRY) == {"get_report", "lookup_barcode", "get_order_status"}
+    assert set(tools.REGISTRY) == {
+        "get_report",
+        "lookup_barcode",
+        "get_order_status",
+        "search_products",
+        "stock_by_store",
+        "list_orders",
+        "payment_status",
+        "shipment_status",
+        "wallet_summary",
+    }
 
 
 def test_rate_limit(fake, settings):

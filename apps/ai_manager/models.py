@@ -10,6 +10,9 @@ class Conversation(BaseModel):
     user_id = models.UUIDField(db_index=True)
     title = models.CharField(max_length=120, blank=True, default="")
 
+    class Meta:
+        indexes = [models.Index(fields=["user_id", "-updated_at"], name="aiconv_user_upd_idx")]
+
 
 class Message(BaseModel):
     class Role(models.TextChoices):
@@ -44,3 +47,10 @@ class ToolCallLog(BaseModel):
     detail = models.CharField(max_length=255, blank=True, default="")
     result_chars = models.PositiveIntegerField(default=0)
     duration_ms = models.PositiveIntegerField(default=0)
+    # Table results (`{"columns", "rows", "truncated"}`, at most RESULT_ROWS rows) so the owner's
+    # chat can render them. Cleared when the conversation is deleted or ages out; never listed
+    # in the admin audit view.
+    result = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["created_at"], name="aitoolcall_created_idx")]

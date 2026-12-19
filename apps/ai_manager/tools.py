@@ -6,19 +6,30 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.utils import timezone
 
 from apps.catalog import contracts as catalog
+from apps.fulfillment import contracts as fulfillment
 from apps.inventory import contracts as inventory
 from apps.kernel.actor import Actor
 from apps.ordering import contracts as ordering
+from apps.payments import contracts as payments
 from apps.reporting import contracts as reporting
+from apps.wallet import contracts as wallet
 
+_STATUSES = ("pending", "confirmed", "packed", "shipped", "delivered", "cancelled", "returned")
 _UUID = re.compile(r"^[0-9a-fA-F-]{36}$")
 
 
 class ToolArgError(ValueError):
     pass
+
+
+class ToolDenied(Exception):
+    """The role may use the tool in general but not with these arguments (logged as denied)."""
 
 
 def validate(schema: dict, args) -> dict:
@@ -79,7 +90,129 @@ def _date(d: str | None) -> date | None:
     return date.fromisoformat(d) if d else None
 
 
+def _money(value) -> str:
+    return str(Decimal(value or 0).quantize(Decimal("0.01")))
+
+
+def _range(a: dict) -> tuple[date, date]:
+    end = _date(a.get("end")) or timezone.now().date()
+    start = _date(a.get("start")) or end - timedelta(days=29)
+    if start > end or (end - start).days >= 366:
+        raise ToolArgError("start must not be after end and the range is limited to 366 days")
+    return start, end
+
+
+def _stock_scope(actor: Actor):
+    """None = every store; floor roles only see the stores they are scoped to."""
+    return None if actor.has_role("admin", "manager", "finance", "support") else actor.store_ids
+
+
+def _table(columns: list[str], rows: list[dict]) -> dict:
+    return {"columns": columns, "rows": rows}
+
+
+def _search_products(a: dict, actor: Actor):
+    snaps = catalog.search_variants(a["q"], a.get("limit", 10))
+    ids = [s.variant_id for s in snaps]
+    prices = catalog.get_current_prices(ids)
+    levels = inventory.stock_by_variant(_stock_scope(actor))
+    rows = []
+    for s in snaps:
+        on_hand, reserved = levels.get(s.variant_id, (0, 0))
+        price = prices.get(s.variant_id)
+        rows.append(
+            {
+                "sku": s.sku,
+                "product": s.product_name,
+                "color": s.color,
+                "size": s.size,
+                "price": _money(price.amount) if price else "",
+                "available": on_hand - reserved,
+                "status": s.product_status if s.is_active else "inactive",
+            }
+        )
+    return _table(["sku", "product", "color", "size", "price", "available", "status"], rows)
+
+
+def _stock_by_store(a: dict, actor: Actor):
+    snaps = {s.variant_id: s for s in catalog.search_variants(a["q"], 10)}
+    levels = inventory.stock_by_store(snaps, _stock_scope(actor))
+    rows = [
+        {
+            "sku": snaps[r["variant_id"]].sku,
+            "product": snaps[r["variant_id"]].product_name,
+            "store": r["store_name"],
+            "on_hand": r["on_hand"],
+            "reserved": r["reserved"],
+            "available": r["on_hand"] - r["reserved"],
+        }
+        for r in levels
+    ]
+    rows.sort(key=lambda r: (r["sku"], r["store"]))
+    return _table(["sku", "product", "store", "on_hand", "reserved", "available"], rows)
+
+
+def _list_orders(a: dict, actor: Actor):
+    start, end = _range(a)
+    rows = [
+        {
+            "number": o["number"],
+            "order_id": str(o["order_id"]),
+            "status": o["status"],
+            "payment_method": o["payment_method"],
+            "payment_status": o["payment_status"],
+            "grand_total": _money(o["grand_total"]),
+            "lines": o["lines"],
+            "placed_at": o["placed_at"].isoformat(),
+        }
+        for o in ordering.list_orders(a.get("status"), start, end, a.get("limit", 20))
+    ]
+    cols = ["number", "status", "payment_method", "payment_status", "grand_total", "lines"]
+    return _table([*cols, "placed_at", "order_id"], rows)
+
+
+def _payment_status(a: dict, actor: Actor):
+    info = payments.get_payment_info(uuid.UUID(a["order_id"]))
+    if info is None:
+        return {"found": False}
+    return {
+        "found": True,
+        "status": info.status,
+        "amount": _money(info.amount),
+        "refunded_amount": _money(info.refunded_amount),
+        "currency": info.currency,
+    }
+
+
+def _shipment_status(a: dict, actor: Actor):
+    info = fulfillment.shipment_for_order(uuid.UUID(a["order_id"]))
+    if info is None:
+        return {"found": False}
+    # No recipient name, phone or address.
+    return {
+        "found": True,
+        "courier": info.courier,
+        "status": info.status,
+        "tracking_code": info.tracking_code,
+        "cod_amount": _money(info.cod_amount),
+        "cod_collected": _money(info.cod_collected),
+        "cod_remitted": _money(info.cod_remitted),
+    }
+
+
+def _wallet_summary(a: dict, actor: Actor):
+    w = wallet.liability_summary()
+    return {
+        "wallets": w["wallets"],
+        "balance": _money(w["balance"]),
+        "held": _money(w["held"]),
+        "currency": w["currency"],
+    }
+
+
 def _get_report(a: dict, actor: Actor):
+    if not actor.has_role(*reporting.allowed_roles(a["name"])):
+        raise ToolDenied("report not available to this role")
     return reporting.run_report(
         a["name"],
         _date(a.get("start")),
@@ -127,19 +260,27 @@ def _order_status(a: dict, actor: Actor):
 
 _REPORT_ROLES = frozenset({"admin", "manager", "finance"})
 _FLOOR_ROLES = frozenset({"admin", "manager", "warehouse", "cashier"})
+_ALL_STAFF = frozenset({"admin", "manager", "finance", "support", "warehouse", "cashier"})
+_ORDER_ROLES = frozenset({"admin", "manager", "finance", "support"})
+_DATES = {
+    "start": {"type": "string", "format": "date"},
+    "end": {"type": "string", "format": "date"},
+}
+_ORDER_ID = _obj({"order_id": {"type": "string", "format": "uuid"}}, ["order_id"])
 
 REGISTRY: dict[str, Tool] = {
     t.name: t
     for t in (
         Tool(
             "get_report",
-            "Run a business report (sales, orders by status, stock value, low stock, payments, "
-            "wallet liability, COD outstanding). Dates are YYYY-MM-DD, default last 30 days.",
+            "Run a business report (sales by day/product/category/store, orders by status, "
+            "returns, top customers, stock value, low stock, payments, wallet liability, COD "
+            "outstanding and aging, purchases by supplier). Some reports are finance/admin "
+            "only. Dates are YYYY-MM-DD, default last 30 days.",
             _obj(
                 {
                     "name": {"type": "string", "enum": list(reporting.REPORT_NAMES)},
-                    "start": {"type": "string", "format": "date"},
-                    "end": {"type": "string", "format": "date"},
+                    **_DATES,
                     "limit": {"type": "integer", "minimum": 1, "maximum": 100},
                     "threshold": {"type": "integer", "minimum": 0, "maximum": 10000},
                 },
@@ -159,8 +300,65 @@ REGISTRY: dict[str, Tool] = {
             "get_order_status",
             "Status and payment state of one order by its id (no customer personal data).",
             _obj({"order_id": {"type": "string", "format": "uuid"}}, ["order_id"]),
-            frozenset({"admin", "manager", "finance", "support"}),
+            _ORDER_ROLES,
             _order_status,
+        ),
+        Tool(
+            "search_products",
+            "Search products by name, code, SKU or barcode: price and available stock per variant.",
+            _obj(
+                {
+                    "q": {"type": "string", "maxLength": 60},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+                },
+                ["q"],
+            ),
+            _ALL_STAFF,
+            _search_products,
+        ),
+        Tool(
+            "stock_by_store",
+            "Stock per store (on hand, reserved, available) for variants matching a name, SKU or "
+            "barcode. Floor roles only see their own stores.",
+            _obj({"q": {"type": "string", "maxLength": 60}}, ["q"]),
+            frozenset({"admin", "manager", "finance", "warehouse", "cashier"}),
+            _stock_by_store,
+        ),
+        Tool(
+            "list_orders",
+            "List orders (number, status, payment state, total, date; no customer data), newest "
+            "first. Dates are YYYY-MM-DD, default last 30 days.",
+            _obj(
+                {
+                    "status": {"type": "string", "enum": list(_STATUSES)},
+                    **_DATES,
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                }
+            ),
+            _ORDER_ROLES,
+            _list_orders,
+        ),
+        Tool(
+            "payment_status",
+            "Payment state, amount and refunded amount of one order by its id.",
+            _ORDER_ID,
+            _ORDER_ROLES,
+            _payment_status,
+        ),
+        Tool(
+            "shipment_status",
+            "Courier, status, tracking code and COD cash state of one order's shipment.",
+            _ORDER_ID,
+            frozenset({"admin", "manager", "finance", "support", "warehouse"}),
+            _shipment_status,
+        ),
+        Tool(
+            "wallet_summary",
+            "Total customer wallet balances and held amounts (what the business owes). "
+            "Aggregate only: no per-customer data.",
+            _obj({}),
+            _REPORT_ROLES,
+            _wallet_summary,
         ),
     )
 }
