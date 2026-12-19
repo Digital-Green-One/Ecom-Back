@@ -26,6 +26,7 @@ def _post(
         memo,
         f"event:{event.id}{suffix}",
         event.occurred_at.date(),
+        shift_if_closed=True,
     )
 
 

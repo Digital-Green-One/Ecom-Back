@@ -9,6 +9,32 @@ urlpatterns = [
         views.AccountDetailView.as_view(),
         name="acct-account",
     ),
+    path("accounting/fiscal-years", views.FiscalYearsView.as_view(), name="acct-fy"),
+    path(
+        "accounting/fiscal-years/<uuid:year_id>/close",
+        views.FiscalYearCloseView.as_view(),
+        name="acct-fy-close",
+    ),
+    path(
+        "accounting/fiscal-years/<uuid:year_id>/reopen",
+        views.FiscalYearReopenView.as_view(),
+        name="acct-fy-reopen",
+    ),
+    path(
+        "accounting/periods/<uuid:period_id>/close",
+        views.PeriodCloseView.as_view(),
+        name="acct-period-close",
+    ),
+    path(
+        "accounting/periods/<uuid:period_id>/reopen",
+        views.PeriodReopenView.as_view(),
+        name="acct-period-reopen",
+    ),
+    path(
+        "accounting/periods/<uuid:period_id>/lock",
+        views.PeriodLockView.as_view(),
+        name="acct-period-lock",
+    ),
     path("accounting/entries", views.EntriesView.as_view(), name="acct-entries"),
     path(
         "accounting/entries/<uuid:entry_id>/reversal",

@@ -159,3 +159,43 @@ class SalaryRecord(BaseModel):
                 name="salary_net_ok",
             ),
         ]
+
+
+class PeriodStatus(models.TextChoices):
+    OPEN = "open", "Open"
+    CLOSED = "closed", "Closed"
+    LOCKED = "locked", "Locked"
+
+
+class FiscalYear(VersionedModel):
+    name = models.CharField(max_length=40, unique=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=10, default="open")  # open | closed
+    closing_entry = models.ForeignKey(
+        JournalEntry, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["start_date"]
+        constraints = [
+            models.CheckConstraint(condition=Q(start_date__lte=F("end_date")), name="fy_dates"),
+            models.CheckConstraint(condition=Q(status__in=["open", "closed"]), name="fy_status"),
+        ]
+
+
+class AccountingPeriod(VersionedModel):
+    fiscal_year = models.ForeignKey(FiscalYear, on_delete=models.PROTECT, related_name="periods")
+    number = models.PositiveSmallIntegerField()
+    name = models.CharField(max_length=40)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=10, choices=PeriodStatus.choices, default="open")
+
+    class Meta:
+        ordering = ["start_date"]
+        constraints = [
+            models.UniqueConstraint(fields=["fiscal_year", "number"], name="period_number_uniq"),
+            models.CheckConstraint(condition=Q(start_date__lte=F("end_date")), name="period_dates"),
+        ]
+        indexes = [models.Index(fields=["start_date", "end_date"], name="period_range_idx")]

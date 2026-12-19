@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 
-from apps.accounting import selectors, services
+from apps.accounting import periods, selectors, services
 from apps.accounting.api import serializers as sz
 from apps.kernel.api.concurrency import etag, require_if_match
 from apps.kernel.api.idempotency import IdempotentMixin
@@ -28,12 +28,15 @@ CODES = {
     ),
     401: "UNAUTHENTICATED",
     403: "FORBIDDEN",
-    404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND",
+    404: "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, "
+    "FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND",
     409: (
         "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, "
         "ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, "
         "ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, "
-        "IDEMPOTENCY_CONFLICT"
+        "IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, "
+        "FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, "
+        "PERIOD_NOT_CLOSED"
     ),
     412: "VERSION_CONFLICT",
     428: "IF_MATCH_REQUIRED",
@@ -322,3 +325,87 @@ class DailyCashView(Base):
     def get(self, request):
         day = parse_query(request, sz.DateQuerySerializer).get("date") or date.today()
         return Response(sz.DailyCashSerializer(selectors.daily_cash(day)).data)
+
+
+class FiscalYearsView(Base):
+    serializer_class = sz.FiscalYearSerializer
+
+    @extend_schema(
+        operation_id="accounting_fiscal_years_list",
+        summary="Fiscal years with their monthly periods",
+        responses={200: sz.FiscalYearSerializer(many=True), **problems(401, 403)},
+    )
+    def get(self, request):
+        return Response(sz.FiscalYearSerializer(selectors.fiscal_years(), many=True).data)
+
+    @extend_schema(
+        operation_id="accounting_fiscal_years_create",
+        summary="Create a fiscal year (monthly periods are generated, dates may not overlap)",
+        request=sz.FiscalYearInSerializer,
+        responses={201: sz.FiscalYearSerializer, **problems(400, 401, 403, 409)},
+    )
+    def post(self, request):
+        s = sz.FiscalYearInSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data
+        fy = periods.create_fiscal_year(request.actor, v["name"], v["start_date"], v["end_date"])
+        return Response(sz.FiscalYearSerializer(fy).data, status=status.HTTP_201_CREATED)
+
+
+class FiscalYearCloseView(Base):
+    serializer_class = sz.FiscalYearSerializer
+
+    @extend_schema(
+        operation_id="accounting_fiscal_years_close",
+        summary="Year-end close: post the closing entry (revenue and expense to retained "
+        "earnings) and close the year's periods",
+        request=None,
+        responses={200: sz.FiscalYearSerializer, **problems(401, 403, 404, 409)},
+    )
+    def post(self, request, year_id):
+        fy = periods.close_fiscal_year(request.actor, year_id)
+        return Response(sz.FiscalYearSerializer(fy).data)
+
+
+class FiscalYearReopenView(Base):
+    serializer_class = sz.FiscalYearSerializer
+    permission_classes = [RolePermission.for_roles("admin")]
+
+    @extend_schema(
+        operation_id="accounting_fiscal_years_reopen",
+        summary="Reopen a closed fiscal year (admin): reverses the closing entry",
+        request=None,
+        responses={200: sz.FiscalYearSerializer, **problems(401, 403, 404, 409)},
+    )
+    def post(self, request, year_id):
+        fy = periods.reopen_fiscal_year(request.actor, year_id)
+        return Response(sz.FiscalYearSerializer(fy).data)
+
+
+def _period_view(action, summary, fn, roles=("admin", "finance")):
+    class View(Base):
+        serializer_class = sz.PeriodSerializer
+        permission_classes = [RolePermission.for_roles(*roles)]
+
+        @extend_schema(
+            operation_id=f"accounting_periods_{action}",
+            summary=summary,
+            request=None,
+            responses={200: sz.PeriodSerializer, **problems(401, 403, 404, 409, 412)},
+        )
+        def post(self, request, period_id):
+            return Response(sz.PeriodSerializer(fn(request.actor, period_id)).data)
+
+    View.__name__ = View.__qualname__ = f"Period{action.title()}View"
+    return View
+
+
+PeriodCloseView = _period_view(
+    "close", "Close a period (no postings; events roll forward)", periods.close_period
+)
+PeriodReopenView = _period_view(
+    "reopen", "Reopen a closed period (a locked one needs admin)", periods.reopen_period
+)
+PeriodLockView = _period_view(
+    "lock", "Lock a closed period (admin only)", periods.lock_period, ("admin",)
+)

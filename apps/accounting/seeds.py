@@ -10,7 +10,7 @@ employee code, payroll month, journal source key), so a re-run creates nothing.
 import uuid
 from decimal import Decimal
 
-from apps.accounting import services
+from apps.accounting import periods, services
 from apps.accounting.models import (
     Account,
     Employee,
@@ -82,9 +82,22 @@ def _actor(actors: dict[str, uuid.UUID], key: str) -> Actor:
 
 def seed_accounting(actors: dict[str, uuid.UUID]) -> dict[str, int]:
     made = dict.fromkeys(
-        ("accounts", "vendors", "employees", "purchases", "expenses", "payroll_runs", "journals"), 0
+        (
+            "accounts",
+            "fiscal_years",
+            "vendors",
+            "employees",
+            "purchases",
+            "expenses",
+            "payroll_runs",
+            "journals",
+        ),
+        0,
     )
     finance = _actor(actors, "finance")
+    made["fiscal_years"] = periods.ensure_fiscal_years(
+        finance, days_ago(400).date(), days_ago(-30).date()
+    )
     for code, name, kind in EXTRA_ACCOUNTS:
         if not Account.objects.filter(code=code).exists():
             services.create_account(finance, code, name, kind)

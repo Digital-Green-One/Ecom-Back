@@ -5,10 +5,13 @@ from decimal import Decimal
 
 from django.db.models import Q, Sum
 
+from apps.accounting import periods
 from apps.accounting.models import (
     Account,
+    AccountingPeriod,
     Employee,
     Expense,
+    FiscalYear,
     JournalEntry,
     JournalLine,
     PayrollRun,
@@ -50,13 +53,22 @@ def trial_balance(as_of: date) -> dict:
     return {"as_of": as_of, "rows": rows, "total_debit": total_d, "total_credit": total_c}
 
 
+def _not_closing() -> Q:
+    """Excludes year-end closing entries (and their reversals) so a closed year keeps its P&L."""
+    p = periods.CLOSING_PREFIX
+    return ~(Q(entry__source_key__startswith=p) | Q(entry__reverses__source_key__startswith=p))
+
+
 def profit_and_loss(start: date, end: date) -> dict:
     rows = []
     totals = {"revenue": ZERO, "expense": ZERO}
     for acct in Account.objects.filter(type__in=("revenue", "expense")):
         d, c = _sums(
             JournalLine.objects.filter(
-                account=acct, entry__entry_date__gte=start, entry__entry_date__lte=end
+                _not_closing(),
+                account=acct,
+                entry__entry_date__gte=start,
+                entry__entry_date__lte=end,
             )
         )
         amount = c - d if acct.type == "revenue" else d - c
@@ -135,3 +147,11 @@ def employee(employee_id):
 
 def payroll_runs():
     return PayrollRun.objects.prefetch_related("records").order_by("-created_at")
+
+
+def fiscal_years():
+    return FiscalYear.objects.prefetch_related("periods").order_by("start_date")
+
+
+def period(period_id):
+    return AccountingPeriod.objects.filter(pk=period_id).first()

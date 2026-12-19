@@ -321,6 +321,8 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "HealthStatusEnum": ["ok", "degraded"],
+        "PeriodStatusEnum": ["open", "closed", "locked"],
+        "FiscalYearStatusEnum": ["open", "closed"],
         "AccountTypeEnum": ["asset", "liability", "equity", "revenue", "expense"],
         "OrderStatusEnum": [
             "pending",

@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 
+from apps.accounting import periods
 from apps.accounting.chart import create_account, update_account  # noqa: F401 (re-exported)
 from apps.accounting.models import (
     Account,
@@ -49,8 +50,12 @@ def post_entry(
     entry_date: date,
     actor_id: uuid.UUID | None = None,
     reverses: JournalEntry | None = None,
+    shift_if_closed: bool = False,
 ) -> JournalEntry:
-    """Append a balanced entry; returns the existing one when `source_key` was already posted."""
+    """Append a balanced entry; returns the existing one when `source_key` was already posted.
+
+    The entry must fall in an open accounting period (see `periods`); `shift_if_closed` (event
+    postings) books a closed period's entry in the next open period instead of failing."""
     existing = JournalEntry.objects.filter(source_key=source_key).first()
     if existing is not None:
         return existing
@@ -62,6 +67,9 @@ def post_entry(
     if any((d > 0) == (k > 0) or d < 0 or k < 0 for _, d, k in lines):
         raise ApiError("INVALID_LINE", 400, "Each line needs exactly one positive side.")
     accounts = {code: _account(code) for code in {c for c, _, _ in lines}}
+    entry_date, memo = periods.resolve_posting_date(
+        entry_date, memo, shift_if_closed=shift_if_closed
+    )
     with transaction.atomic():
         try:
             with transaction.atomic():

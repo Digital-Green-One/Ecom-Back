@@ -2624,6 +2624,80 @@
         ],
         "type": "string"
       },
+      "FiscalYear": {
+        "properties": {
+          "closing_entry_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/Period"
+            },
+            "type": "array"
+          },
+          "start_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FiscalYearStatusEnum"
+          }
+        },
+        "required": [
+          "closing_entry_id",
+          "end_date",
+          "id",
+          "name",
+          "periods",
+          "start_date",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FiscalYearInRequest": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "end_date",
+          "name",
+          "start_date"
+        ],
+        "type": "object"
+      },
+      "FiscalYearStatusEnum": {
+        "description": "* `open` - open\n* `closed` - closed",
+        "enum": [
+          "open",
+          "closed"
+        ],
+        "type": "string"
+      },
       "ForgotPasswordRequest": {
         "properties": {
           "email": {
@@ -8963,6 +9037,54 @@
         ],
         "type": "object"
       },
+      "Period": {
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "fiscal_year_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "start_date": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PeriodStatusEnum"
+          }
+        },
+        "required": [
+          "end_date",
+          "fiscal_year_id",
+          "id",
+          "name",
+          "number",
+          "start_date",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PeriodStatusEnum": {
+        "description": "* `open` - open\n* `closed` - closed\n* `locked` - locked",
+        "enum": [
+          "open",
+          "closed",
+          "locked"
+        ],
+        "type": "string"
+      },
       "PickupPoint": {
         "properties": {
           "address": {
@@ -12814,7 +12936,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -12824,7 +12946,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -12928,7 +13050,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -12938,7 +13060,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           },
           "412": {
             "content": {
@@ -13108,7 +13230,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13118,7 +13240,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -13222,7 +13344,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "412": {
             "content": {
@@ -13476,7 +13598,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13486,7 +13608,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -13636,7 +13758,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13646,7 +13768,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -13655,6 +13777,293 @@
           }
         ],
         "summary": "Record an expense (Dr expense, Cr cash)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/fiscal-years": {
+      "get": {
+        "operationId": "accounting_fiscal_years_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FiscalYear"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Fiscal years with their monthly periods",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "accounting_fiscal_years_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalYearInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalYearInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalYearInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, UNBALANCED_ENTRY, INVALID_LINE, ACCOUNT_NOT_FOUND, ACCOUNT_NOT_POSTABLE, INVALID_SYSTEM_ROLE, INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a fiscal year (monthly periods are generated, dates may not overlap)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/fiscal-years/{year_id}/close": {
+      "post": {
+        "operationId": "accounting_fiscal_years_close",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Year-end close: post the closing entry (revenue and expense to retained earnings) and close the year's periods",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/fiscal-years/{year_id}/reopen": {
+      "post": {
+        "operationId": "accounting_fiscal_years_reopen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reopen a closed fiscal year (admin): reverses the closing entry",
         "tags": [
           "accounting"
         ]
@@ -13796,7 +14205,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -13805,6 +14214,267 @@
           }
         ],
         "summary": "Run payroll for a month (once per month; posts to the journal)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/periods/{period_id}/close": {
+      "post": {
+        "operationId": "accounting_periods_close",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Period"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Close a period (no postings; events roll forward)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/periods/{period_id}/lock": {
+      "post": {
+        "operationId": "accounting_periods_lock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Period"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Lock a closed period (admin only)",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v1/accounting/periods/{period_id}/reopen": {
+      "post": {
+        "operationId": "accounting_periods_reopen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Period"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reopen a closed period (a locked one needs admin)",
         "tags": [
           "accounting"
         ]
@@ -13946,7 +14616,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -13956,7 +14626,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [
@@ -14312,7 +14982,7 @@
                 }
               }
             },
-            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND"
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -14322,7 +14992,7 @@
                 }
               }
             },
-            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT"
+            "description": "ENTRY_ALREADY_REVERSED, PAYROLL_ALREADY_RUN, ACCOUNT_CODE_EXISTS, ACCOUNT_CYCLE, ACCOUNT_HAS_LINES, ACCOUNT_HAS_CHILDREN, PARENT_NOT_HEADER, ACCOUNT_TYPE_MISMATCH, ACCOUNT_TOO_DEEP, SYSTEM_ROLE_TAKEN, ACCOUNT_IN_USE_BY_ROLE, ROLE_NEEDS_POSTABLE, IDEMPOTENCY_CONFLICT, FISCAL_YEAR_OVERLAP, FISCAL_YEAR_EXISTS, FISCAL_YEAR_CLOSED, FISCAL_YEAR_OPEN, PERIOD_LOCKED, PERIOD_CLOSED, NO_FISCAL_YEAR, PERIOD_STATE_UNCHANGED, PERIOD_NOT_CLOSED"
           }
         },
         "security": [

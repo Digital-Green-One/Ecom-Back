@@ -215,3 +215,29 @@ class DailyCashSerializer(serializers.Serializer):
     inflow = serializers.DecimalField(**MONEY)
     outflow = serializers.DecimalField(**MONEY)
     closing = serializers.DecimalField(**MONEY)
+
+
+class FiscalYearInSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=40)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+
+
+class PeriodSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    fiscal_year_id = serializers.UUIDField()
+    number = serializers.IntegerField()
+    name = serializers.CharField()
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    status = serializers.ChoiceField(choices=["open", "closed", "locked"])
+
+
+class FiscalYearSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    status = serializers.ChoiceField(choices=["open", "closed"])
+    closing_entry_id = serializers.UUIDField(allow_null=True)
+    periods = PeriodSerializer(many=True)
