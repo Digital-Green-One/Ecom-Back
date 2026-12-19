@@ -51,7 +51,7 @@ def list_orders(actor: Actor, *, status: str | None = None, search: str = "") ->
 def get_order(actor: Actor, pk) -> Order:
     try:
         return scoped_orders(actor).get(pk=pk)
-    except (Order.DoesNotExist, ValueError, TypeError):
+    except (Order.DoesNotExist, ValueError, TypeError, ValidationError):
         raise OrderNotFound() from None
 
 
