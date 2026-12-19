@@ -144,6 +144,10 @@ AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
 AI_CONVERSATION_RETENTION_DAYS = int(env("AI_CONVERSATION_RETENTION_DAYS", default="90"))
 AI_TOOL_CALL_RETENTION_DAYS = int(env("AI_TOOL_CALL_RETENTION_DAYS", default="365"))
 
+# Text-to-SQL ("ask your data", ai_manager tool run_sql). OFF by default. It only ever reads the
+# curated views in apps/ai_manager/ai_reader/datasets.py, on a separate read-only connection:
+# SQLite opens the same file `mode=ro`; PostgreSQL uses AI_READER_DATABASE_URL (the `ai_reader`
+
 # Google Workspace (per-staff Calendar, Tasks, Gmail). Blank client id/secret/redirect URI = the
 # whole module is disabled (503 GOOGLE_NOT_CONFIGURED). When enabled, GOOGLE_TOKEN_ENCRYPTION_KEY is
 # REQUIRED (no default): comma-separated Fernet keys, the first encrypts, the others only decrypt
