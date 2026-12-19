@@ -58,7 +58,7 @@ def seed_carts(
 
 # customers who never order in the demo: they keep an open cart and a wishlist
 CART_ONLY = ("c04", "c06", "c10", "c12", "c13")
-WISHLIST_ONLY = ("c04", "c06", "customer2", "c03", "c08", "c10")
+WISHLIST_ONLY = ("c04", "c06", "customer1", "customer2", "c01", "c03", "c08", "c10")
 
 
 def seed_carts_demo(actors: dict[uuid.UUID, uuid.UUID]) -> dict[str, int]:
