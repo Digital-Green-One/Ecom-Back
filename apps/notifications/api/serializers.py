@@ -47,3 +47,42 @@ class TemplateSerializer(serializers.Serializer):
     category = serializers.CharField()
     subject = serializers.CharField()
     body = serializers.CharField()
+
+
+class SubscribeSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    source = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+
+
+class SubscribeResultSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=["subscribed", "pending_confirmation", "unsubscribed", "pending"]
+    )
+
+
+class NewsletterTokenSerializer(serializers.Serializer):
+    token = serializers.CharField(max_length=500)
+
+
+SUBSCRIBER_STATUSES = ["pending", "subscribed", "unsubscribed"]
+
+
+class SubscriberSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    email = serializers.EmailField()
+    status = serializers.ChoiceField(choices=SUBSCRIBER_STATUSES)
+    source = serializers.CharField(allow_blank=True)
+    confirmed_at = serializers.DateTimeField(allow_null=True)
+    unsubscribed_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
+
+
+class SubscriberQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=SUBSCRIBER_STATUSES, required=False)
+    q = serializers.CharField(required=False, max_length=100)
+
+
+class SubscriberStatsSerializer(serializers.Serializer):
+    pending = serializers.IntegerField()
+    subscribed = serializers.IntegerField()
+    unsubscribed = serializers.IntegerField()

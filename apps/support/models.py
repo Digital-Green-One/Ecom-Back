@@ -43,3 +43,41 @@ class TicketMessage(BaseModel):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class InquiryKind(models.TextChoices):
+    GENERAL = "general", "General question"
+    MEASUREMENT = "measurement", "Measurement / sizing"
+    ORDER = "order", "About an order"
+    OTHER = "other", "Other"
+
+
+class InquiryStatus(models.TextChoices):
+    NEW = "new", "New"
+    READ = "read", "Read"
+    RESOLVED = "resolved", "Resolved"
+    SPAM = "spam", "Spam"
+
+
+class Inquiry(VersionedModel):
+    """A contact-form message from a visitor (signed in or not). Unlike a ticket it needs no
+    account; staff triage it in the inbox and answer by email or WhatsApp."""
+
+    number = models.CharField(max_length=12, unique=True)
+    user_id = models.UUIDField(null=True, blank=True)
+    name = models.CharField(max_length=120)
+    email = models.EmailField(blank=True, default="")
+    phone = models.CharField(max_length=24, blank=True, default="")
+    kind = models.CharField(max_length=12, choices=InquiryKind.choices, default=InquiryKind.GENERAL)
+    subject = models.CharField(max_length=200)
+    message = models.TextField(max_length=5000)
+    attachment_urls = models.JSONField(default=list, blank=True)
+    status = models.CharField(
+        max_length=10, choices=InquiryStatus.choices, default=InquiryStatus.NEW
+    )
+    staff_note = models.CharField(max_length=500, blank=True, default="")
+    handled_by = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="inquiry_status_idx")]

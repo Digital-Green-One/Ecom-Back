@@ -56,3 +56,26 @@ class Notification(BaseModel):
                 name="notif_sent_has_time",
             )
         ]
+
+
+class SubscriberStatus(models.TextChoices):
+    PENDING = "pending", "Awaiting confirmation"
+    SUBSCRIBED = "subscribed", "Subscribed"
+    UNSUBSCRIBED = "unsubscribed", "Unsubscribed"
+
+
+class NewsletterSubscriber(BaseModel):
+    """A newsletter address (with or without an account). With double opt-in on, the address stays
+    `pending` until the mailed confirmation link is used."""
+
+    email = models.EmailField(unique=True)  # always stored lower-case
+    status = models.CharField(
+        max_length=12, choices=SubscriberStatus.choices, default=SubscriberStatus.PENDING
+    )
+    source = models.CharField(max_length=40, blank=True, default="")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    unsubscribed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="newsletter_status_idx")]

@@ -3,6 +3,7 @@
 
 from django.conf import settings
 
+from apps.content import contracts as content
 from apps.identity import contracts as identity
 from apps.kernel.events import EventEnvelope, subscribe
 from apps.notifications import services
@@ -76,3 +77,36 @@ def password_reset_requested(event: EventEnvelope) -> None:
 def password_changed(event: EventEnvelope) -> None:
     _account_mail(event, "password_changed", _storefront("/forgot-password"))
 
+
+def _topup_mail(event: EventEnvelope, template: str, **extra) -> None:
+    p = event.payload
+    user_id = p["user_id"]
+    ctx = {"amount": p["amount"], "currency": "BDT", **extra}
+    services.enqueue(identity.get_email(user_id), template, ctx, f"{event.id}:{template}", user_id)
+
+
+@subscribe("wallet.topup.approved", 1, CONSUMER)
+def topup_approved(event: EventEnvelope) -> None:
+    _topup_mail(event, "topup_approved")
+
+
+@subscribe("wallet.topup.rejected", 1, CONSUMER)
+def topup_rejected(event: EventEnvelope) -> None:
+    _topup_mail(event, "topup_rejected", reason=event.payload["reason"])
+
+
+@subscribe("payment.topup_succeeded", 1, CONSUMER)
+def topup_received(event: EventEnvelope) -> None:
+    _topup_mail(event, "topup_received")
+
+
+@subscribe("support.inquiry.received", 1, CONSUMER)
+def inquiry_received(event: EventEnvelope) -> None:
+    p = event.payload
+    ctx = {"number": p["number"], "name": p["name"], "subject": p["subject"]}
+    services.enqueue(p.get("email"), "inquiry_received", ctx, f"{event.id}:inquiry_received")
+    alert = content.get_setting("support.notify_email")
+    contact = p.get("email") or "no email"
+    services.enqueue(
+        alert, "inquiry_staff_alert", {**ctx, "contact": contact}, f"{event.id}:inquiry_alert"
+    )

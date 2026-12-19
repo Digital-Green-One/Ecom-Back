@@ -18,6 +18,36 @@ TEMPLATES = {
         "Payment received for order {number}",
         "We received your payment of {amount} {currency} for order {number}.",
     ),
+    "newsletter_confirm": (
+        "Confirm your subscription",
+        "Please confirm your newsletter subscription: {link}\n"
+        "If you did not ask for it, ignore this email.",
+    ),
+    "newsletter_welcome": (
+        "You are subscribed",
+        "Thanks for subscribing to our newsletter.\nUnsubscribe any time: {link}",
+    ),
+    "inquiry_received": (
+        "We received your message {number}",
+        'Hi {name}, thanks for contacting us. Your message "{subject}" ({number}) reached '
+        "our team and we will reply soon.",
+    ),
+    "inquiry_staff_alert": (
+        "New inquiry {number}: {subject}",
+        "{name} ({contact}) wrote in: {subject}. Open the admin inbox to read and reply.",
+    ),
+    "topup_approved": (
+        "Wallet top-up approved",
+        "Your top-up of {amount} {currency} was approved and added to your wallet.",
+    ),
+    "topup_rejected": (
+        "Wallet top-up not approved",
+        "We could not approve your top-up of {amount} {currency}. Reason: {reason}",
+    ),
+    "topup_received": (
+        "Wallet top-up received",
+        "Your online top-up of {amount} {currency} was received and added to your wallet.",
+    ),
     "password_reset": (
         "Reset your password",
         "Use this link to reset your password: {link}\n"
@@ -43,6 +73,13 @@ CATEGORY = {
     "password_reset": "security",
     "email_verify": "security",
     "password_changed": "security",
+    "newsletter_confirm": "security",
+    "newsletter_welcome": "promotion",
+    "inquiry_received": "security",
+    "inquiry_staff_alert": "security",
+    "topup_approved": "payment",
+    "topup_rejected": "payment",
+    "topup_received": "payment",
 }
 
 
