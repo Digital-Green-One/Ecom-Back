@@ -208,3 +208,8 @@ def stock_by_store(
 def store_names(store_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     """Store id -> name (inactive stores included); unknown ids are omitted."""
     return {s.pk: s.name for s in Store.objects.filter(pk__in=_ids(store_ids))}
+
+
+def seed_inventory_demo(actors: dict[str, uuid.UUID]) -> dict[str, int]:
+    """Dev-only extra stores, receipts, adjustments, transfers and counts (idempotent)."""
+    return seeds.seed_inventory_demo(actors)
