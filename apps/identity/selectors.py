@@ -125,3 +125,7 @@ def last_login(user_id: UUID):
         .values_list("at", flat=True)
         .first()
     )
+
+
+def display_names(user_ids) -> dict[UUID, str]:
+    return dict(User.objects.filter(pk__in=list(user_ids)).values_list("pk", "name"))

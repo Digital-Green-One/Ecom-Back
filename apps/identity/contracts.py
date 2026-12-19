@@ -11,6 +11,7 @@ __all__ = [
     "AddressInfo",
     "MeasurementInfo",
     "change_password",
+    "display_names",
     "get_actor",
     "get_address",
     "get_email",
@@ -135,3 +136,8 @@ def get_measurement_profiles(
         )
         for p in found
     }
+
+
+def display_names(user_ids: Iterable[UUID]) -> dict[UUID, str]:
+    """Display name per known user id (empty string when the user has no name set)."""
+    return selectors.display_names(user_ids)

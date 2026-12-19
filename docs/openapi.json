@@ -3473,6 +3473,100 @@
         ],
         "type": "object"
       },
+      "Note": {
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hidden_at": {
+            "description": "Admins/managers only.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "hidden_reason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "author_id",
+          "author_name",
+          "body",
+          "created_at",
+          "hidden_at",
+          "hidden_reason",
+          "id",
+          "order_id",
+          "pinned"
+        ],
+        "type": "object"
+      },
+      "NoteHideRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "NoteList": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "NoteWriteRequest": {
+        "properties": {
+          "body": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pinned": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
       "Notification": {
         "properties": {
           "attempts": {
@@ -13093,7 +13187,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [
@@ -13159,7 +13253,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [
@@ -21619,7 +21713,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [
@@ -21887,7 +21981,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [
@@ -21896,6 +21990,272 @@
           }
         ],
         "summary": "Invoice PDF of an order (owner or in-scope staff; 404 otherwise)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/notes": {
+      "get": {
+        "description": "Staff roles only, and only for orders in the caller's scope. Hidden notes are returned to admins and managers only.",
+        "operationId": "order_notes_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteList"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Internal notes of an order, pinned first then newest (staff; 404 for customers)",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "DRF view mixin: makes `post` idempotent on the `Idempotency-Key` header.\n\nSubclasses implement `handle_idempotent(request) -> Response` (JSON-serialisable `data`).\nPut the mixin before `APIView` in the bases. Only `Location` and `Content-Location` headers\nare stored and restored on replay.\n\nUnauthenticated requests are rejected (401) unless a subclass sets `allow_anonymous = True`;\nall anonymous callers share the `anon:` scope, so only do that knowingly.\nNever call `run_idempotent` inside an outer `atomic()`.",
+        "operationId": "order_notes_create",
+        "parameters": [
+          {
+            "description": "Printable ASCII, at most 255 characters. A replay returns the first response.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriteRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriteRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "REVIEW_ALREADY_EXISTS, STOCK_UNAVAILABLE (with `shortages`), IDEMPOTENCY_KEY_REUSED, ITEM_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add an internal note to an order (staff; idempotent)",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/notes/{note_id}/hide": {
+      "post": {
+        "operationId": "order_notes_hide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteHideRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteHideRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteHideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER, IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN, REVIEW_NOT_VERIFIED_PURCHASE"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Hide a note with a reason (manager/admin; repeating is a no-op)",
         "tags": [
           "orders"
         ]
@@ -25675,7 +26035,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -26939,7 +27299,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [
@@ -27022,7 +27382,7 @@
                 }
               }
             },
-            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND"
+            "description": "ORDER_NOT_FOUND, PRODUCT_NOT_FOUND, REVIEW_NOT_FOUND, VARIANT_NOT_FOUND, STORE_NOT_FOUND, NOTE_NOT_FOUND"
           }
         },
         "security": [

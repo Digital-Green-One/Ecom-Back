@@ -5,6 +5,8 @@ stores are referenced by id only (no cross-module foreign keys).
 
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Length
+from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 
 from apps.kernel.models import BaseModel, VersionedModel
 
@@ -203,4 +205,33 @@ class Review(BaseModel):
         indexes = [
             models.Index(fields=["product_id", "-created_at"], name="review_product_idx"),
             models.Index(fields=["status", "-created_at"], name="review_status_idx"),
+        ]
+
+
+class OrderNote(BaseModel):
+    """An internal staff note on an order. Append-only: the text is never edited. An admin or
+    manager can hide a note (soft, with a reason); nothing is ever deleted. Customers never see
+    notes."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="notes")
+    author_id = models.UUIDField()
+    body = models.CharField(max_length=2000)
+    pinned = models.BooleanField(default=False)
+    hidden_at = models.DateTimeField(null=True, blank=True)
+    hidden_by = models.UUIDField(null=True, blank=True)
+    hidden_reason = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["-pinned", "-created_at", "-id"]
+        indexes = [models.Index(fields=["order", "-created_at"], name="ordernote_order_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(GreaterThanOrEqual(Length("body"), 1))
+                & Q(LessThanOrEqual(Length("body"), 2000)),
+                name="ordernote_body_1_2000",
+            ),
+            models.CheckConstraint(
+                condition=Q(hidden_at__isnull=True) | Q(hidden_by__isnull=False),
+                name="ordernote_hidden_has_actor",
+            ),
         ]
