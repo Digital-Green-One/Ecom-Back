@@ -126,11 +126,21 @@ class OrderLine(BaseModel):
     line_total = models.DecimalField(max_digits=12, decimal_places=2)  # after discount
     tax_percent = models.DecimalField(max_digits=5, decimal_places=2)
     vat_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    # Custom fit (tailoring): the customer's measurements as they were when the order was placed.
+    # A copy, never a live reference, so editing or deleting the saved profile later changes
+    # nothing here; `measurement_profile_id` only remembers where it came from.
+    custom_fit = models.BooleanField(default=False)
+    measurement_profile_id = models.UUIDField(null=True, blank=True)
+    measurements = models.JSONField(null=True, blank=True)  # {name, unit, values{}, notes}
 
     class Meta:
         ordering = ["created_at", "id"]
         indexes = [models.Index(fields=["product_id"], name="orderline_product_idx")]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(custom_fit=False) | Q(measurements__isnull=False),
+                name="orderline_custom_fit_has_measurements",
+            ),
             models.CheckConstraint(condition=Q(qty__gt=0), name="orderline_qty_gt_0"),
             models.CheckConstraint(
                 condition=Q(unit_price__gte=0, discount__gte=0, vat_amount__gte=0),

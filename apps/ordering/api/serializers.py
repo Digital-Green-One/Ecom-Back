@@ -57,6 +57,17 @@ class CheckoutSerializer(serializers.Serializer):
         return attrs
 
 
+class MeasurementSnapshotSerializer(serializers.Serializer):
+    """The measurements a custom-fit line was ordered with; frozen at checkout."""
+
+    name = serializers.CharField()
+    unit = serializers.ChoiceField(choices=["cm", "in"])
+    values = serializers.DictField(
+        child=serializers.CharField(), help_text="chest, waist, hip, ... as decimal strings."
+    )
+    notes = serializers.CharField(allow_blank=True)
+
+
 class OrderLineSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     variant_id = serializers.UUIDField()
@@ -71,6 +82,11 @@ class OrderLineSerializer(serializers.Serializer):
     line_total = serializers.DecimalField(max_digits=12, decimal_places=2)
     tax_percent = serializers.DecimalField(max_digits=5, decimal_places=2)
     vat_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    custom_fit = serializers.BooleanField()
+    measurement_profile_id = serializers.UUIDField(
+        allow_null=True, help_text="The saved profile this was copied from (may be gone since)."
+    )
+    measurements = MeasurementSnapshotSerializer(allow_null=True)
 
 
 class StatusEventSerializer(serializers.Serializer):

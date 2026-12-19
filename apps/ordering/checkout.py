@@ -135,6 +135,9 @@ def place_order(owner: cart.CartOwner, request: CheckoutRequest, now=None) -> Or
                 line_total=line_total.amount,
                 tax_percent=ln.tax_percent,
                 vat_amount=vat.amount,
+                custom_fit=ln.custom_fit,
+                measurement_profile_id=ln.measurement_profile_id if ln.custom_fit else None,
+                measurements=ln.measurement if ln.custom_fit else None,
             )
         )
     grand = breakdown.total + fee
