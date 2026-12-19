@@ -16300,9 +16300,33 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "end",
             "schema": {
               "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fiscal_year_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_id",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           },
@@ -16355,6 +16379,16 @@
               }
             },
             "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           }
         },
         "security": [
@@ -16362,7 +16396,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Profit and loss for a period",
+        "summary": "Profit and loss for a date range, a period or a fiscal year (closing entries are left out)",
         "tags": [
           "accounting"
         ]
@@ -16375,6 +16409,38 @@
           {
             "in": "query",
             "name": "date",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fiscal_year_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
             "schema": {
               "format": "date",
               "type": "string"
@@ -16421,6 +16487,16 @@
               }
             },
             "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ENTRY_NOT_FOUND, VENDOR_NOT_FOUND, ACCOUNT_NOT_FOUND, EMPLOYEE_NOT_FOUND, FISCAL_YEAR_NOT_FOUND, PERIOD_NOT_FOUND, TAX_CODE_NOT_FOUND, POSTING_RULE_NOT_FOUND"
           }
         },
         "security": [
@@ -16428,7 +16504,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Trial balance as of a date",
+        "summary": "Trial balance as of a date, a period end or a fiscal year end",
         "tags": [
           "accounting"
         ]

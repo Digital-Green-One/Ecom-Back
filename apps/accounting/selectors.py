@@ -183,3 +183,7 @@ def rule_versions(rule_key: str):
 
 def posting_rule(rule_id):
     return PostingRule.objects.prefetch_related("lines").get(pk=rule_id)
+
+
+def fiscal_year(year_id):
+    return FiscalYear.objects.filter(pk=year_id).first()

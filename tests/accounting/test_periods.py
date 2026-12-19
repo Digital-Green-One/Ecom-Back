@@ -156,3 +156,18 @@ def test_api_roles_and_flow():
     )
     assert dup.json()["code"] == "FISCAL_YEAR_OVERLAP"
     assert client_for("manager").get(f"{API}/fiscal-years").status_code == 403
+
+
+def test_reports_are_period_aware():
+    services.post_entry([("1010", D(500), 0), ("4000", 0, D(500))], "s", "pa1", date(2026, 3, 5))
+    services.post_entry([("1010", D(70), 0), ("4000", 0, D(70))], "s", "pa2", date(2026, 4, 5))
+    c = client_for("finance")
+    march = period("2026-03")
+    pnl = c.get(f"{API}/reports/profit-loss?period_id={march.pk}").json()
+    assert (pnl["start"], pnl["end"], pnl["revenue"]) == ("2026-03-01", "2026-03-31", "500.00")
+    tb = c.get(f"{API}/reports/trial-balance?period_id={march.pk}").json()
+    assert tb["as_of"] == "2026-03-31" and tb["total_debit"] == "500.00"
+    fy = FiscalYear.objects.get(name="FY2026")
+    year = c.get(f"{API}/reports/profit-loss?fiscal_year_id={fy.pk}").json()
+    assert year["revenue"] == "570.00"
+    assert c.get(f"{API}/reports/profit-loss?period_id={uuid.uuid4()}").status_code == 404

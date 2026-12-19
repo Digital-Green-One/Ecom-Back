@@ -292,18 +292,36 @@ class PayrollView(Base):
         return Response(sz.PayrollSerializer(run).data, status=status.HTTP_201_CREATED)
 
 
+def _scope(request) -> tuple[date | None, date | None, date | None]:
+    """(as_of date, start, end) of a period-aware report; a period or fiscal year wins."""
+    q = parse_query(request, sz.PeriodQuerySerializer)
+    if q.get("period_id"):
+        p = selectors.period(q["period_id"])
+        if p is None:
+            raise ApiError("PERIOD_NOT_FOUND", 404, "Period not found.")
+        return p.end_date, p.start_date, p.end_date
+    if q.get("fiscal_year_id"):
+        fy = selectors.fiscal_year(q["fiscal_year_id"])
+        if fy is None:
+            raise ApiError("FISCAL_YEAR_NOT_FOUND", 404, "Fiscal year not found.")
+        return fy.end_date, fy.start_date, fy.end_date
+    return q.get("date"), q.get("start"), q.get("end")
+
+
 class TrialBalanceView(Base):
     serializer_class = sz.TrialBalanceSerializer
 
     @extend_schema(
         operation_id="accounting_trial_balance",
-        summary="Trial balance as of a date",
-        parameters=[sz.DateQuerySerializer],
-        responses={200: sz.TrialBalanceSerializer, **problems(400, 401, 403)},
+        summary="Trial balance as of a date, a period end or a fiscal year end",
+        parameters=[sz.PeriodQuerySerializer],
+        responses={200: sz.TrialBalanceSerializer, **problems(400, 401, 403, 404)},
     )
     def get(self, request):
-        day = parse_query(request, sz.DateQuerySerializer).get("date") or date.today()
-        return Response(sz.TrialBalanceSerializer(selectors.trial_balance(day)).data)
+        as_of, _, _ = _scope(request)
+        return Response(
+            sz.TrialBalanceSerializer(selectors.trial_balance(as_of or date.today())).data
+        )
 
 
 class ProfitLossView(Base):
@@ -311,13 +329,14 @@ class ProfitLossView(Base):
 
     @extend_schema(
         operation_id="accounting_profit_loss",
-        summary="Profit and loss for a period",
-        parameters=[sz.RangeQuerySerializer],
-        responses={200: sz.ProfitLossSerializer, **problems(400, 401, 403)},
+        summary="Profit and loss for a date range, a period or a fiscal year (closing entries "
+        "are left out)",
+        parameters=[sz.PeriodQuerySerializer],
+        responses={200: sz.ProfitLossSerializer, **problems(400, 401, 403, 404)},
     )
     def get(self, request):
-        start, end = _range(request)
-        end = end or date.today()
+        as_of, start, end = _scope(request)
+        end = end or as_of or date.today()
         return Response(
             sz.ProfitLossSerializer(
                 selectors.profit_and_loss(start or end.replace(day=1), end)

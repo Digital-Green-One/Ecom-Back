@@ -113,6 +113,24 @@ uv run python manage.py shell
 >>> assign_staff_role(u, "admin", [])
 ```
 
+## Accounting model
+
+`apps/accounting` is double-entry bookkeeping. Every posting is a balanced, append-only journal
+entry (`source_key` makes it idempotent; a mistake is fixed by a reversal, never an edit). It is built
+from small modules:
+
+| Module | What it owns |
+| --- | --- |
+| `chart.py`, `roles.py` | Chart of accounts as a tree (max 5 levels, cycle-proof). Header accounts group, only postable leaves take lines. `normal_side` is derived from the type; an account with postings cannot change type. A **system role** (`cash`, `receivable`, `vat_payable`, `retained_earnings`, ...) is a unique, stable name for the account a posting needs, so nothing hard-codes account 1100. |
+| `periods.py` | Fiscal years with monthly periods (open / closed / locked). Posting needs an open period (`PERIOD_CLOSED`) inside a fiscal year (`NO_FISCAL_YEAR`). **Event postings are never dropped**: into a closed period they roll to the next open period, dated its first day, with a memo note. Lock and reopening a locked period need admin. Year-end close posts one `yearend:` entry that moves revenue and expense to retained earnings and closes the periods (P&L ignores closing entries). |
+| `tax.py` | Tax codes (percent rate, output/input, optional own VAT account, validity). Sales split net revenue and output VAT from the order's snapshotted `vat_total`; purchases and expenses take an optional input tax code (amounts are VAT-inclusive). The taxable line carries `tax_code` and `tax_amount`; the VAT return reads those tags. Refunds post gross (refund VAT is not reversed). |
+| `rules.py`, `default_rules.py` | Posting rules: which accounts (by role) and which amount source (`total`, `net`, `vat`, `refund_amount`, ...) each event journals. Rules are versioned (an edit adds a version for new events only), validated symbolically (debit sources must equal credit sources), matched by priority and plain equality conditions on allowlisted payload keys, and previewed with a dry run. No expressions are evaluated. The migration seeds rules that reproduce the original postings. No active rule for an event -> `POSTING_RULE_MISSING` is recorded on the inbox event and retried. |
+| `ledger_reports.py`, `selectors.py` | General ledger (running balance, CSV), balance sheet (as of a date, with current-period earnings), trial balance, P&L (all period-aware), daily cash, VAT return (CSV). |
+
+Everything in `/api/v1/accounting/*` is finance/admin only; masters use `If-Match` versioning and all
+writes are audited. Migrations create the fiscal years, the VAT accounts and tax codes, the
+retained-earnings account and the default rules, so a fresh or existing database keeps posting.
+
 ## Try the API with curl
 
 ```sh

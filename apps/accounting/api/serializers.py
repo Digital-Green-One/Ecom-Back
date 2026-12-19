@@ -90,6 +90,16 @@ class DateQuerySerializer(serializers.Serializer):
     date = serializers.DateField(required=False)
 
 
+class PeriodQuerySerializer(serializers.Serializer):
+    """Report scope: dates, or an accounting period / fiscal year (which override the dates)."""
+
+    date = serializers.DateField(required=False)
+    start = serializers.DateField(required=False)
+    end = serializers.DateField(required=False)
+    period_id = serializers.UUIDField(required=False)
+    fiscal_year_id = serializers.UUIDField(required=False)
+
+
 class VendorInSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=160)
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True, default="")
