@@ -117,7 +117,8 @@ STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 STRIPE_WEBHOOK_TOLERANCE_SECONDS = int(env("STRIPE_WEBHOOK_TOLERANCE_SECONDS", default="300"))
 
-# Payouts: `manual` needs no config; the gateway disbursement adapter is a disabled stub (blank = 503).
+# Payouts: `manual` needs no config; the gateway disbursement adapter is a disabled stub
+# (blank = 503).
 PAYOUT_GATEWAY_BASE_URL = env("PAYOUT_GATEWAY_BASE_URL", default="")
 PAYOUT_GATEWAY_API_KEY = env("PAYOUT_GATEWAY_API_KEY", default="")
 
