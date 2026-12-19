@@ -22,6 +22,7 @@ from apps.accounting import contracts as accounting
 from apps.cart import contracts as cart
 from apps.catalog import contracts as catalog
 from apps.content import contracts as content
+from apps.documents import contracts as documents
 from apps.fulfillment import contracts as fulfillment
 from apps.identity import contracts as identity
 from apps.identity import seeds
@@ -120,4 +121,5 @@ class Command(BaseCommand):
         self._line("support", support.seed_support(actors))
         self._line("notifications", notifications.seed_notifications(actors))
         self._line("cart", cart.seed_carts_demo(actors))
+        self._line("documents", documents.seed_documents(actors, stores))
         self._line("payouts", payouts.seed_payouts(actors))

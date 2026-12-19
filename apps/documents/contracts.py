@@ -6,11 +6,11 @@ from uuid import UUID
 
 from django.conf import settings
 
-from apps.documents import selectors
+from apps.documents import seeds, selectors
 from apps.documents.extraction import MARK_END, MARK_START
 from apps.kernel.actor import Actor
 
-__all__ = ["DocumentHit", "is_enabled", "search_for_actor"]
+__all__ = ["DocumentHit", "is_enabled", "search_for_actor", "seed_documents"]
 
 SNIPPET_CHARS = 240
 MAX_HITS = 10
@@ -43,3 +43,8 @@ def search_for_actor(
             text = text[: SNIPPET_CHARS - 1] + "…"
         hits.append(DocumentHit(r.document.pk, r.document.title, r.document.kind, text))
     return hits
+
+
+def seed_documents(actors: dict[str, UUID], store_ids: dict[str, UUID]) -> dict[str, int]:
+    """Dev-only sample documents uploaded through the service into local storage (idempotent)."""
+    return seeds.seed_documents(actors, store_ids)
