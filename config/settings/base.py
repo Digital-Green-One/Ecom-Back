@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.support.apps.SupportConfig",
     "apps.payouts.apps.PayoutsConfig",
     "apps.importer.apps.ImporterConfig",
+    "apps.google_workspace.apps.GoogleWorkspaceConfig",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -143,6 +144,18 @@ AI_HTTP_TIMEOUT_SECONDS = int(env("AI_HTTP_TIMEOUT_SECONDS", default="30"))
 AI_CONVERSATION_RETENTION_DAYS = int(env("AI_CONVERSATION_RETENTION_DAYS", default="90"))
 AI_TOOL_CALL_RETENTION_DAYS = int(env("AI_TOOL_CALL_RETENTION_DAYS", default="365"))
 
+# Google Workspace (per-staff Calendar, Tasks, Gmail). Blank client id/secret/redirect URI = the
+# whole module is disabled (503 GOOGLE_NOT_CONFIGURED). When enabled, GOOGLE_TOKEN_ENCRYPTION_KEY is
+# REQUIRED (no default): comma-separated Fernet keys, the first encrypts, the others only decrypt
+# (key rotation, see docs/ops.md). The redirect URI is a frontend-admin page; extra allowed
+# redirect URIs (comma-separated) may be chosen by the client, anything else is rejected.
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
+GOOGLE_OAUTH_ALLOWED_REDIRECT_URIS = env.list("GOOGLE_OAUTH_ALLOWED_REDIRECT_URIS", default=[])
+GOOGLE_TOKEN_ENCRYPTION_KEY = env("GOOGLE_TOKEN_ENCRYPTION_KEY", default="")
+GOOGLE_HTTP_TIMEOUT_SECONDS = int(env("GOOGLE_HTTP_TIMEOUT_SECONDS", default="15"))
+
 REDIS_URL = env("REDIS_URL", default="")
 
 # Celery (app `retail`, config/celery.py). Settings use the CELERY_ namespace.
@@ -234,6 +247,10 @@ REST_FRAMEWORK = {
         "contact": "5/hour",  # public contact / inquiry form, per IP
         "newsletter": "10/hour",  # newsletter subscribe / confirm, per IP
         "ai_chat": "20/minute",  # assistant messages, per user
+        "google_read": "120/minute",  # Google Workspace reads (calendar, tasks, mail), per user
+        "google_write": "60/hour",  # calendar/tasks/draft writes, per user
+        "google_send": "20/hour",  # Gmail send, per user
+        "google_oauth": "20/hour",  # connect / callback / disconnect, per user
     },
 }
 
@@ -302,6 +319,7 @@ SPECTACULAR_SETTINGS = {
         "PayoutMethodEnum": ["bank", "bkash", "nagad", "cash"],
         "WithdrawalMethodEnum": ["bank", "bkash", "nagad"],
         "PayoutPurposeEnum": ["vendor", "employee", "customer_withdrawal", "refund"],
+        "GmailDraftKindEnum": ["new", "reply", "forward"],
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
