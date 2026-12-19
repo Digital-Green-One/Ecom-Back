@@ -234,3 +234,8 @@ def search_variants(q: str, limit: int = 10) -> list[VariantSnapshot]:
         .order_by("product__name", "sku")[: max(1, min(limit, 50))]
     )
     return [_snapshot(v) for v in rows]
+
+
+def seed_catalog_demo() -> dict[str, int]:
+    """Dev-only richer demo catalog on top of `seed_catalog` (idempotent)."""
+    return seeds.seed_catalog_demo()
