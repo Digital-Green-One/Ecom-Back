@@ -32,11 +32,11 @@ def test_seed_dev_data_runs_all_seeders_and_still_refuses_without_debug(settings
 
     settings.DEBUG = False
     with pytest.raises(CommandError, match="DEBUG"):
-        call_command("seed_dev_data", stdout=StringIO())
+        call_command("seed_dev_data", "--core", stdout=StringIO())
     assert Product.objects.count() == 0 and Store.objects.count() == 0
     settings.DEBUG = True
-    call_command("seed_dev_data", stdout=StringIO())
-    call_command("seed_dev_data", stdout=StringIO())
+    call_command("seed_dev_data", "--core", stdout=StringIO())
+    call_command("seed_dev_data", "--core", stdout=StringIO())
     assert Product.objects.count() == 12 and Store.objects.count() == 2
     from apps.fulfillment import contracts as fulfillment
     from apps.fulfillment.models import PickupPoint, ShippingZone

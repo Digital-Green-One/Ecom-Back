@@ -22,7 +22,7 @@ def debug_on(settings):
 
 
 def run(*args):
-    call_command("seed_dev_data", *args, stdout=_Sink())
+    call_command("seed_dev_data", "--core", *args, stdout=_Sink())
 
 
 class _Sink:
