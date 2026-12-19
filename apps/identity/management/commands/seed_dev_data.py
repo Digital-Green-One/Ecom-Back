@@ -18,7 +18,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.test import override_settings
 
+from apps.accounting import contracts as accounting
 from apps.catalog import contracts as catalog
+from apps.content import contracts as content
 from apps.fulfillment import contracts as fulfillment
 from apps.identity import contracts as identity
 from apps.identity import seeds
@@ -97,8 +99,12 @@ class Command(BaseCommand):
     def _seed_demo(self, password: str) -> None:
         self._line("catalog (demo)", catalog.seed_catalog_demo())
         self._line("inventory (core)", inventory.seed_inventory())  # stock for the new products
-        # extra stores come with the inventory demo; staff scopes need them first
-        accounts = identity.demo_account_ids()
-        self._line("inventory (demo)", inventory.seed_inventory_demo(accounts))
-        all_stores = inventory.store_ids_by_code(("DHK-SHOP", "CTR-WH", "CTG-SHOP", "DHK-POP"))
-        self._line("identity (demo)", identity.seed_demo_people(all_stores, password))
+        actors = identity.demo_account_ids()
+        self._line("inventory (demo)", inventory.seed_inventory_demo(actors))
+        stores = inventory.store_ids_by_code(("DHK-SHOP", "CTR-WH", "CTG-SHOP", "DHK-POP"))
+        self._line("identity (demo)", identity.seed_demo_people(stores, password))
+        actors = identity.demo_account_ids()  # now with the extra staff and customers
+        products = catalog.product_ids_by_name()
+        self._line("promotions (demo)", promotions.seed_promotions_demo(products))
+        self._line("accounting", accounting.seed_accounting(actors))
+        self._line("content", content.seed_content(actors, products))
