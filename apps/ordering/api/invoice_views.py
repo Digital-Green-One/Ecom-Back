@@ -4,6 +4,7 @@ from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.generics import GenericAPIView
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.permissions import AllowAny
 from rest_framework.throttling import ScopedRateThrottle
 
@@ -13,7 +14,14 @@ from apps.ordering import invoice, selectors
 from apps.ordering.api import serializers
 from apps.ordering.api.docs import problems
 
-PDF = {200: {"type": "string", "format": "binary"}}
+
+class AnyAccept(DefaultContentNegotiation):
+    """Downloads are linked straight from `<a href>` and may be fetched with `Accept:
+    application/pdf`; the body is a PDF either way, so the Accept header never causes a 406.
+    Problem responses (404) are still JSON."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
 
 
 def pdf_response(order) -> HttpResponse:
@@ -26,6 +34,7 @@ def pdf_response(order) -> HttpResponse:
 class OrderInvoiceView(GenericAPIView):
     permission_classes = [RolePermission.for_roles(*selectors.READ_ROLES)]
     pagination_class = None
+    content_negotiation_class = AnyAccept
     serializer_class = serializers.OrderSerializer
 
     @extend_schema(
@@ -43,6 +52,7 @@ class TrackedInvoiceView(GenericAPIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "order_track"
     pagination_class = None
+    content_negotiation_class = AnyAccept
     serializer_class = serializers.TrackedOrderSerializer
 
     @extend_schema(

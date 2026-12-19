@@ -65,3 +65,15 @@ def test_special_characters_do_not_break_the_pdf(variants):
     assert response.status_code == 201
     pdf = user.get(f"{API}/orders/{response.json()['id']}/invoice")
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+
+
+def test_accept_header_never_causes_406(variants):
+    user = client_for("customer")
+    order = place(user, variants[0], 1)
+    url = f"{API}/orders/{order['id']}/invoice"
+    assert user.get(url, HTTP_ACCEPT="application/pdf").status_code == 200
+    assert user.get(url, HTTP_ACCEPT="text/html,application/xhtml+xml,*/*;q=0.8").status_code == 200
+    missing = user.get(f"{API}/orders/{order['id'][:-1]}0/invoice", HTTP_ACCEPT="application/pdf")
+    assert missing.status_code == 404 and missing["Content-Type"].startswith(
+        "application/problem+json"
+    )
