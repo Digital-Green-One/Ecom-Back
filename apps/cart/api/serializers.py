@@ -62,6 +62,9 @@ class CartLineSerializer(serializers.Serializer):
     line_total = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
     available = serializers.IntegerField()
     issues = serializers.ListField(child=serializers.CharField())
+    allows_custom_fit = serializers.BooleanField(
+        help_text="The product can be ordered with a measurement profile."
+    )
     custom_fit = serializers.BooleanField()
     measurement_profile_id = serializers.UUIDField(allow_null=True)
     measurement_name = serializers.CharField(

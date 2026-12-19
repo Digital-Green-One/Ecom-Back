@@ -1096,6 +1096,10 @@
       },
       "CartLine": {
         "properties": {
+          "allows_custom_fit": {
+            "description": "The product can be ordered with a measurement profile.",
+            "type": "boolean"
+          },
           "available": {
             "type": "integer"
           },
@@ -1156,6 +1160,7 @@
           }
         },
         "required": [
+          "allows_custom_fit",
           "available",
           "color",
           "custom_fit",

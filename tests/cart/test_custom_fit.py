@@ -49,7 +49,7 @@ def test_attach_a_profile_when_adding_and_keep_it_on_later_adds(variants):
         pid,
         "Me",
     )
-    assert line["issues"] == []
+    assert line["issues"] == [] and line["allows_custom_fit"] is True
     again = add(user, variants[0], 2).json()["lines"][0]  # no fit fields: left alone
     assert again["qty"] == 3 and again["custom_fit"] is True
     plain = add(user, variants[1], 1).json()["lines"][1]
@@ -58,6 +58,7 @@ def test_attach_a_profile_when_adding_and_keep_it_on_later_adds(variants):
         None,
         None,
     )
+    assert plain["allows_custom_fit"] is False
 
 
 def test_patch_attaches_changes_and_clears_the_fit(variants):

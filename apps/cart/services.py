@@ -41,6 +41,7 @@ class CartLineView:
     available: int
     issues: tuple[str, ...] = ()  # UNAVAILABLE, NO_PRICE, INSUFFICIENT_STOCK, CUSTOM_FIT_*
     weight_kg: Decimal = Decimal("0")  # per unit, from the variant attribute `weight_kg` (if any)
+    allows_custom_fit: bool = False  # the product accepts a measurement profile
     custom_fit: bool = False
     measurement_profile_id: uuid.UUID | None = None
     measurement_name: str | None = None  # None when the profile no longer exists
@@ -285,6 +286,7 @@ def snapshot(owner: CartOwner, *, lock: bool = False) -> CartSnapshot:
                 available=stock[row.variant_id],
                 issues=tuple(issues),
                 weight_kg=_unit_weight(snap.attributes) if snap else Decimal("0"),
+                allows_custom_fit=bool(snap and snap.allows_custom_fit),
                 custom_fit=row.custom_fit,
                 measurement_profile_id=row.measurement_profile_id,
                 measurement_name=profile.name if profile else None,

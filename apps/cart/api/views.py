@@ -71,7 +71,12 @@ def render(owner: CartOwner, coupon: str | None = None, cart_token: str | None =
                 **{k: getattr(ln, k) for k in ("color", "size", "qty", "available", "issues")},
                 **{
                     k: getattr(ln, k)
-                    for k in ("custom_fit", "measurement_profile_id", "measurement_name")
+                    for k in (
+                        "allows_custom_fit",
+                        "custom_fit",
+                        "measurement_profile_id",
+                        "measurement_name",
+                    )
                 },
                 "unit_price": ln.unit_price.amount if ln.unit_price else None,
                 "line_total": ln.line_total.amount if ln.line_total else None,
