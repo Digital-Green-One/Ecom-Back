@@ -31,29 +31,71 @@ server on port 8000.
 ## Demo data / seeding
 
 ```sh
-uv run python manage.py seed_dev_data                      # idempotent
+uv run python manage.py migrate
+uv run python manage.py seed_dev_data                      # everything below, idempotent (~30 s)
 uv run python manage.py seed_dev_data --password 'Mine-Pass-123'   # your own password for NEW users
+uv run python manage.py seed_dev_data --core               # only the original minimal set
 ```
 
-Creates 8 users, all with password `Demo-Pass-12345` unless you pass `--password`:
+Refuses to run unless `DEBUG` is on (`config.settings.dev`), so it can never create well-known
+credentials in production. Safe to re-run: every row has a deterministic key (codes, slugs,
+`demo-...@example.test` emails, a `[demo-NN]` marker at the end of each demo order's note), so a
+second run creates nothing. To start over: stop the server, `rm db.sqlite3`, `migrate`, seed again.
 
-| Role | Mobile (any format works at login) |
-|---|---|
-| admin | `01700000001` |
-| manager | `01700000002` |
-| finance | `01700000003` |
-| support | `01700000004` |
-| warehouse | `01700000005` |
-| cashier | `01700000006` |
-| customer | `01711000001`, `01711000002` |
+**What you get** (about 60 days of history, so charts have a shape): 28 users (every staff role
+with store scopes, 14 customers: verified / unverified email, no email, one suspended, saved
+addresses and measurement profiles), 42 products (variants, placeholder images, price history,
+barcodes, custom-fit, draft and archived), 4 stores with receipts, adjustments, transfers in every
+status, stock counts and low-stock items, coupons in every state plus campaigns, ~44 online orders
+(every status, COD / online / wallet-paid, guest, custom-fit with measurement snapshots, pickup)
+and 7 POS sales with staff notes and reviews (some with images, some hidden), shipments through
+Steadfast / Pathao / manual with tracking histories and COD collected / remitted, online payments
+(captured / failed / cancelled / flagged / pending) and refunds, wallet top-ups in every state,
+withdrawals in every state with holds, payout batches (draft, submitted, approved, paid,
+cancelled) and exchange-rate history, a chart of accounts with vendors, purchases, expenses,
+employees, two payroll runs and posted/reversed journals (trial balance, P&L and daily cash show
+real numbers), CMS pages / banners / FAQ / collections / posts / videos / settings, support tickets
+and contact inquiries, an email log, preferences and newsletter subscribers, sample documents with
+extracted text (searchable) and a few assistant conversations with tool calls.
 
-- Safe to re-run: users that already exist are skipped and never modified.
-- Refuses to run unless `DEBUG` is on (`config.settings.dev`), so it cannot create well-known
-  credentials in production.
-- Today only identity data exists. Each future module adds its own seeder next to its code and
-  `seed_dev_data` calls them in dependency order.
+**How it is made.** Each module has a `seeds.py` exposed only through its `contracts.py`
+(import-linter forbids importing it directly); `seed_dev_data` calls them in dependency order.
+Seeders use the modules' real services, so ledgers, audit rows, events and invariants are honoured,
+and `apps/kernel/seeding.py` back-dates what each step creates (events first, so accounting
+journals and notifications carry the right dates; append-only tables keep real time). Nothing
+leaves the machine: the Resend adapter is disabled while seeding (sent / failed log rows come from
+a fake client), payments and couriers use in-process fakes, the assistant uses a scripted model.
+Sample documents are written to `MEDIA_ROOT/documents` and are visible because `DOCUMENT_ENABLED`
+defaults to on in dev (it stays off by default everywhere else).
 
-Start over from scratch: stop the server, `rm db.sqlite3`, then `migrate` and `seed_dev_data` again.
+### Demo logins (dev only)
+
+Password for every demo user: **`Demo-Pass-12345`** (the `DEFAULT_PASSWORD` constant in
+`apps/identity/seeds.py`; or whatever you pass as `--password` on the first run). Log in with the
+mobile number (any format works). Back office (`frontend-admin`) takes staff; storefront
+(`frontend`) takes customers.
+
+| Role | Mobile | Name | Stores |
+|---|---|---|---|
+| admin | `01700000001` | Admin | all |
+| manager | `01700000002` | Manager | all |
+| manager | `01700000011` | Shirin Akter | all |
+| finance | `01700000003`, `01700000013` | Finance, Abdul Karim | all |
+| support | `01700000004`, `01700000014` | Support, Mitali Das | all |
+| warehouse | `01700000005` | Warehouse | Dhaka Flagship, Central Warehouse |
+| warehouse | `01700000015` | Rubel Mia | Central Warehouse, Chattogram |
+| cashier | `01700000006` | Cashier | Dhaka Flagship |
+| cashier | `01700000016` | Sumi Khatun | Chattogram Showroom |
+| cashier | `01700000017` | Nayeem Hasan | Dhanmondi Pop-up |
+| customer | `01711000001` | Customer 1 (many orders, wallet, reviews) | n/a |
+| customer | `01711000002` | Customer 2 (wallet + online orders) | n/a |
+| customer | `01711100001` to `01711100013` | Tahmina Akter, Rafiq Hasan, ... (orders, carts, wishlists, tickets) | n/a |
+| customer | `01711100014` | Jahid Alam (suspended: cannot sign in) | n/a |
+
+Customers `01711100004`, `06`, `10`, `12` and `13` never order: they keep an open cart (and, for
+some, a wishlist). Emails: verified for `01711100001/02/03/05/07/09/11/13`, unverified for
+`...04/08/12` and for Customers 1 and 2, none for `...06/10/14`.
+Everything uses `@example.test` / `@demo.local` addresses and fake phone numbers, never real ones.
 
 ### Other ways to create a user
 
