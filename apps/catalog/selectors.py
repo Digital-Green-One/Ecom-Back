@@ -396,3 +396,19 @@ def sellable_variant_ids() -> list[uuid.UUID]:
         .order_by("created_at", "id")
         .values_list("id", flat=True)
     )
+
+
+def product_variants(product_id) -> list[ProductVariant]:
+    """All variants of a product (active or not), oldest first; 404 if the product is unknown."""
+    return list(get_product(product_id, staff=True).variants.all())
+
+
+def price_histories(variant_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[tuple]]:
+    """Default-list prices per variant, oldest first, as (effective_from, amount); one query."""
+    rows = Price.objects.filter(variant_id__in=list(variant_ids), price_list__is_default=True)
+    result: dict[uuid.UUID, list[tuple]] = {}
+    for variant_id, at, amount in rows.order_by("effective_from", "id").values_list(
+        "variant_id", "effective_from", "amount"
+    ):
+        result.setdefault(variant_id, []).append((at, amount))
+    return result

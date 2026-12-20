@@ -9,7 +9,7 @@ caller's scope is reported as not found (404), never 403, so ids cannot be probe
 import uuid
 
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Max, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
+from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, QuerySet, Subquery, Sum
 
 from apps.kernel.actor import Actor
 from apps.kernel.errors import ApiError
@@ -139,3 +139,59 @@ def customer_search(search: str = "", *, repeat_only: bool = False, limit: int =
     if repeat_only:
         rows = rows.filter(orders__gte=2)
     return [{**r, "registered": r["registered"] > 0} for r in rows[:limit]]
+
+
+# --- sales + cost aggregates (delivered orders only; one grouped query each) --------------------
+
+
+def _delivered_lines(start=None, end=None):
+    queryset = OrderLine.objects.filter(order__status="delivered")
+    if start is not None:
+        queryset = queryset.filter(order__placed_at__date__gte=start)
+    if end is not None:
+        queryset = queryset.filter(order__placed_at__date__lte=end)
+    return queryset
+
+
+def _sales_cost_sums() -> dict:
+    """Totals per group; profit is taken over the lines whose cost is known only."""
+    known = Q(unit_cost__isnull=False)
+    return {
+        "sold_qty": Sum("qty"),
+        "revenue": Sum("line_total"),
+        "known_qty": Sum("qty", filter=known),
+        "known_revenue": Sum("line_total", filter=known),
+        "known_cost": Sum(F("qty") * F("unit_cost"), filter=known),
+    }
+
+
+def sales_by_variant(product_id, start=None, end=None) -> dict[uuid.UUID, dict]:
+    """variant_id -> sold_qty, revenue, known_qty, known_revenue, known_cost (ONE query)."""
+    rows = (
+        _delivered_lines(start, end)
+        .filter(product_id=product_id)
+        .values("variant_id")
+        .annotate(**_sales_cost_sums())
+    )
+    return {r["variant_id"]: r for r in rows}
+
+
+def sales_by_price(product_id, start=None, end=None) -> list[dict]:
+    """(variant_id, unit_price) -> sold_qty (ONE query)."""
+    return list(
+        _delivered_lines(start, end)
+        .filter(product_id=product_id)
+        .values("variant_id", "unit_price")
+        .annotate(sold_qty=Sum("qty"))
+        .order_by("variant_id", "unit_price")
+    )
+
+
+def profit_by_product(start, end) -> list[dict]:
+    """Per product: sold_qty, revenue (all lines); known_* sums cover lines with a known cost."""
+    rows = (
+        _delivered_lines(start, end)
+        .values("product_id", "product_name")
+        .annotate(**_sales_cost_sums())
+    )
+    return list(rows)

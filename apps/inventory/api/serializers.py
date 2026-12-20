@@ -86,9 +86,33 @@ class MovementSerializer(serializers.Serializer):
     reference_id = serializers.UUIDField(allow_null=True)
     actor_id = serializers.UUIDField(allow_null=True)
     reason = serializers.CharField()
+    unit_cost = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        allow_null=True,
+        required=False,
+        help_text="Receipts only; shown to admin/manager/finance, otherwise absent.",
+    )
+    avg_cost_after = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        allow_null=True,
+        required=False,
+        help_text="Running average cost of the variant after this receipt (cost roles only).",
+    )
     created_at = serializers.DateTimeField()
 
     def to_representation(self, m):
+        data = self._base(m)
+        if self.context.get("show_cost"):
+            dec = serializers.DecimalField(max_digits=12, decimal_places=2)
+            data["unit_cost"] = None if m.unit_cost is None else dec.to_representation(m.unit_cost)
+            data["avg_cost_after"] = (
+                None if m.avg_cost_after is None else dec.to_representation(m.avg_cost_after)
+            )
+        return data
+
+    def _base(self, m):
         return {
             "id": m.pk,
             "store": store_ref(m.store),
@@ -115,9 +139,19 @@ class LineSerializer(serializers.Serializer):
     qty = serializers.IntegerField(min_value=1, max_value=1_000_000)
 
 
+class ReceiptLineSerializer(LineSerializer):
+    unit_cost = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=0,
+        required=False,
+        help_text="What one unit cost. Admin/manager only; ignored for other roles.",
+    )
+
+
 class ReceiptInputSerializer(serializers.Serializer):
     store = serializers.UUIDField()
-    lines = LineSerializer(many=True, allow_empty=False, max_length=MAX_LINES)
+    lines = ReceiptLineSerializer(many=True, allow_empty=False, max_length=MAX_LINES)
     reference = serializers.CharField(required=False, allow_blank=True, max_length=255)
 
 

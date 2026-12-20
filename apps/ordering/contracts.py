@@ -231,3 +231,22 @@ def seed_order_id(demo_number: int) -> uuid.UUID | None:
 
     marker = f"[demo-{demo_number:02d}]"
     return Order.objects.filter(note__contains=marker).values_list("pk", flat=True).first()
+
+
+# --- sales with cost (delivered orders; revenue = line_total, profit over lines with known cost)
+# Returned orders leave `delivered`, so a return simply drops out of these numbers.
+
+
+def product_sales(product_id: uuid.UUID, start=None, end=None) -> dict:
+    """`{"by_variant": {variant_id: {sold_qty, revenue, known_qty, known_revenue, known_cost}},
+    "by_price": [{variant_id, unit_price, sold_qty}]}` for delivered orders placed in
+    [start, end]."""
+    return {
+        "by_variant": selectors.sales_by_variant(product_id, start, end),
+        "by_price": selectors.sales_by_price(product_id, start, end),
+    }
+
+
+def profit_by_product(start, end) -> list[dict]:
+    """Per product: product_id, product_name, sold_qty, revenue, known_qty/revenue/cost."""
+    return selectors.profit_by_product(start, end)

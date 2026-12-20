@@ -95,6 +95,7 @@ def place_pos_order(actor: Actor, request: PosRequest, now=None) -> Order:
 
     zero = Money.of("0")
     rows, vat_total = [], zero
+    costs = inventory.cost_for_sale(wanted)  # frozen now: a POS sale is delivered on the spot
     for variant_id, qty in wanted.items():
         snap, price = snaps[variant_id], prices[variant_id]
         discount = discounts.get(variant_id, zero)
@@ -117,6 +118,7 @@ def place_pos_order(actor: Actor, request: PosRequest, now=None) -> Order:
                 line_total=line_total.amount,
                 tax_percent=snap.tax_percent,
                 vat_amount=vat.amount,
+                unit_cost=costs.get(variant_id),
             )
         )
     order = Order(
@@ -172,7 +174,15 @@ def place_pos_order(actor: Actor, request: PosRequest, now=None) -> Order:
         1,
         "order",
         order.pk,
-        {**common, "from_status": "", "to_status": "delivered", "payment_status": "paid"},
+        {
+            **common,
+            "from_status": "",
+            "to_status": "delivered",
+            "payment_status": "paid",
+            "lines": [
+                {"variant_id": r.variant_id, "qty": r.qty, "unit_cost": r.unit_cost} for r in rows
+            ],
+        },
     )
     publish_event(
         "order.pos_paid",

@@ -9,10 +9,11 @@ import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from django.db.models import F
 
-from apps.inventory import importing, reservations, seeds
+from apps.inventory import costing, importing, reservations, seeds
 from apps.inventory.models import Reservation, StockLevel, Store
 
 
@@ -171,11 +172,14 @@ def store_ids_by_code(codes: Iterable[str]) -> dict[str, uuid.UUID]:
 
 def stock_by_variant(
     store_ids: Iterable[uuid.UUID] | None = None,
+    variant_ids: Iterable[uuid.UUID] | None = None,
 ) -> dict[uuid.UUID, tuple[int, int]]:
     """variant_id -> (on_hand, reserved) summed over active stores (or the given ones)."""
     from django.db.models import Sum
 
     rows = StockLevel.objects.filter(store__is_active=True)
+    if variant_ids is not None:
+        rows = rows.filter(variant_id__in=_ids(variant_ids))
     if store_ids is not None:
         rows = rows.filter(store_id__in=_ids(store_ids))
     rows = rows.values("variant_id").annotate(on_hand=Sum("on_hand"), reserved=Sum("reserved"))
@@ -213,3 +217,17 @@ def store_names(store_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
 def seed_inventory_demo(actors: dict[str, uuid.UUID]) -> dict[str, int]:
     """Dev-only extra stores, receipts, adjustments, transfers and counts (idempotent)."""
     return seeds.seed_inventory_demo(actors)
+
+
+# --- cost (see costing.py: the only place that knows how cost is computed) ----------------------
+
+
+def cost_for_sale(variant_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
+    """Unit cost to freeze on a sale per variant; variants with unknown cost are absent."""
+    return costing.cost_for_sale(_ids(variant_ids))
+
+
+def cost_history(variant_ids: Iterable[uuid.UUID], limit: int = 200) -> list[dict]:
+    """Costed receipts, newest first: `created_at, variant_id, qty, unit_cost, avg_cost_after,
+    reason, actor_id`."""
+    return costing.cost_history(_ids(variant_ids), limit)

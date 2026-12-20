@@ -73,9 +73,14 @@ class InventoryView(GenericAPIView):
     def actor(self):
         return self.request.actor
 
+    @property
+    def show_cost(self) -> bool:
+        return self.actor.has_role(*selectors.COST_ROLES)
+
     def page(self, queryset, serializer_class):
         rows = self.paginate_queryset(queryset)
-        return self.get_paginated_response(serializer_class(rows, many=True).data)
+        data = serializer_class(rows, many=True, context={"show_cost": self.show_cost}).data
+        return self.get_paginated_response(data)
 
 
 class StockWriteView(IdempotentMixin, InventoryView):
@@ -245,6 +250,20 @@ class ReceiptView(StockWriteView):
     def post(self, request):
         return super().post(request)
 
+    @staticmethod
+    def line_costs(data) -> dict:
+        """variant -> unit cost; a variant on several lines gets the qty-weighted cost, or none
+        if any of its lines has no cost."""
+        qty, total, missing = {}, {}, set()
+        for line in data["lines"]:
+            v = line["variant"]
+            qty[v] = qty.get(v, 0) + line["qty"]
+            if line.get("unit_cost") is None:
+                missing.add(v)
+            else:
+                total[v] = total.get(v, 0) + line["unit_cost"] * line["qty"]
+        return {v: total[v] / qty[v] for v in total if v not in missing}
+
     def handle_idempotent(self, request):
         data = self.body(serializers.ReceiptInputSerializer)
         store = selectors.writable_store(self.actor, data["store"])
@@ -253,10 +272,13 @@ class ReceiptView(StockWriteView):
             lines_of(data),
             reference=data.get("reference", ""),
             actor_id=self.actor.user_id,
+            unit_costs=self.line_costs(data) if self.show_cost else None,
         )
         for m in movements:
             m.store = store
-        body = serializers.ReceiptSerializer({"movements": movements}).data
+        body = serializers.ReceiptSerializer(
+            {"movements": movements}, context={"show_cost": self.show_cost}
+        ).data
         return Response(body, status=status.HTTP_201_CREATED)
 
 

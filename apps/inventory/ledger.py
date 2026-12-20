@@ -126,6 +126,8 @@ def apply_locked(
     reason: str = "",
     actor_id=None,
     reserved_delta: int = 0,
+    unit_cost=None,
+    avg_cost_after=None,
 ) -> StockMovement:
     """`apply_movement` for a level already locked by the caller (inside its transaction)."""
     if not isinstance(qty, int) or isinstance(qty, bool) or qty == 0:
@@ -140,6 +142,8 @@ def apply_locked(
         reference_id=reference_id,
         actor_id=actor_id,
         reason=reason,
+        unit_cost=unit_cost,
+        avg_cost_after=avg_cost_after,
     )
 
 

@@ -249,3 +249,15 @@ def product_ids_by_name(names: Iterable[str] | None = None) -> dict[str, uuid.UU
     if names is not None:
         rows = rows.filter(name__in=list(names))
     return dict(rows.values_list("name", "id"))
+
+
+def product_variants(product_id: uuid.UUID) -> list[VariantSnapshot]:
+    """Every variant of the product (404 PRODUCT_NOT_FOUND if unknown), oldest first."""
+    return [_snapshot(v) for v in selectors.product_variants(product_id)]
+
+
+def price_histories(
+    variant_ids: Iterable[uuid.UUID],
+) -> dict[uuid.UUID, list[tuple[datetime, Decimal]]]:
+    """Default-list price changes per variant, oldest first: (effective_from, amount)."""
+    return selectors.price_histories(variant_ids)

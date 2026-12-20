@@ -28,6 +28,7 @@ READ_ROLES = GLOBAL_READ_ROLES + SCOPED_READ_ROLES
 GLOBAL_WRITE_ROLES = ("manager", "admin")
 SCOPED_WRITE_ROLES = ("warehouse",)
 WRITE_ROLES = GLOBAL_WRITE_ROLES + SCOPED_WRITE_ROLES
+COST_ROLES = ("admin", "manager", "finance")  # may send and see unit costs
 
 
 class StoreNotFound(ApiError):

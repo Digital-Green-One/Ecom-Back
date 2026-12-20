@@ -18,7 +18,7 @@ from apps.kernel.errors import ApiError
 from apps.kernel.models import StaleVersion
 from apps.kernel.money import Money
 from apps.kernel.outbox import publish_event
-from apps.ordering.models import Order, OrderStatusEvent
+from apps.ordering.models import Order, OrderLine, OrderStatusEvent
 from apps.promotions import contracts as promotions
 from apps.wallet import contracts as wallet
 
@@ -74,6 +74,24 @@ def _stock_effects(order: Order, current: str, target: str) -> None:
             for store_id, lines in by_store.items():
                 inventory.restock_return(order.pk, lines, store_id)
         promotions.release(order.pk)
+
+
+def _freeze_costs(order: Order) -> list[dict]:
+    """On delivery: copy the variant's current cost onto each line still without one (an unknown
+    cost stays null). Returns the lines as the delivered event carries them."""
+    lines = list(order.lines.all())
+    costs = inventory.cost_for_sale({line.variant_id for line in lines})
+    changed = []
+    for line in lines:
+        if line.unit_cost is None and line.variant_id in costs:
+            line.unit_cost = costs[line.variant_id]
+            changed.append(line)
+    if changed:
+        OrderLine.objects.bulk_update(changed, ["unit_cost"])
+    return [
+        {"variant_id": line.variant_id, "qty": line.qty, "unit_cost": line.unit_cost}
+        for line in lines
+    ]
 
 
 def _wallet_effects(order: Order, current: str, target: str) -> None:
@@ -135,8 +153,10 @@ def transition(
         _stock_effects(order, current, target)
         _wallet_effects(order, current, target)
         order.status = target
+        lines_cost = None
         if target == "delivered":
             order.payment_status = Order.PaymentStatus.PAID  # cash collected by the courier
+            lines_cost = _freeze_costs(order)
         if target in ("cancelled", "returned") and reason:
             order.cancel_reason = reason[:255]
         order.save_with_version(order.version)
@@ -168,6 +188,7 @@ def transition(
                 "grand_total": order.grand_total,
                 "vat_total": order.vat_total,
                 "payment_status": order.payment_status,
+                **({"lines": lines_cost} if lines_cost is not None else {}),
             },
         )
     return order

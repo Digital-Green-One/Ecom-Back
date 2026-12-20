@@ -53,6 +53,10 @@ class StockMovement(models.Model):
     reference_id = models.UUIDField(null=True, blank=True)
     actor_id = models.UUIDField(null=True, blank=True)
     reason = models.CharField(max_length=255, blank=True, default="")
+    # Cost of a receipt (what one unit cost this time) and the variant's running average right
+    # after it. Null = no cost given. Never edited: a correction is a new stock-in.
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    avg_cost_after = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -65,6 +69,18 @@ class StockMovement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.type} {self.qty:+d} {self.variant_id}@{self.store_id}"
+
+
+class VariantCost(BaseModel):
+    """ONE running weighted-average cost per variant (all stores together). Changed only by
+    `costing.apply_receipt`; the history lives on the movements (`unit_cost`, `avg_cost_after`)."""
+
+    variant_id = models.UUIDField(unique=True)
+    avg_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    qty_basis = models.IntegerField(default=0)  # units the average covered after the last receipt
+
+    def __str__(self) -> str:
+        return f"{self.variant_id}: {self.avg_cost}"
 
 
 class StockLevel(VersionedModel):
