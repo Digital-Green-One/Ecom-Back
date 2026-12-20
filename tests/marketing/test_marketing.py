@@ -9,7 +9,7 @@ from django.db import transaction
 from apps.kernel.outbox import publish_event, relay_pending
 from apps.marketing import handlers
 from apps.marketing.models import SentEvent
-from apps.marketing.providers import meta
+from apps.marketing.providers import meta, tiktok
 from apps.ordering import contracts as ordering
 from tests.catalog.conftest import client_for
 
@@ -190,10 +190,48 @@ def test_failure_is_swallowed_and_retried_later(monkeypatch, settings):
     assert len(calls) == 1 and SentEvent.objects.count() == 1
 
 
-def test_google_and_tiktok_are_browser_only(monkeypatch, sent):
+def test_google_is_browser_only_and_tiktok_needs_token(monkeypatch, sent):
     admin = client_for("admin")
     enable(admin, "google", "G-ABCD1234")
     enable(admin, "tiktok", "ABCDEFGH12")
     oid, _ = fake_order(monkeypatch)
     emit("order.placed", oid)
     assert sent == []
+
+
+def test_tiktok_payload_hashed_and_sent(monkeypatch, settings):
+    settings.TIKTOK_EVENTS_ACCESS_TOKEN = "ttok"
+    settings.TIKTOK_EVENTS_TEST_CODE = "TTEST1"
+    calls = []
+    monkeypatch.setattr(
+        tiktok, "post_json", lambda url, payload, token: calls.append((url, payload, token))
+    )
+    enable(client_for("admin"), "tiktok", "ABCDEFGH12")
+    oid, line = fake_order(monkeypatch)
+    emit("order.placed", oid)
+    emit("order.placed", oid)  # once per order
+    assert len(calls) == 1
+    url, payload, token = calls[0]
+    assert url == tiktok.EVENTS_URL and token == "ttok"
+    assert payload["event_source_id"] == "ABCDEFGH12" and payload["test_event_code"] == "TTEST1"
+    ev = payload["data"][0]
+    assert ev["event"] == "CompletePayment" and ev["event_id"] == f"order-{oid}"
+    assert ev["user"] == {"email": sha("jane@example.com"), "phone": sha("+8801711123456")}
+    assert ev["properties"]["value"] == 1100.0 and ev["properties"]["currency"] == "BDT"
+    assert "jane" not in str(payload) and "01711" not in str(payload)
+
+
+def test_tiktok_api_error_code_raises(monkeypatch):
+    class Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"code": 40001, "message": "bad"}'
+
+    monkeypatch.setattr(tiktok.urllib.request, "urlopen", lambda *a, **k: Resp())
+    with pytest.raises(RuntimeError):
+        tiktok.post_json(tiktok.EVENTS_URL, {}, "t")

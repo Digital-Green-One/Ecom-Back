@@ -129,6 +129,8 @@ PAYOUT_GATEWAY_API_KEY = env("PAYOUT_GATEWAY_API_KEY", default="")
 # server-side (the browser pixel still works). Never exposed by any API.
 META_CAPI_ACCESS_TOKEN = env("META_CAPI_ACCESS_TOKEN", default="")
 META_CAPI_TEST_EVENT_CODE = env("META_CAPI_TEST_EVENT_CODE", default="")
+TIKTOK_EVENTS_ACCESS_TOKEN = env("TIKTOK_EVENTS_ACCESS_TOKEN", default="")
+TIKTOK_EVENTS_TEST_CODE = env("TIKTOK_EVENTS_TEST_CODE", default="")
 
 # Email notifications (Resend only; no SMS). Blank API key = disabled: emails are logged, not sent.
 RESEND_API_KEY = env("RESEND_API_KEY", default="")
