@@ -10937,7 +10937,7 @@
             "type": "integer"
           },
           "unit_cost": {
-            "description": "What one unit cost. Admin/manager only; ignored for other roles.",
+            "description": "What one unit cost. Admin, manager and finance only; ignored for other roles.",
             "format": "decimal",
             "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
             "type": "string"

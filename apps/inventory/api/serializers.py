@@ -145,7 +145,7 @@ class ReceiptLineSerializer(LineSerializer):
         decimal_places=2,
         min_value=0,
         required=False,
-        help_text="What one unit cost. Admin/manager only; ignored for other roles.",
+        help_text="What one unit cost. Admin, manager and finance only; ignored for other roles.",
     )
 
 
