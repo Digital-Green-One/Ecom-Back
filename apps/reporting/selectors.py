@@ -81,6 +81,45 @@ def _orders_by_status(start, end, **_):
     return ["status", "orders"], [{"status": s, "orders": n} for s, n in sorted(counts.items())]
 
 
+def _profit_by_product(start, end, limit, **_):
+    """Revenue of delivered lines; cost, profit and margin over the lines with a known cost."""
+    rows = []
+    for r in ordering.profit_by_product(start, end):
+        known = bool(r["known_qty"])
+        revenue = r["known_revenue"] or Decimal(0)
+        cost = r["known_cost"] or Decimal(0)
+        profit = revenue - cost
+        rows.append(
+            (
+                profit if known else None,
+                {
+                    "product_id": str(r["product_id"]),
+                    "product": r["product_name"],
+                    "qty": r["sold_qty"],
+                    "revenue": _m(r["revenue"]),
+                    "cost": _m(cost) if known else "",
+                    "profit": _m(profit) if known else "",
+                    "margin_pct": _m(profit * 100 / revenue) if known and revenue else "",
+                    "cost_unknown_qty": r["sold_qty"] - (r["known_qty"] or 0),
+                },
+            )
+        )
+    # most profitable first; products with no known cost last
+    rows.sort(key=lambda t: (t[0] is None, -(t[0] or 0), t[1]["product"]))
+    rows = [row for _, row in rows]
+    cols = [
+        "product_id",
+        "product",
+        "qty",
+        "revenue",
+        "cost",
+        "profit",
+        "margin_pct",
+        "cost_unknown_qty",
+    ]
+    return cols, rows[:limit]
+
+
 def _stock_rows():
     levels = inventory.stock_by_variant()
     prices = catalog.get_current_prices(levels.keys())
@@ -247,9 +286,10 @@ REPORTS = {
     "returns-summary": _returns_summary,
     "top-customers": _top_customers,
     "purchases-by-supplier": _purchases_by_supplier,
+    "profit-by-product": _profit_by_product,
 }
-# Gross margin by product is deliberately absent: the catalog stores no unit cost, and purchases
-# carry a vendor total but no product lines, so any "margin" would be invented.
+# Profit counts only delivered lines whose cost was frozen at delivery; the rest show up as
+# `cost_unknown_qty` instead of being guessed.
 
 ALL_REPORT_ROLES = frozenset({"admin", "manager", "finance"})
 _RESTRICTED = {
@@ -271,6 +311,7 @@ TITLES = {
     "cod-outstanding": "COD outstanding",
     "cod-aging": "COD aging",
     "purchases-by-supplier": "Purchases by supplier",
+    "profit-by-product": "Profit by product",
 }
 
 
@@ -284,8 +325,9 @@ _DATED = {
     "top-customers",
     "payments-summary",
     "purchases-by-supplier",
+    "profit-by-product",
 }
-_LIMITED = {"sales-by-product", "top-customers"}
+_LIMITED = {"sales-by-product", "top-customers", "profit-by-product"}
 
 
 def catalogue(roles) -> list[dict]:

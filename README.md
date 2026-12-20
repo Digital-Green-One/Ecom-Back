@@ -131,6 +131,33 @@ Everything in `/api/v1/accounting/*` is finance/admin only; masters use `If-Matc
 writes are audited. Migrations create the fiscal years, the VAT accounts and tax codes, the
 retained-earnings account and the default rules, so a fresh or existing database keeps posting.
 
+## Cost tracking (light)
+
+What it does: every stock-in may carry a `unit_cost`; each variant keeps ONE running weighted-average
+cost; a sale freezes that average when the order is delivered; a report shows profit.
+
+- **Stock-in:** `POST /api/v1/stock/receipts` lines accept optional `unit_cost` (>= 0). Only
+  admin/manager/finance may send or see costs (warehouse keepers: ignored/hidden). The movement
+  stores `unit_cost` and `avg_cost_after`. New average = `(units_on_hand*avg + qty*unit_cost) /
+  (units_on_hand + qty)` (units on hand over all stores; stock that came in without a cost has no
+  weight). Movements are append-only: to correct a cost, book a new stock-in.
+- **Sales:** `OrderLine.unit_cost` is set when the order becomes `delivered` (and at once for POS
+  sales) and never changes after; null = "cost unknown" (all older data). The `order.delivered`
+  event payload carries `lines: [{variant_id, qty, unit_cost}]`.
+- **Product page data:** `GET /api/v1/products/{id}/performance?start=&end=` (admin/manager/finance):
+  per variant sold qty, revenue, avg selling price, current avg cost, profit (only over lines with a
+  known cost), `cost_unknown_qty`, `stock_left`, `price_history`, `sales_by_price`; product totals;
+  `cost_history` (costed stock-ins). "Sold" = delivered orders placed in the range; a returned order
+  is no longer delivered, so returns drop out. Two grouped queries however many variants.
+- **Report:** `profit-by-product` (`/reporting/reports/profit-by-product[/export]`): revenue, cost,
+  profit, margin %.
+- **Not built, on purpose:** FIFO batches, landed costs, accounting postings, stock valuation.
+- **Extension points:** costing method = `apps/inventory/costing.py` only (`apply_receipt`,
+  `cost_for_sale`; exposed via `inventory.contracts`). Cost is frozen in one place,
+  `ordering/lifecycle._freeze_costs` (and `pos.py`), and published in `order.delivered`, so
+  accounting can later post COGS from that event. More performance columns: add to
+  `ordering/selectors.sales_by_variant` and `reporting/performance.py`.
+
 ## Try the API with curl
 
 ```sh

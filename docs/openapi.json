@@ -1633,6 +1633,50 @@
         ],
         "type": "object"
       },
+      "CostHistory": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "avg_cost_after": {
+            "nullable": true,
+            "type": "string"
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer"
+          },
+          "unit_cost": {
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_id",
+          "avg_cost_after",
+          "date",
+          "label",
+          "note",
+          "qty",
+          "unit_cost",
+          "variant_id"
+        ],
+        "type": "object"
+      },
       "Count": {
         "properties": {
           "created_at": {
@@ -5018,6 +5062,13 @@
             "nullable": true,
             "type": "string"
           },
+          "avg_cost_after": {
+            "description": "Running average cost of the variant after this receipt (cost roles only).",
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -5045,6 +5096,13 @@
           },
           "type": {
             "$ref": "#/components/schemas/MovementTypeEnum"
+          },
+          "unit_cost": {
+            "description": "Receipts only; shown to admin/manager/finance, otherwise absent.",
+            "format": "decimal",
+            "nullable": true,
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
           },
           "variant_id": {
             "format": "uuid",
@@ -9437,6 +9495,33 @@
         ],
         "type": "object"
       },
+      "PerformanceTotals": {
+        "properties": {
+          "cost_unknown_qty": {
+            "type": "integer"
+          },
+          "profit": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "string"
+          },
+          "sold_qty": {
+            "type": "integer"
+          },
+          "stock_left": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost_unknown_qty",
+          "profit",
+          "revenue",
+          "sold_qty",
+          "stock_left"
+        ],
+        "type": "object"
+      },
       "Period": {
         "properties": {
           "end_date": {
@@ -9967,6 +10052,22 @@
         ],
         "type": "object"
       },
+      "PricePoint": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "effective_from": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "effective_from"
+        ],
+        "type": "object"
+      },
       "PriorityEnum": {
         "description": "* `low` - low\n* `normal` - normal\n* `high` - high",
         "enum": [
@@ -10310,6 +10411,52 @@
           "product_code",
           "slug",
           "status"
+        ],
+        "type": "object"
+      },
+      "ProductPerformance": {
+        "properties": {
+          "cost_history": {
+            "items": {
+              "$ref": "#/components/schemas/CostHistory"
+            },
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PerformanceTotals"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantPerformance"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cost_history",
+          "end",
+          "product_id",
+          "product_name",
+          "start",
+          "totals",
+          "variants"
         ],
         "type": "object"
       },
@@ -10763,7 +10910,7 @@
         "properties": {
           "lines": {
             "items": {
-              "$ref": "#/components/schemas/LineRequest"
+              "$ref": "#/components/schemas/ReceiptLineRequest"
             },
             "type": "array"
           },
@@ -10779,6 +10926,30 @@
         "required": [
           "lines",
           "store"
+        ],
+        "type": "object"
+      },
+      "ReceiptLineRequest": {
+        "properties": {
+          "qty": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unit_cost": {
+            "description": "What one unit cost. Admin/manager only; ignored for other roles.",
+            "format": "decimal",
+            "pattern": "^-?\\d{0,10}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          },
+          "variant": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qty",
+          "variant"
         ],
         "type": "object"
       },
@@ -11428,6 +11599,21 @@
           "employee_id",
           "gross",
           "net"
+        ],
+        "type": "object"
+      },
+      "SalesAtPrice": {
+        "properties": {
+          "qty": {
+            "type": "integer"
+          },
+          "unit_price": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qty",
+          "unit_price"
         ],
         "type": "object"
       },
@@ -13112,6 +13298,80 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "VariantPerformance": {
+        "properties": {
+          "avg_cost": {
+            "description": "Current running average cost.",
+            "nullable": true,
+            "type": "string"
+          },
+          "avg_selling_price": {
+            "nullable": true,
+            "type": "string"
+          },
+          "cost_unknown_qty": {
+            "type": "integer"
+          },
+          "label": {
+            "description": "color / size / sku",
+            "type": "string"
+          },
+          "price_history": {
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            },
+            "type": "array"
+          },
+          "profit": {
+            "description": "Over lines with a known cost only.",
+            "nullable": true,
+            "type": "string"
+          },
+          "revenue": {
+            "type": "string"
+          },
+          "sales_by_price": {
+            "items": {
+              "$ref": "#/components/schemas/SalesAtPrice"
+            },
+            "type": "array"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "sold_avg_cost": {
+            "description": "Avg frozen cost of sales.",
+            "nullable": true,
+            "type": "string"
+          },
+          "sold_qty": {
+            "type": "integer"
+          },
+          "stock_left": {
+            "type": "integer"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "avg_cost",
+          "avg_selling_price",
+          "cost_unknown_qty",
+          "label",
+          "price_history",
+          "profit",
+          "revenue",
+          "sales_by_price",
+          "sku",
+          "sold_avg_cost",
+          "sold_qty",
+          "stock_left",
+          "variant_id"
+        ],
         "type": "object"
       },
       "VatReturn": {
@@ -33847,6 +34107,101 @@
         ]
       }
     },
+    "/api/v1/products/{id}/performance": {
+      "get": {
+        "operationId": "product_performance",
+        "parameters": [
+          {
+            "description": "Orders placed up to this date.",
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Orders placed from this date.",
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPerformance"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "INVALID_FILTER"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PRODUCT_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Sales, cost, profit, stock, price and cost history of one product's variants",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/products/{id}/publish": {
       "post": {
         "operationId": "products_publish",
@@ -35283,6 +35638,7 @@
                 "low-stock",
                 "orders-by-status",
                 "payments-summary",
+                "profit-by-product",
                 "purchases-by-supplier",
                 "returns-summary",
                 "sales-by-category",
@@ -35427,6 +35783,7 @@
                 "low-stock",
                 "orders-by-status",
                 "payments-summary",
+                "profit-by-product",
                 "purchases-by-supplier",
                 "returns-summary",
                 "sales-by-category",

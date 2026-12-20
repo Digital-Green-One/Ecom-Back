@@ -25,7 +25,7 @@ def test_every_report_runs_and_exports_both_formats():
         assert finance.get(f"{API}/reports/{name}").status_code == 200, name
         assert finance.get(f"{API}/reports/{name}/export?format=xlsx").status_code == 200, name
     assert set(NEW) <= set(selectors.REPORTS)
-    assert "gross-margin-by-product" not in selectors.REPORTS  # no cost data exists
+    assert "profit-by-product" in selectors.REPORTS
 
 
 def test_restricted_reports_are_finance_and_admin_only():

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from apps.kernel.api.permissions import RolePermission
 from apps.kernel.api.query import parse_query
 from apps.kernel.errors import ApiError
-from apps.reporting import selectors, xlsx
+from apps.reporting import performance, selectors, xlsx
 from apps.reporting.api import serializers as sz
 
 PROBLEM = {"$ref": "#/components/schemas/Problem"}
@@ -116,3 +116,22 @@ class ReportExportView(Base):
             response["Content-Disposition"] = f'attachment; filename="{stem}.csv"'
         response["Cache-Control"] = "private, no-store"
         return response
+
+
+class ProductPerformanceView(Base):
+    serializer_class = sz.ProductPerformanceSerializer
+
+    @extend_schema(
+        operation_id="product_performance",
+        summary="Sales, cost, profit, stock, price and cost history of one product's variants",
+        parameters=[sz.PerformanceQuerySerializer],
+        responses={
+            200: sz.ProductPerformanceSerializer,
+            **{c: ERR[c] for c in (400, 401, 403)},
+            404: OpenApiResponse(response=PROBLEM, description="PRODUCT_NOT_FOUND"),
+        },
+    )
+    def get(self, request, pk):
+        q = parse_query(request, sz.PerformanceQuerySerializer)
+        data = performance.product_performance(pk, q.get("start"), q.get("end"))
+        return Response(sz.ProductPerformanceSerializer(data).data)

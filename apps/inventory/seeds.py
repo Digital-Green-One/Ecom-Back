@@ -68,6 +68,18 @@ def _sorted_variants() -> list:
     return [v for v, _ in sorted(snaps.items(), key=key)]
 
 
+def _costs(variants, factor: str) -> dict:
+    """Demo unit cost per variant: `factor` x its current price (so costs differ per receipt)."""
+    from decimal import Decimal
+
+    prices = catalog.get_current_prices(variants)
+    return {
+        v: (prices[v].amount * Decimal(factor)).quantize(Decimal("0.01"))
+        for v in variants
+        if v in prices
+    }
+
+
 def _stamp_transfer(transfer, created, dispatched=None, completed=None) -> None:
     fields = {"created_at": created}
     if dispatched is not None:
@@ -101,7 +113,13 @@ def seed_inventory_demo(actors: dict[str, uuid.UUID]) -> dict[str, int]:
         reason = f"demo-seed: opening stock {code}"
         picks = [(v, qty) for i, v in enumerate(variants) if i % step == 0]
         if _once(reason) and picks:
-            receiving.receive_stock(stores[code].pk, picks, reference=reason, actor_id=keeper)
+            receiving.receive_stock(
+                stores[code].pk,
+                picks,
+                reference=reason,
+                actor_id=keeper,
+                unit_costs=_costs([v for v, _ in picks], "0.42"),
+            )
             made["receipts"] += 1
 
     # supplier receipts into the warehouse: a restock of the first 10 variants and a big PO
@@ -109,7 +127,13 @@ def seed_inventory_demo(actors: dict[str, uuid.UUID]) -> dict[str, int]:
         reason = f"demo-seed: supplier receipt PO-{1000 + n}"
         lines = [(v, qty) for v in variants[offset : offset + 10]]
         if _once(reason) and lines:
-            receiving.receive_stock(stores["CTR-WH"].pk, lines, reference=reason, actor_id=keeper)
+            receiving.receive_stock(
+                stores["CTR-WH"].pk,
+                lines,
+                reference=reason,
+                actor_id=keeper,
+                unit_costs=_costs([v for v, _ in lines], ("0.45", "0.50", "0.55")[n - 1]),
+            )
             made["receipts"] += 1
 
     # manual adjustments with reasons (damage, found, gift)
