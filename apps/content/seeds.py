@@ -257,7 +257,7 @@ def seed_content(actors: dict[str, uuid.UUID], product_ids: dict[str, uuid.UUID]
                     "image_url": PHOTO.format(
                         key=title.split()[0].lower() + str(sort), w=1600, h=600
                     ),
-                    "link_url": f"{STORE}{link}",
+                    "link_url": link,
                     "placement": placement,
                     "sort_order": sort,
                     "published": published,
@@ -266,6 +266,9 @@ def seed_content(actors: dict[str, uuid.UUID], product_ids: dict[str, uuid.UUID]
                 },
             )
             made["banners"] += 1
+        else:
+            # Older seeds stored an absolute localhost URL, which jumps to another port.
+            Banner.objects.filter(title=title, link_url__startswith=STORE).update(link_url=link)
 
     for order, (category, question, answer) in enumerate(FAQS):
         if not FaqItem.objects.filter(question=question).exists():
