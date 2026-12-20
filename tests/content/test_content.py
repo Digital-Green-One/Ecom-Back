@@ -60,3 +60,35 @@ def test_delete_content_needs_role_and_is_audited():
     assert mgr.delete(url).status_code == 204
     assert mgr.delete(url).status_code == 404
     assert AuditLog.objects.filter(action="content.pages.deleted").exists()
+
+
+def test_seo_fields_round_trip_and_max_length_for_page_post_collection():
+    mgr, anon = client_for("manager"), client_for(None)
+    for kind, extra in (
+        ("pages", {}),
+        ("posts", {"published_at": "2020-01-01T00:00:00Z"}),
+        ("collections", {}),
+    ):
+        base = {"slug": "s1", "title": "T", "published": True, **extra}
+        r = mgr.post(f"{API}/admin/{kind}", {**base, "seo_title": "St", "seo_description": "Sd"},
+                     format="json")  # fmt: skip
+        assert r.status_code == 201, r.content
+        row = r.json()
+        assert (row["seo_title"], row["seo_description"]) == ("St", "Sd")
+        url = f"{API}/admin/{kind}/{row['id']}"
+        up = mgr.patch(url, {"seo_title": "New"}, format="json", HTTP_IF_MATCH='"1"')
+        assert up.status_code == 200 and up.json()["seo_title"] == "New"
+        assert up.json()["seo_description"] == "Sd"
+        listed = mgr.get(f"{API}/admin/{kind}").json()
+        listed = listed["results"] if isinstance(listed, dict) else listed
+        assert listed[0]["seo_title"] == "New"
+        assert anon.get(f"{API}/{kind}/s1").json()["seo_description"] == "Sd"
+        for field, n in (("seo_title", 71), ("seo_description", 161)):
+            bad = mgr.patch(url, {field: "x" * n}, format="json", HTTP_IF_MATCH='"2"')
+            assert bad.status_code == 400, (kind, field)
+        assert (
+            mgr.post(f"{API}/admin/{kind}", {**base, "slug": "s2"}, format="json").json()[
+                "seo_title"
+            ]
+            == ""
+        )

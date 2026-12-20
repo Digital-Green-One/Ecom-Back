@@ -579,6 +579,11 @@ def seed_catalog_demo() -> dict[str, int]:
         Category.objects.filter(pk=c.pk).update(
             image_url=f"https://picsum.photos/seed/{key}/400/400"
         )
+    for c in Category.objects.filter(seo_title="") | Category.objects.filter(seo_description=""):
+        Category.objects.filter(pk=c.pk).update(
+            seo_title=c.seo_title or f"Shop {c.name}"[:70],
+            seo_description=c.seo_description or f"Browse our {c.name} collection."[:160],
+        )
     styles = {n: _named(Style, n, "style", made, "styles") for n in STYLES}
     fabrics = {n: _named(FabricType, n, "fabric_type", made, "fabrics") for n in FABRICS}
 

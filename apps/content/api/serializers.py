@@ -7,6 +7,10 @@ class PageSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200)
     body = serializers.CharField(allow_blank=True, required=False, default="")
     published = serializers.BooleanField(required=False, default=False)
+    seo_title = serializers.CharField(max_length=70, required=False, allow_blank=True, default="")
+    seo_description = serializers.CharField(
+        max_length=160, required=False, allow_blank=True, default=""
+    )
     version = serializers.IntegerField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 
@@ -50,6 +54,10 @@ class PostSerializer(serializers.Serializer):
     )
     published = serializers.BooleanField(required=False, default=False)
     published_at = serializers.DateTimeField(allow_null=True, required=False, default=None)
+    seo_title = serializers.CharField(max_length=70, required=False, allow_blank=True, default="")
+    seo_description = serializers.CharField(
+        max_length=160, required=False, allow_blank=True, default=""
+    )
     version = serializers.IntegerField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 
@@ -115,6 +123,10 @@ class CollectionSerializer(serializers.Serializer):
     sort_order = serializers.IntegerField(min_value=0, required=False, default=0)
     published = serializers.BooleanField(required=False, default=False)
     items = CollectionItemSerializer(many=True, required=False, default=list, max_length=60)
+    seo_title = serializers.CharField(max_length=70, required=False, allow_blank=True, default="")
+    seo_description = serializers.CharField(
+        max_length=160, required=False, allow_blank=True, default=""
+    )
     version = serializers.IntegerField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 

@@ -30,6 +30,8 @@ class Category(VersionedModel):
     image_url = models.URLField(max_length=500, blank=True)
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    seo_title = models.CharField(max_length=70, blank=True)
+    seo_description = models.CharField(max_length=160, blank=True)
 
     def __str__(self) -> str:
         return self.name

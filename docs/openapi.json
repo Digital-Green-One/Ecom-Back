@@ -1361,6 +1361,14 @@
             "nullable": true,
             "type": "string"
           },
+          "seo_description": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "maxLength": 70,
+            "type": "string"
+          },
           "slug": {
             "readOnly": true,
             "type": "string"
@@ -1418,6 +1426,14 @@
             "format": "uuid",
             "nullable": true,
             "type": "string"
+          },
+          "seo_description": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "maxLength": 70,
+            "type": "string"
           }
         },
         "required": [
@@ -1472,6 +1488,16 @@
           "published": {
             "default": false,
             "type": "boolean"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
           },
           "slug": {
             "maxLength": 80,
@@ -1609,6 +1635,16 @@
           "published": {
             "default": false,
             "type": "boolean"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
           },
           "slug": {
             "maxLength": 80,
@@ -5876,6 +5912,16 @@
             "default": false,
             "type": "boolean"
           },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
+          },
           "slug": {
             "maxLength": 80,
             "pattern": "^[-a-zA-Z0-9_]+$",
@@ -5913,6 +5959,16 @@
           "published": {
             "default": false,
             "type": "boolean"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
           },
           "slug": {
             "maxLength": 80,
@@ -7391,6 +7447,14 @@
             "format": "uuid",
             "nullable": true,
             "type": "string"
+          },
+          "seo_description": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "maxLength": 70,
+            "type": "string"
           }
         },
         "type": "object"
@@ -7430,6 +7494,16 @@
           "published": {
             "default": false,
             "type": "boolean"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
           },
           "slug": {
             "maxLength": 80,
@@ -7726,6 +7800,16 @@
             "default": false,
             "type": "boolean"
           },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
+          },
           "slug": {
             "maxLength": 80,
             "minLength": 1,
@@ -7817,6 +7901,16 @@
           "published_at": {
             "format": "date-time",
             "nullable": true,
+            "type": "string"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
             "type": "string"
           },
           "slug": {
@@ -9755,6 +9849,16 @@
             "nullable": true,
             "type": "string"
           },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
+            "type": "string"
+          },
           "slug": {
             "maxLength": 120,
             "pattern": "^[-a-zA-Z0-9_]+$",
@@ -9833,6 +9937,16 @@
           "published_at": {
             "format": "date-time",
             "nullable": true,
+            "type": "string"
+          },
+          "seo_description": {
+            "default": "",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "seo_title": {
+            "default": "",
+            "maxLength": 70,
             "type": "string"
           },
           "slug": {

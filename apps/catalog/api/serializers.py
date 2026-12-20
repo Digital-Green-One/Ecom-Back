@@ -104,6 +104,8 @@ class CategorySerializer(VersionedSerializer):
     image_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
     display_order = serializers.IntegerField(required=False, min_value=0, max_value=2**31 - 1)
     is_active = serializers.BooleanField(required=False)
+    seo_title = serializers.CharField(max_length=70, required=False, allow_blank=True)
+    seo_description = serializers.CharField(max_length=160, required=False, allow_blank=True)
 
     def validate_parent(self, value):
         if value is not None:

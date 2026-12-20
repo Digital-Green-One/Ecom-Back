@@ -12,6 +12,8 @@ class Page(VersionedModel):
     title = models.CharField(max_length=200)
     body = models.TextField(blank=True, default="")
     published = models.BooleanField(default=False)
+    seo_title = models.CharField(max_length=70, blank=True, default="")
+    seo_description = models.CharField(max_length=160, blank=True, default="")
 
     class Meta:
         ordering = ["slug"]
@@ -65,6 +67,8 @@ class Collection(VersionedModel):
     image_url = models.URLField(max_length=500, blank=True, default="")
     sort_order = models.PositiveIntegerField(default=0)
     published = models.BooleanField(default=False)
+    seo_title = models.CharField(max_length=70, blank=True, default="")
+    seo_description = models.CharField(max_length=160, blank=True, default="")
 
     class Meta:
         ordering = ["sort_order", "slug"]
@@ -98,6 +102,8 @@ class Post(VersionedModel):
     author_name = models.CharField(max_length=120, blank=True, default="")
     published = models.BooleanField(default=False)
     published_at = models.DateTimeField(null=True, blank=True)
+    seo_title = models.CharField(max_length=70, blank=True, default="")
+    seo_description = models.CharField(max_length=160, blank=True, default="")
 
     class Meta:
         ordering = ["-published_at", "-created_at"]

@@ -250,3 +250,16 @@ def test_brands_can_be_narrowed_to_a_category(anon, refs):
     assert names(pants) == {"Idle"}
     unfiltered = anon.get("/api/v1/brands").json()["results"]
     assert {b["name"] for b in unfiltered} == {"Acme", "Zed", "Idle"}
+
+
+def test_category_seo_fields_round_trip_and_max_length(manager):
+    made = _create(manager, "categories", seo_title="St", seo_description="Sd").json()
+    assert (made["seo_title"], made["seo_description"]) == ("St", "Sd")
+    url = f"/api/v1/categories/{made['id']}"
+    up = manager.patch(url, {"seo_title": "New"}, format="json", HTTP_IF_MATCH='"1"')
+    assert up.status_code == 200, up.content
+    body = manager.get(url).json()
+    assert (body["seo_title"], body["seo_description"]) == ("New", "Sd")
+    for field, n in (("seo_title", 71), ("seo_description", 161)):
+        r = manager.post("/api/v1/categories", {"name": "Other", field: "x" * n}, format="json")
+        assert r.status_code == 400

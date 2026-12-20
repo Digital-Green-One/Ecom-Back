@@ -234,6 +234,17 @@ SETTINGS = {
 }
 
 
+def _backfill_seo() -> None:
+    """Fill blank SEO text from the title and summary; never overwrites an edited value."""
+    for model, summary in ((Page, None), (Post, "excerpt"), (Collection, "description")):
+        for row in model.objects.filter(seo_title="") | model.objects.filter(seo_description=""):
+            text = (getattr(row, summary) if summary else "") or f"{row.title} - Else handloom."
+            model.objects.filter(pk=row.pk).update(
+                seo_title=row.seo_title or row.title[:70],
+                seo_description=row.seo_description or text[:160],
+            )
+
+
 def seed_content(actors: dict[str, uuid.UUID], product_ids: dict[str, uuid.UUID]) -> dict[str, int]:
     made = dict.fromkeys(
         ("pages", "banners", "faqs", "collections", "posts", "videos", "settings"), 0
@@ -333,6 +344,8 @@ def seed_content(actors: dict[str, uuid.UUID], product_ids: dict[str, uuid.UUID]
             },
         )
         made["posts"] += 1
+
+    _backfill_seo()
 
     for order, (title, url) in enumerate(VIDEOS):
         if not Video.objects.filter(title=title).exists():
