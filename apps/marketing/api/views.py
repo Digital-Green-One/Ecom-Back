@@ -148,3 +148,16 @@ class MetaFeed(APIView):
         )
         response["Cache-Control"] = FEED_CACHE
         return response
+
+
+class FeedStatus(APIView):
+    permission_classes = STAFF
+
+    @extend_schema(
+        operation_id="marketing_feed_status",
+        summary="Feed health: items included, in stock, and why some are skipped",
+        responses=sz.FeedStatusSerializer,
+    )
+    def get(self, request):
+        configured = bool((settings.MARKETING_FEED_STOREFRONT_URL or "").strip())
+        return Response(sz.FeedStatusSerializer(builder.status(configured)).data)

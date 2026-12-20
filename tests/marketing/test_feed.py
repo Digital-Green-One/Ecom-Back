@@ -127,3 +127,23 @@ def test_query_count_is_bounded(refs_, django_assert_max_num_queries):
         make(refs_, name=f"P{n}", sizes=("S", "M", "L"))
     with django_assert_max_num_queries(6):
         assert len(items(client_for(None).get(GOOGLE))) == 17
+
+
+STATUS = "/api/v1/marketing/feed/status"
+
+
+def test_status_counts_and_reasons(refs_, store, settings):
+    make(refs_, "Good", sizes=("M", "L"))
+    make(refs_, "No picture", image=False)
+    admin = client_for("admin")
+    body = admin.get(STATUS).json()
+    assert body["configured"] is True
+    assert (body["total"], body["included"], body["no_image"], body["no_price"]) == (3, 2, 1, 0)
+    assert body["in_stock"] == 0 and body["skipped_examples"] == ["No picture"]
+    settings.MARKETING_FEED_STOREFRONT_URL = ""
+    assert admin.get(STATUS).json()["configured"] is False
+
+
+def test_status_is_staff_only(refs_):
+    assert client_for(None).get(STATUS).status_code in (401, 403)
+    assert client_for("cashier").get(STATUS).status_code == 403

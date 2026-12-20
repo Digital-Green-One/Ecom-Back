@@ -113,6 +113,33 @@ def feed_items() -> list[FeedItem]:
     ]
 
 
+@dataclass(frozen=True)
+class FeedReport:
+    total: int  # active variants of active products
+    included: int
+    no_image: int
+    no_price: int
+    skipped_examples: tuple[str, ...]  # up to 5 product names that were left out
+
+
+def feed_report() -> FeedReport:
+    """Why some sellable variants are not in the ad feeds. Same queries as `feed_items`."""
+    variants = selectors.feed_variants()
+    images = selectors.primary_image_urls({v.product_id for v in variants})
+    prices = pricing.current_prices([v.pk for v in variants])
+    no_image = [v for v in variants if v.product_id not in images]
+    no_price = [v for v in variants if v.product_id in images and v.pk not in prices]
+    skipped = no_image + no_price
+    names = tuple(dict.fromkeys(v.product.name for v in skipped))[:5]
+    return FeedReport(
+        total=len(variants),
+        included=len(variants) - len(skipped),
+        no_image=len(no_image),
+        no_price=len(no_price),
+        skipped_examples=names,
+    )
+
+
 def sellable_variant_ids() -> list[uuid.UUID]:
     """Ids of the active variants of active products."""
     return selectors.sellable_variant_ids()

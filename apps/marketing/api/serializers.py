@@ -26,3 +26,13 @@ class PublicProviderSerializer(serializers.Serializer):
 
 class PublicConfigSerializer(serializers.Serializer):
     providers = PublicProviderSerializer(many=True)
+
+
+class FeedStatusSerializer(serializers.Serializer):
+    configured = serializers.BooleanField(help_text="MARKETING_FEED_STOREFRONT_URL is set.")
+    total = serializers.IntegerField(help_text="Active variants of active products.")
+    included = serializers.IntegerField()
+    in_stock = serializers.IntegerField()
+    no_image = serializers.IntegerField()
+    no_price = serializers.IntegerField()
+    skipped_examples = serializers.ListField(child=serializers.CharField())

@@ -115,3 +115,19 @@ def render_meta(rows: list[Row]) -> str:
         values = {**r.__dict__, "condition": "new"}
         writer.writerow([values[c] for c in CSV_COLUMNS])
     return out.getvalue()
+
+
+def status(configured: bool) -> dict:
+    """Numbers for the admin health card: what the feeds contain and why items were skipped."""
+    report = catalog.feed_report()
+    items = catalog.feed_items() if report.included else []
+    stock = inventory.get_availability([i.variant_id for i in items]) if items else {}
+    return {
+        "configured": configured,
+        "total": report.total,
+        "included": report.included,
+        "in_stock": sum(1 for i in items if stock.get(i.variant_id, 0) > 0),
+        "no_image": report.no_image,
+        "no_price": report.no_price,
+        "skipped_examples": list(report.skipped_examples),
+    }

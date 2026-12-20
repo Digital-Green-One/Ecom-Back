@@ -2905,6 +2905,46 @@
         ],
         "type": "string"
       },
+      "FeedStatus": {
+        "properties": {
+          "configured": {
+            "description": "MARKETING_FEED_STOREFRONT_URL is set.",
+            "type": "boolean"
+          },
+          "in_stock": {
+            "type": "integer"
+          },
+          "included": {
+            "type": "integer"
+          },
+          "no_image": {
+            "type": "integer"
+          },
+          "no_price": {
+            "type": "integer"
+          },
+          "skipped_examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Active variants of active products.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "in_stock",
+          "included",
+          "no_image",
+          "no_price",
+          "skipped_examples",
+          "total"
+        ],
+        "type": "object"
+      },
       "FiscalYear": {
         "properties": {
           "closing_entry_id": {
@@ -28702,6 +28742,32 @@
           {}
         ],
         "summary": "Meta Catalog product feed (CSV, public, cached 1h)",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v1/marketing/feed/status": {
+      "get": {
+        "operationId": "marketing_feed_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedStatus"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Feed health: items included, in stock, and why some are skipped",
         "tags": [
           "marketing"
         ]
