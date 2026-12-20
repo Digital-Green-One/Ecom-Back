@@ -3,7 +3,6 @@
 
 import uuid
 
-from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
@@ -532,17 +531,7 @@ class VariantSearchView(GenericAPIView):
         term = request.query_params.get("q", "").strip()
         if len(term) < 2:
             return Response([])
-        rows = (
-            selectors.ProductVariant.objects.filter(is_active=True)
-            .filter(
-                Q(sku__icontains=term)
-                | Q(barcode__icontains=term)
-                | Q(product__name__icontains=term)
-            )
-            .exclude(product__status="archived")
-            .select_related("product")
-            .order_by("product__name", "sku")[:10]
-        )
+        rows = selectors.search_variants(term)
         data = [
             {
                 "variant_id": v.pk,

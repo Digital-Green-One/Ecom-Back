@@ -412,3 +412,16 @@ def price_histories(variant_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[tu
     ):
         result.setdefault(variant_id, []).append((at, amount))
     return result
+
+
+def search_variants(term: str, limit: int = 10):
+    """Active variants whose product name, SKU or barcode contains `term` (staff pickers)."""
+    return list(
+        ProductVariant.objects.filter(is_active=True)
+        .filter(
+            Q(sku__icontains=term) | Q(barcode__icontains=term) | Q(product__name__icontains=term)
+        )
+        .exclude(product__status="archived")
+        .select_related("product")
+        .order_by("product__name", "sku")[:limit]
+    )
