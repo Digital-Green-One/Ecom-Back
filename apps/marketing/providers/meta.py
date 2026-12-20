@@ -61,7 +61,7 @@ def build_payload(event: PurchaseEvent, token: str, test_code: str = "") -> dict
                     "value": float(event.value),
                     "currency": event.currency,
                     "order_id": event.number,
-                    "content_type": "product",
+                    "content_type": "product_group",
                     "content_ids": [line.product_id for line in event.lines],
                     "contents": [
                         {

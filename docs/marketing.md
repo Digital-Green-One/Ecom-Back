@@ -33,9 +33,9 @@ and watch Test events for a `Purchase` with the order's event id. Unset the test
 - Env: `MARKETING_FEED_STOREFRONT_URL` (public shop origin). Blank = both URLs answer 503 `FEED_NOT_CONFIGURED`.
 - Submit: Merchant Center > Products > Feeds > add a primary feed > *Scheduled fetch* with the google.xml URL.
   Meta Commerce Manager > Catalog > Data sources > *Data feed* > *Scheduled feed* with the meta.csv URL.
-- Note: the storefront pixels send the *product* id as content id, while feed ids are *variant* ids
-  (item_group_id = product id). For dynamic-ad matching, have the pixel send variant ids (or Meta
-  `content_type: product_group`).
+- Matching: Meta events use `content_type: product_group` with the product id, which matches the feed's
+  `item_group_id`. Google and TikTok catalog matching by product id is not set up (their pixels still
+  report conversions normally).
 
 Google (GA4 / Ads) is browser-only (gtag.js after consent), so `providers/google.py` stays a no-op.
 Full owner/admin/dev guide: `docs/marketing.md` in the parent repo.
