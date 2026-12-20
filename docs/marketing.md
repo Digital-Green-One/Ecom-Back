@@ -22,3 +22,6 @@ Failures are logged and never break an order; they are not retried.
 
 **Test with Meta Test Events**: set both variables, enable Meta with your Pixel id, place an order,
 and watch Test events for a `Purchase` with the order's event id. Unset the test code for production.
+
+Google (GA4 / Ads) is browser-only (gtag.js after consent), so `providers/google.py` stays a no-op.
+Full owner/admin/dev guide: `docs/marketing.md` in the parent repo.
