@@ -101,6 +101,7 @@ class CategorySerializer(VersionedSerializer):
     )
     name = serializers.CharField(max_length=200)
     slug = serializers.CharField(read_only=True)
+    image_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
     display_order = serializers.IntegerField(required=False, min_value=0, max_value=2**31 - 1)
     is_active = serializers.BooleanField(required=False)
 

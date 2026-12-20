@@ -574,6 +574,11 @@ def seed_catalog_demo() -> dict[str, int]:
                 cats[leaf] = _named(
                     Category, leaf, "category", made, "categories", {"parent": root}
                 )
+    for c in Category.objects.filter(image_url=""):
+        key = f"category-{c.slug}"
+        Category.objects.filter(pk=c.pk).update(
+            image_url=f"https://picsum.photos/seed/{key}/400/400"
+        )
     styles = {n: _named(Style, n, "style", made, "styles") for n in STYLES}
     fabrics = {n: _named(FabricType, n, "fabric_type", made, "fabrics") for n in FABRICS}
 

@@ -1335,6 +1335,19 @@
             "readOnly": true,
             "type": "string"
           },
+          "image_url": {
+            "oneOf": [
+              {
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
           "is_active": {
             "type": "boolean"
           },
@@ -1378,6 +1391,19 @@
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
+          },
+          "image_url": {
+            "oneOf": [
+              {
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
           },
           "is_active": {
             "type": "boolean"
@@ -7262,6 +7288,19 @@
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer"
+          },
+          "image_url": {
+            "oneOf": [
+              {
+                "format": "uri",
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
           },
           "is_active": {
             "type": "boolean"
