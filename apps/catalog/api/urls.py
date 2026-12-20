@@ -15,6 +15,7 @@ for _spec in selectors.MASTER_SPECS:
 
 urlpatterns += [
     path("products", views.ProductListCreateView.as_view(), name="products-list"),
+    path("products/facets", views.ProductFacetsView.as_view(), name="products-facets"),
     path("products/<str:ref>", views.ProductDetailView.as_view(), name="products-detail"),
     path("products/<uuid:pk>/publish", views.ProductPublishView.as_view(), name="products-publish"),
     path("products/<uuid:pk>/archive", views.ProductArchiveView.as_view(), name="products-archive"),

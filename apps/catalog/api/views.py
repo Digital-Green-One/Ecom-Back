@@ -269,6 +269,39 @@ class ProductListCreateView(CatalogView):
         return product_response(product.pk, status.HTTP_201_CREATED)
 
 
+class ProductFacetsView(CatalogView):
+    pagination_class = None
+    serializer_class = serializers.ProductFacetsSerializer
+
+    @extend_schema(
+        operation_id="products_facets",
+        summary="Storefront filter facets",
+        description=(
+            "Public. Over `active` products matching the optional filters: colors and sizes "
+            "(active variants) and brands with product counts, the lowest/highest current price "
+            "and the number of products in stock. Brand counts ignore `brand`. A root category "
+            "includes its children. Cacheable for a minute."
+        ),
+        parameters=[serializers.ProductFacetsQuerySerializer],
+        responses={200: serializers.ProductFacetsSerializer, **problems(400)},
+    )
+    def get(self, request):
+        params = filters.parse_query(request, serializers.ProductFacetsQuerySerializer)
+        data = selectors.product_facets(
+            category_ids=params.get("category", ()),
+            brand_ids=params.get("brand", ()),
+            search=params.get("search", ""),
+            in_stock_variant_ids=filters.in_stock_variant_ids(None),
+        )
+        for key in ("price_min", "price_max"):
+            data[key] = (
+                serializers.money_dict(data[key])["amount"] if data[key] is not None else None
+            )
+        response = Response(serializers.ProductFacetsSerializer(data).data)
+        response["Cache-Control"] = "public, max-age=60"
+        return response
+
+
 class ProductDetailView(CatalogView):
     pagination_class = None
     serializer_class = serializers.ProductSerializer

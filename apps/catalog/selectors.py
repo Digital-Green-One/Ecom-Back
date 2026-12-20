@@ -7,9 +7,12 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.db.models import (
+    Count,
     DecimalField,
     Exists,
     F,
+    Max,
+    Min,
     OuterRef,
     Prefetch,
     Q,
@@ -233,6 +236,71 @@ def list_products(
             )
         )
     return queryset.order_by("name", "id")
+
+
+SIZE_ORDER = ("xxs", "xs", "s", "m", "l", "xl", "xxl", "xxxl")
+
+
+def _size_key(size: str) -> tuple:
+    lowered = size.lower()
+    if lowered in SIZE_ORDER:
+        return (0, SIZE_ORDER.index(lowered), "")
+    return (1, 0, lowered)
+
+
+def product_facets(
+    *,
+    category_ids: Iterable[uuid.UUID] = (),
+    brand_ids: Iterable[uuid.UUID] = (),
+    search: str = "",
+    in_stock_variant_ids: Iterable[uuid.UUID] = (),
+) -> dict:
+    """Storefront facets over ACTIVE products matching the filters, in a constant number of
+    queries: colors/sizes (active variants only) and brands with product counts, the price
+    range, and how many products have stock. Brand counts ignore the brand filter itself so the
+    brand list stays selectable."""
+    base = list_products(staff=False, category_ids=category_ids, brand_ids=brand_ids, search=search)
+    unbranded = list_products(staff=False, category_ids=category_ids, search=search)
+    base_ids = base.order_by().values("pk")
+    variants = ProductVariant.objects.filter(is_active=True, product_id__in=base_ids)
+
+    def counted(field: str) -> list[dict]:
+        rows = (
+            variants.exclude(**{field: ""})
+            .values(field)
+            .annotate(count=Count("product_id", distinct=True))
+        )
+        return [{"value": row[field], "count": row["count"]} for row in rows]
+
+    sizes = sorted(counted("size"), key=lambda row: _size_key(row["value"]))
+    colors = sorted(counted("color"), key=lambda row: row["value"].lower())
+    brands = (
+        Product.objects.filter(pk__in=unbranded.order_by().values("pk"))
+        .values("brand_id", "brand__name")
+        .annotate(count=Count("pk"))
+        .order_by("brand__name", "brand_id")
+    )
+    price = base.aggregate(low=Min("price_amount"), high=Max("price_amount"))
+    in_stock = base.filter(
+        Exists(
+            ProductVariant.objects.filter(
+                product_id=OuterRef("pk"),
+                is_active=True,
+                pk__in=list(in_stock_variant_ids),
+            )
+        )
+    ).count()
+    return {
+        "colors": colors,
+        "sizes": sizes,
+        "brands": [
+            {"id": row["brand_id"], "name": row["brand__name"], "count": row["count"]}
+            for row in brands
+        ],
+        "price_min": price["low"],
+        "price_max": price["high"],
+        "in_stock_count": in_stock,
+    }
 
 
 def _variants(staff: bool) -> QuerySet:

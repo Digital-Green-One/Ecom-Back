@@ -192,6 +192,32 @@ class ProductQuerySerializer(serializers.Serializer):
         return attrs
 
 
+class ProductFacetsQuerySerializer(serializers.Serializer):
+    category = CsvField(serializers.UUIDField(), required=False, help_text="Comma list of ids.")
+    brand = CsvField(serializers.UUIDField(), required=False, help_text="Comma list of ids.")
+    search = serializers.CharField(required=False, max_length=200)
+
+
+class FacetValueSerializer(serializers.Serializer):
+    value = serializers.CharField()
+    count = serializers.IntegerField(help_text="Active products having an active variant of it.")
+
+
+class FacetBrandSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class ProductFacetsSerializer(serializers.Serializer):
+    colors = FacetValueSerializer(many=True)
+    sizes = FacetValueSerializer(many=True)
+    brands = FacetBrandSerializer(many=True)
+    price_min = serializers.CharField(allow_null=True)
+    price_max = serializers.CharField(allow_null=True)
+    in_stock_count = serializers.IntegerField()
+
+
 class RefSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()

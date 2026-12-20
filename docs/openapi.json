@@ -2663,6 +2663,42 @@
         ],
         "type": "object"
       },
+      "FacetBrand": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FacetValue": {
+        "properties": {
+          "count": {
+            "description": "Active products having an active variant of it.",
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "value"
+        ],
+        "type": "object"
+      },
       "Faq": {
         "properties": {
           "answer": {
@@ -10130,6 +10166,48 @@
           "category",
           "name",
           "tax_rate"
+        ],
+        "type": "object"
+      },
+      "ProductFacets": {
+        "properties": {
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBrand"
+            },
+            "type": "array"
+          },
+          "colors": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array"
+          },
+          "in_stock_count": {
+            "type": "integer"
+          },
+          "price_max": {
+            "nullable": true,
+            "type": "string"
+          },
+          "price_min": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "brands",
+          "colors",
+          "in_stock_count",
+          "price_max",
+          "price_min",
+          "sizes"
         ],
         "type": "object"
       },
@@ -33401,6 +33479,71 @@
           }
         ],
         "summary": "Create a draft product (optionally with variants) atomically",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/products/facets": {
+      "get": {
+        "description": "Public. Over `active` products matching the optional filters: colors and sizes (active variants) and brands with product counts, the lowest/highest current price and the number of products in stock. Brand counts ignore `brand`. A root category includes its children. Cacheable for a minute.",
+        "operationId": "products_facets",
+        "parameters": [
+          {
+            "description": "Comma list of ids.",
+            "in": "query",
+            "name": "brand",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma list of ids.",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductFacets"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, INVALID_FILTER or IDEMPOTENCY_KEY_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Storefront filter facets",
         "tags": [
           "products"
         ]
