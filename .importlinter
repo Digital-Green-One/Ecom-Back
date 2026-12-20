@@ -48,6 +48,7 @@ forbidden_modules =
     apps.payouts
     apps.documents
     apps.google_workspace
+    apps.marketing
 
 # (b) A module is reachable from other modules only through its contracts package.
 # `apps.<m>.**` covers every submodule (models, services, selectors, api, events, handlers,
@@ -77,6 +78,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.audit.**
@@ -104,6 +106,7 @@ ignore_imports =
     apps.payouts.** -> apps.audit.contracts
     apps.google_workspace.** -> apps.audit.contracts
     apps.documents.** -> apps.audit.contracts
+    apps.marketing.** -> apps.audit.contracts
     config.urls -> apps.audit.api.urls
 
 [importlinter:contract:identity-contracts-only]
@@ -129,6 +132,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.identity.**
@@ -156,6 +160,7 @@ ignore_imports =
     apps.payouts.** -> apps.identity.contracts
     apps.google_workspace.** -> apps.identity.contracts
     apps.documents.** -> apps.identity.contracts
+    apps.marketing.** -> apps.identity.contracts
     config.urls -> apps.identity.api.urls
 
 [importlinter:contract:catalog-contracts-only]
@@ -181,6 +186,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.catalog.**
@@ -206,6 +212,7 @@ ignore_imports =
     apps.payouts.** -> apps.catalog.contracts
     apps.google_workspace.** -> apps.catalog.contracts
     apps.documents.** -> apps.catalog.contracts
+    apps.marketing.** -> apps.catalog.contracts
     config.urls -> apps.catalog.api.urls
 
 [importlinter:contract:inventory-contracts-only]
@@ -231,6 +238,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.inventory.**
@@ -256,6 +264,7 @@ ignore_imports =
     apps.payouts.** -> apps.inventory.contracts
     apps.google_workspace.** -> apps.inventory.contracts
     apps.documents.** -> apps.inventory.contracts
+    apps.marketing.** -> apps.inventory.contracts
     config.urls -> apps.inventory.api.urls
 
 [importlinter:contract:importer-contracts-only]
@@ -281,6 +290,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.importer.**
@@ -306,6 +316,7 @@ ignore_imports =
     apps.payouts.** -> apps.importer.contracts
     apps.google_workspace.** -> apps.importer.contracts
     apps.documents.** -> apps.importer.contracts
+    apps.marketing.** -> apps.importer.contracts
     config.urls -> apps.importer.api.urls
 
 # (c) Views go through selectors (reads) and services (writes), never straight to models.
@@ -369,6 +380,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.promotions.**
@@ -394,6 +406,7 @@ ignore_imports =
     apps.payouts.** -> apps.promotions.contracts
     apps.google_workspace.** -> apps.promotions.contracts
     apps.documents.** -> apps.promotions.contracts
+    apps.marketing.** -> apps.promotions.contracts
     config.urls -> apps.promotions.api.urls
 
 [importlinter:contract:promotions-api-no-models]
@@ -428,6 +441,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.cart.**
@@ -453,6 +467,7 @@ ignore_imports =
     apps.payouts.** -> apps.cart.contracts
     apps.google_workspace.** -> apps.cart.contracts
     apps.documents.** -> apps.cart.contracts
+    apps.marketing.** -> apps.cart.contracts
     config.urls -> apps.cart.api.urls
 
 [importlinter:contract:cart-api-no-models]
@@ -487,6 +502,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.ordering.**
@@ -512,6 +528,7 @@ ignore_imports =
     apps.payouts.** -> apps.ordering.contracts
     apps.google_workspace.** -> apps.ordering.contracts
     apps.documents.** -> apps.ordering.contracts
+    apps.marketing.** -> apps.ordering.contracts
     config.urls -> apps.ordering.api.urls
 
 [importlinter:contract:ordering-api-no-models]
@@ -546,6 +563,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.fulfillment.**
@@ -571,6 +589,7 @@ ignore_imports =
     apps.payouts.** -> apps.fulfillment.contracts
     apps.google_workspace.** -> apps.fulfillment.contracts
     apps.documents.** -> apps.fulfillment.contracts
+    apps.marketing.** -> apps.fulfillment.contracts
     config.urls -> apps.fulfillment.api.urls
 
 [importlinter:contract:fulfillment-api-no-models]
@@ -605,6 +624,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.wallet.**
@@ -630,6 +650,7 @@ ignore_imports =
     apps.payouts.** -> apps.wallet.contracts
     apps.google_workspace.** -> apps.wallet.contracts
     apps.documents.** -> apps.wallet.contracts
+    apps.marketing.** -> apps.wallet.contracts
     config.urls -> apps.wallet.api.urls
 
 [importlinter:contract:wallet-api-no-models]
@@ -664,6 +685,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.payments.**
@@ -689,6 +711,7 @@ ignore_imports =
     apps.payouts.** -> apps.payments.contracts
     apps.google_workspace.** -> apps.payments.contracts
     apps.documents.** -> apps.payments.contracts
+    apps.marketing.** -> apps.payments.contracts
     config.urls -> apps.payments.api.urls
 
 [importlinter:contract:payments-api-no-models]
@@ -723,6 +746,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.accounting.**
@@ -748,6 +772,7 @@ ignore_imports =
     apps.payouts.** -> apps.accounting.contracts
     apps.google_workspace.** -> apps.accounting.contracts
     apps.documents.** -> apps.accounting.contracts
+    apps.marketing.** -> apps.accounting.contracts
     config.urls -> apps.accounting.api.urls
 
 [importlinter:contract:accounting-api-no-models]
@@ -782,6 +807,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.notifications.**
@@ -807,6 +833,7 @@ ignore_imports =
     apps.payouts.** -> apps.notifications.contracts
     apps.google_workspace.** -> apps.notifications.contracts
     apps.documents.** -> apps.notifications.contracts
+    apps.marketing.** -> apps.notifications.contracts
     config.urls -> apps.notifications.api.urls
 
 [importlinter:contract:notifications-api-no-models]
@@ -841,6 +868,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.content.**
@@ -866,6 +894,7 @@ ignore_imports =
     apps.payouts.** -> apps.content.contracts
     apps.google_workspace.** -> apps.content.contracts
     apps.documents.** -> apps.content.contracts
+    apps.marketing.** -> apps.content.contracts
     config.urls -> apps.content.api.urls
 
 [importlinter:contract:content-api-no-models]
@@ -900,6 +929,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.support.**
@@ -925,6 +955,7 @@ ignore_imports =
     apps.payouts.** -> apps.support.contracts
     apps.google_workspace.** -> apps.support.contracts
     apps.documents.** -> apps.support.contracts
+    apps.marketing.** -> apps.support.contracts
     config.urls -> apps.support.api.urls
 
 [importlinter:contract:support-api-no-models]
@@ -959,6 +990,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.reporting.**
@@ -984,6 +1016,7 @@ ignore_imports =
     apps.payouts.** -> apps.reporting.contracts
     apps.google_workspace.** -> apps.reporting.contracts
     apps.documents.** -> apps.reporting.contracts
+    apps.marketing.** -> apps.reporting.contracts
     config.urls -> apps.reporting.api.urls
 
 [importlinter:contract:reporting-api-no-models]
@@ -1018,6 +1051,7 @@ source_modules =
     apps.payouts
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.ai_manager.**
@@ -1043,6 +1077,7 @@ ignore_imports =
     apps.payouts.** -> apps.ai_manager.contracts
     apps.google_workspace.** -> apps.ai_manager.contracts
     apps.documents.** -> apps.ai_manager.contracts
+    apps.marketing.** -> apps.ai_manager.contracts
     config.urls -> apps.ai_manager.api.urls
 
 [importlinter:contract:ai_manager-api-no-models]
@@ -1077,6 +1112,7 @@ source_modules =
     apps.ai_manager
     apps.google_workspace
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.payouts.**
@@ -1102,6 +1138,7 @@ ignore_imports =
     apps.ai_manager.** -> apps.payouts.contracts
     apps.google_workspace.** -> apps.payouts.contracts
     apps.documents.** -> apps.payouts.contracts
+    apps.marketing.** -> apps.payouts.contracts
     config.urls -> apps.payouts.api.urls
 
 [importlinter:contract:payouts-api-no-models]
@@ -1136,6 +1173,7 @@ source_modules =
     apps.support
     apps.wallet
     apps.documents
+    apps.marketing
     config
 forbidden_modules =
     apps.google_workspace.**
@@ -1161,6 +1199,7 @@ ignore_imports =
     apps.support.** -> apps.google_workspace.contracts
     apps.wallet.** -> apps.google_workspace.contracts
     apps.documents.** -> apps.google_workspace.contracts
+    apps.marketing.** -> apps.google_workspace.contracts
     config.urls -> apps.google_workspace.api.urls
 
 [importlinter:contract:google_workspace-api-no-models]
@@ -1195,6 +1234,7 @@ source_modules =
     apps.reporting
     apps.support
     apps.wallet
+    apps.marketing
     config
 forbidden_modules =
     apps.documents.**
@@ -1220,6 +1260,7 @@ ignore_imports =
     apps.reporting.** -> apps.documents.contracts
     apps.support.** -> apps.documents.contracts
     apps.wallet.** -> apps.documents.contracts
+    apps.marketing.** -> apps.documents.contracts
     config.urls -> apps.documents.api.urls
 
 [importlinter:contract:documents-api-no-models]
@@ -1229,4 +1270,65 @@ source_modules =
     apps.documents.api
 forbidden_modules =
     apps.documents.models
+allow_indirect_imports = True
+
+[importlinter:contract:marketing-contracts-only]
+name = marketing: other modules may only import marketing.contracts
+type = forbidden
+source_modules =
+    apps.accounting
+    apps.ai_manager
+    apps.audit
+    apps.cart
+    apps.catalog
+    apps.content
+    apps.documents
+    apps.fulfillment
+    apps.google_workspace
+    apps.identity
+    apps.importer
+    apps.inventory
+    apps.notifications
+    apps.ordering
+    apps.payments
+    apps.payouts
+    apps.promotions
+    apps.reporting
+    apps.support
+    apps.wallet
+    config
+forbidden_modules =
+    apps.marketing.**
+allow_indirect_imports = True
+unmatched_ignore_imports_alerting = none
+ignore_imports =
+    apps.accounting.** -> apps.marketing.contracts
+    apps.ai_manager.** -> apps.marketing.contracts
+    apps.audit.** -> apps.marketing.contracts
+    apps.cart.** -> apps.marketing.contracts
+    apps.catalog.** -> apps.marketing.contracts
+    apps.content.** -> apps.marketing.contracts
+    apps.documents.** -> apps.marketing.contracts
+    apps.fulfillment.** -> apps.marketing.contracts
+    apps.google_workspace.** -> apps.marketing.contracts
+    apps.identity.** -> apps.marketing.contracts
+    apps.importer.** -> apps.marketing.contracts
+    apps.inventory.** -> apps.marketing.contracts
+    apps.notifications.** -> apps.marketing.contracts
+    apps.ordering.** -> apps.marketing.contracts
+    apps.payments.** -> apps.marketing.contracts
+    apps.payouts.** -> apps.marketing.contracts
+    apps.promotions.** -> apps.marketing.contracts
+    apps.reporting.** -> apps.marketing.contracts
+    apps.support.** -> apps.marketing.contracts
+    apps.wallet.** -> apps.marketing.contracts
+    config.urls -> apps.marketing.api.urls
+
+[importlinter:contract:marketing-api-no-models]
+name = marketing: api must not import marketing.models
+type = forbidden
+source_modules =
+    apps.marketing.api
+forbidden_modules =
+    apps.marketing.models
 allow_indirect_imports = True

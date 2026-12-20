@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.importer.apps.ImporterConfig",
     "apps.documents.apps.DocumentsConfig",
     "apps.google_workspace.apps.GoogleWorkspaceConfig",
+    "apps.marketing.apps.MarketingConfig",
     "rest_framework",
     "drf_spectacular",
 ]
@@ -123,6 +124,11 @@ STRIPE_WEBHOOK_TOLERANCE_SECONDS = int(env("STRIPE_WEBHOOK_TOLERANCE_SECONDS", d
 # (blank = 503).
 PAYOUT_GATEWAY_BASE_URL = env("PAYOUT_GATEWAY_BASE_URL", default="")
 PAYOUT_GATEWAY_API_KEY = env("PAYOUT_GATEWAY_API_KEY", default="")
+
+# Marketing & tracking: server-side conversion tokens. Blank = that provider sends nothing
+# server-side (the browser pixel still works). Never exposed by any API.
+META_CAPI_ACCESS_TOKEN = env("META_CAPI_ACCESS_TOKEN", default="")
+META_CAPI_TEST_EVENT_CODE = env("META_CAPI_TEST_EVENT_CODE", default="")
 
 # Email notifications (Resend only; no SMS). Blank API key = disabled: emails are logged, not sent.
 RESEND_API_KEY = env("RESEND_API_KEY", default="")

@@ -8117,6 +8117,22 @@
         },
         "type": "object"
       },
+      "PatchedProviderPatchRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "extra": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "public_id": {
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PatchedReviewUpdateRequest": {
         "properties": {
           "body": {
@@ -9398,12 +9414,20 @@
         ],
         "type": "object"
       },
+      "PayoutProcessProviderEnum": {
+        "description": "* `manual` - manual\n* `gateway` - gateway",
+        "enum": [
+          "manual",
+          "gateway"
+        ],
+        "type": "string"
+      },
       "PayoutProcessRequest": {
         "properties": {
           "provider": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/ProviderEnum"
+                "$ref": "#/components/schemas/PayoutProcessProviderEnum"
               }
             ],
             "default": "manual"
@@ -10827,13 +10851,60 @@
         ],
         "type": "object"
       },
-      "ProviderEnum": {
-        "description": "* `manual` - manual\n* `gateway` - gateway",
+      "Provider": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "extra": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderProviderEnum"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "server_side_configured": {
+            "description": "Whether the server-side API token is set in the environment (never shown).",
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "extra",
+          "provider",
+          "public_id",
+          "server_side_configured",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProviderProviderEnum": {
+        "description": "* `meta` - meta\n* `google` - google\n* `tiktok` - tiktok",
         "enum": [
-          "manual",
-          "gateway"
+          "meta",
+          "google",
+          "tiktok"
         ],
         "type": "string"
+      },
+      "PublicConfig": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/PublicProvider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
       },
       "PublicPickupPoint": {
         "properties": {
@@ -10856,6 +10927,25 @@
           "id",
           "name",
           "phone"
+        ],
+        "type": "object"
+      },
+      "PublicProvider": {
+        "properties": {
+          "extra": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "public_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "extra",
+          "provider",
+          "public_id"
         ],
         "type": "object"
       },
@@ -28522,6 +28612,202 @@
         "summary": "Liveness and database check",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/marketing/config": {
+      "get": {
+        "operationId": "marketing_public_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Enabled tracking providers' public ids (cached 60s)",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v1/marketing/providers": {
+      "get": {
+        "operationId": "marketing_providers_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Provider"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "All tracking providers (staff)",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v1/marketing/providers/{provider}": {
+      "patch": {
+        "operationId": "marketing_providers_update",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProviderPatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProviderPatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedProviderPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provider"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR, TRACKING_PUBLIC_ID_INVALID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TRACKING_PROVIDER_NOT_FOUND"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VERSION_CONFLICT"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "IF_MATCH_REQUIRED"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Edit a tracking provider (staff)",
+        "tags": [
+          "marketing"
         ]
       }
     },
