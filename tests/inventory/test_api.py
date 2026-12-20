@@ -273,7 +273,9 @@ def test_count_flow_over_http(world):
     created = post(client, "/stock/counts", {"store": str(a.pk)})
     code(created, 201)
     cid = created.json()["id"]
-    assert created.json()["lines"] == [{"variant_id": str(v), "expected": 5, "counted": None}]
+    (line,) = created.json()["lines"]
+    assert (line["variant_id"], line["expected"], line["counted"]) == (str(v), 5, None)
+    assert line["sku"] and line["product_name"]
     code(post(client, f"/stock/counts/{cid}/lines", {"variant": str(v), "counted": 3}), 200)
     final = post(client, f"/stock/counts/{cid}/finalize")
     code(final, 200)

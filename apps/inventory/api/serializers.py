@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 
+from apps.catalog import contracts as catalog
 from apps.inventory.api.filters import CsvField
 
 STORE_KINDS = [("warehouse", "Warehouse"), ("shop", "Shop")]
@@ -243,6 +244,10 @@ class TransferQuerySerializer(serializers.Serializer):
 
 class CountLineSerializer(serializers.Serializer):
     variant_id = serializers.UUIDField()
+    sku = serializers.CharField(allow_null=True)
+    product_name = serializers.CharField(allow_null=True)
+    color = serializers.CharField(allow_blank=True)
+    size = serializers.CharField(allow_blank=True)
     expected = serializers.IntegerField()
     counted = serializers.IntegerField(allow_null=True)
 
@@ -258,13 +263,23 @@ class CountSerializer(serializers.Serializer):
 
     def to_representation(self, c):
         dt = serializers.DateTimeField()
+        lines = list(c.lines.all())
+        snaps = catalog.get_variants({line.variant_id for line in lines}) if lines else {}
         return {
             "id": c.pk,
             "store": store_ref(c.store),
             "status": c.status,
             "lines": [
-                {"variant_id": line.variant_id, "expected": line.expected, "counted": line.counted}
-                for line in c.lines.all()
+                {
+                    "variant_id": line.variant_id,
+                    "sku": getattr(snaps.get(line.variant_id), "sku", None),
+                    "product_name": getattr(snaps.get(line.variant_id), "product_name", None),
+                    "color": getattr(snaps.get(line.variant_id), "color", ""),
+                    "size": getattr(snaps.get(line.variant_id), "size", ""),
+                    "expected": line.expected,
+                    "counted": line.counted,
+                }
+                for line in lines
             ],
             "created_by": c.created_by,
             "finalized_at": dt.to_representation(c.finalized_at) if c.finalized_at else None,
