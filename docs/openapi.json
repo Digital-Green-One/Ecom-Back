@@ -28639,6 +28639,74 @@
         ]
       }
     },
+    "/api/v1/marketing/feed/google.xml": {
+      "get": {
+        "operationId": "marketing_feed_google",
+        "responses": {
+          "200": {
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FEED_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Google Merchant Center product feed (RSS 2.0, public, cached 1h)",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
+    "/api/v1/marketing/feed/meta.csv": {
+      "get": {
+        "operationId": "marketing_feed_meta",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FEED_NOT_CONFIGURED"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "summary": "Meta Catalog product feed (CSV, public, cached 1h)",
+        "tags": [
+          "marketing"
+        ]
+      }
+    },
     "/api/v1/marketing/providers": {
       "get": {
         "operationId": "marketing_providers_list",

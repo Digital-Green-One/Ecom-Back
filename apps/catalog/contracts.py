@@ -71,6 +71,48 @@ def vat_component(price: Money, percent: Decimal) -> Money:
     return pricing.vat_component(price, percent)
 
 
+@dataclass(frozen=True)
+class FeedItem:
+    variant_id: uuid.UUID
+    product_id: uuid.UUID
+    product_slug: str
+    name: str
+    description: str
+    brand: str
+    sku: str
+    barcode: str | None
+    color: str
+    size: str
+    image_url: str
+    price: Money
+
+
+def feed_items() -> list[FeedItem]:
+    """Sellable variants for ad feeds: active variants of active products that have an image and
+    a current price. A fixed number of queries whatever the catalog size."""
+    variants = selectors.feed_variants()
+    images = selectors.primary_image_urls({v.product_id for v in variants})
+    prices = pricing.current_prices([v.pk for v in variants])
+    return [
+        FeedItem(
+            variant_id=v.pk,
+            product_id=v.product_id,
+            product_slug=v.product.slug,
+            name=v.product.name,
+            description=v.product.description,
+            brand=v.product.brand.name,
+            sku=v.sku,
+            barcode=v.barcode,
+            color=v.color,
+            size=v.size,
+            image_url=images[v.product_id],
+            price=prices[v.pk],
+        )
+        for v in variants
+        if v.product_id in images and v.pk in prices
+    ]
+
+
 def sellable_variant_ids() -> list[uuid.UUID]:
     """Ids of the active variants of active products."""
     return selectors.sellable_variant_ids()

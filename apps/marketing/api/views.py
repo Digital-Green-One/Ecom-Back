@@ -1,16 +1,21 @@
 """Marketing API. Staff (admin, manager) manage provider settings; the storefront reads the public
 config (enabled providers' public ids only, cacheable, no secrets, no PII)."""
 
+from django.conf import settings
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.kernel.api.concurrency import etag, require_if_match
 from apps.kernel.api.permissions import RolePermission
 from apps.kernel.errors import ApiError
 from apps.marketing import contracts, services
 from apps.marketing.api import serializers as sz
+from apps.marketing.feed import builder
 from apps.marketing.providers import REGISTRY
 
 STAFF = [RolePermission.for_roles("admin", "manager")]
@@ -94,3 +99,52 @@ class ProviderDetail(GenericAPIView):
         s.is_valid(raise_exception=True)
         row = services.update_provider(request.actor, provider, version, dict(s.validated_data))
         return Response(present(row), headers={"ETag": etag(row.version)})
+
+
+FEED_CACHE = "public, max-age=3600"
+
+
+def _feed_base_url() -> str:
+    base = (settings.MARKETING_FEED_STOREFRONT_URL or "").strip().rstrip("/")
+    if not base:
+        raise ApiError(
+            "FEED_NOT_CONFIGURED",
+            503,
+            "Set MARKETING_FEED_STOREFRONT_URL to publish product feeds.",
+        )
+    return base
+
+
+class GoogleFeed(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(
+        operation_id="marketing_feed_google",
+        summary="Google Merchant Center product feed (RSS 2.0, public, cached 1h)",
+        responses={(200, "application/xml"): OpenApiTypes.STR, 503: problem("FEED_NOT_CONFIGURED")},
+    )
+    def get(self, request):
+        base = _feed_base_url()
+        body = builder.render_google(builder.build_rows(base), base)
+        response = HttpResponse(body, content_type="application/xml; charset=utf-8")
+        response["Cache-Control"] = FEED_CACHE
+        return response
+
+
+class MetaFeed(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(
+        operation_id="marketing_feed_meta",
+        summary="Meta Catalog product feed (CSV, public, cached 1h)",
+        responses={(200, "text/csv"): OpenApiTypes.STR, 503: problem("FEED_NOT_CONFIGURED")},
+    )
+    def get(self, request):
+        base = _feed_base_url()
+        response = HttpResponse(
+            builder.render_meta(builder.build_rows(base)), content_type="text/csv; charset=utf-8"
+        )
+        response["Cache-Control"] = FEED_CACHE
+        return response

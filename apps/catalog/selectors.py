@@ -425,3 +425,25 @@ def search_variants(term: str, limit: int = 10):
         .select_related("product")
         .order_by("product__name", "sku")[:limit]
     )
+
+
+def feed_variants() -> list[ProductVariant]:
+    """Active variants of active products with product and brand joined (product feeds)."""
+    return list(
+        ProductVariant.objects.filter(is_active=True, product__status=Product.Status.ACTIVE)
+        .select_related("product", "product__brand")
+        .order_by("created_at", "id")
+    )
+
+
+def primary_image_urls(product_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """First image url per product (primary first, then sort order); one query."""
+    result: dict[uuid.UUID, str] = {}
+    rows = (
+        ProductMedia.objects.filter(product_id__in=list(product_ids), kind=ProductMedia.Kind.IMAGE)
+        .order_by("-is_primary", "sort_order", "created_at", "id")
+        .values_list("product_id", "url")
+    )
+    for product_id, url in rows:
+        result.setdefault(product_id, url)
+    return result

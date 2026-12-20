@@ -138,6 +138,9 @@ RESEND_BASE_URL = env("RESEND_BASE_URL", default="https://api.resend.com")
 NOTIFICATIONS_FROM_EMAIL = env("NOTIFICATIONS_FROM_EMAIL", default="Shop <onboarding@resend.dev>")
 # Where the storefront lives: emailed verify/reset links point here (not at the API).
 STOREFRONT_BASE_URL = env("STOREFRONT_BASE_URL", default="http://localhost:3000").rstrip("/")
+# Ad product feeds (Google Merchant / Meta Catalog): storefront origin for product links.
+# Blank = the feed endpoints answer 503 FEED_NOT_CONFIGURED (set it to the public shop URL).
+MARKETING_FEED_STOREFRONT_URL = env("MARKETING_FEED_STOREFRONT_URL", default="").rstrip("/")
 NOTIFICATIONS_PUBLIC_BASE_URL = env(
     "NOTIFICATIONS_PUBLIC_BASE_URL", default="http://localhost:8000"
 )
