@@ -55,6 +55,50 @@ def get_order_info(order_id: uuid.UUID) -> OrderInfo | None:
     )
 
 
+@dataclass(frozen=True)
+class TrackingLine:
+    product_id: uuid.UUID
+    variant_id: uuid.UUID
+    name: str
+    qty: int
+    unit_price: Decimal
+
+
+@dataclass(frozen=True)
+class TrackingOrder:
+    """What ad-conversion tracking needs of an order; nothing else leaves the module."""
+
+    order_id: uuid.UUID
+    number: str
+    payment_method: str
+    payment_status: str
+    grand_total: Decimal
+    currency: str
+    email: str
+    phone: str
+    lines: tuple[TrackingLine, ...]
+
+
+def get_tracking_order(order_id: uuid.UUID) -> TrackingOrder | None:
+    order = selectors.order_by_id(order_id)
+    if order is None:
+        return None
+    return TrackingOrder(
+        order.pk,
+        order.number,
+        order.payment_method,
+        order.payment_status,
+        order.grand_total,
+        order.currency,
+        order.email,
+        order.phone,
+        tuple(
+            TrackingLine(x.product_id, x.variant_id, x.product_name, x.qty, x.unit_price)
+            for x in order.lines.all()
+        ),
+    )
+
+
 def has_verified_purchase(user_id: uuid.UUID, product_id: uuid.UUID) -> bool:
     """True when the user has a delivered order containing the product."""
     return selectors.has_delivered_purchase(user_id, product_id) is not None
