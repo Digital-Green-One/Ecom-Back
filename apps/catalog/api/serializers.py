@@ -458,6 +458,16 @@ class PriceSerializer(serializers.Serializer):
         return data
 
 
+class VariantSearchHitSerializer(serializers.Serializer):
+    variant_id = serializers.UUIDField()
+    product_id = serializers.UUIDField()
+    product_name = serializers.CharField()
+    sku = serializers.CharField()
+    barcode = serializers.CharField(allow_null=True)
+    color = serializers.CharField(allow_blank=True)
+    size = serializers.CharField(allow_blank=True)
+
+
 class BarcodeVariantSerializer(serializers.Serializer):
     variant_id = serializers.UUIDField()
     product_id = serializers.UUIDField()

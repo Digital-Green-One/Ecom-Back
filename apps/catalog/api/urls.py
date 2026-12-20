@@ -25,6 +25,7 @@ urlpatterns += [
         name="products-variants",
     ),
     path("products/<uuid:pk>/media", views.ProductMediaCreateView.as_view(), name="products-media"),
+    path("variants/search", views.VariantSearchView.as_view(), name="variants-search"),
     path("variants/<uuid:pk>", views.VariantDetailView.as_view(), name="variants-detail"),
     path("variants/<uuid:pk>/prices", views.VariantPriceView.as_view(), name="variants-prices"),
     path("media/<uuid:pk>/set-primary", views.MediaSetPrimaryView.as_view(), name="media-primary"),

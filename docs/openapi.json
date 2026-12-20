@@ -13374,6 +13374,44 @@
         ],
         "type": "object"
       },
+      "VariantSearchHit": {
+        "properties": {
+          "barcode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "variant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "barcode",
+          "color",
+          "product_id",
+          "product_name",
+          "size",
+          "sku",
+          "variant_id"
+        ],
+        "type": "object"
+      },
       "VatReturn": {
         "properties": {
           "end": {
@@ -41973,6 +42011,66 @@
         "summary": "Deactivate a tax_rate (masters are never deleted)",
         "tags": [
           "tax-rates"
+        ]
+      }
+    },
+    "/api/v1/variants/search": {
+      "get": {
+        "description": "Find variants by product name, SKU or barcode: a handy alternative to scanning.",
+        "operationId": "variants_search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VariantSearchHit"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Search variants by product name, SKU or barcode (staff only, max 10)",
+        "tags": [
+          "variants"
         ]
       }
     },

@@ -3,6 +3,7 @@
 
 import uuid
 
+from django.db.models import Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
@@ -512,6 +513,49 @@ class MediaRemoveView(StaffWriteView):
 
 
 # --- barcode lookup ---------------------------------------------------------------------------
+
+
+class VariantSearchView(GenericAPIView):
+    """Find variants by product name, SKU or barcode: a handy alternative to scanning."""
+
+    permission_classes = [BARCODE_READERS]
+    serializer_class = serializers.VariantSearchHitSerializer
+    pagination_class = None
+
+    @extend_schema(
+        operation_id="variants_search",
+        summary="Search variants by product name, SKU or barcode (staff only, max 10)",
+        parameters=[OpenApiParameter("q", OpenApiTypes.STR, required=True)],
+        responses={200: serializers.VariantSearchHitSerializer(many=True), **problems(401, 403)},
+    )
+    def get(self, request):
+        term = request.query_params.get("q", "").strip()
+        if len(term) < 2:
+            return Response([])
+        rows = (
+            selectors.ProductVariant.objects.filter(is_active=True)
+            .filter(
+                Q(sku__icontains=term)
+                | Q(barcode__icontains=term)
+                | Q(product__name__icontains=term)
+            )
+            .exclude(product__status="archived")
+            .select_related("product")
+            .order_by("product__name", "sku")[:10]
+        )
+        data = [
+            {
+                "variant_id": v.pk,
+                "product_id": v.product_id,
+                "product_name": v.product.name,
+                "sku": v.sku,
+                "barcode": v.barcode,
+                "color": v.color,
+                "size": v.size,
+            }
+            for v in rows
+        ]
+        return Response(serializers.VariantSearchHitSerializer(data, many=True).data)
 
 
 class BarcodeLookupView(GenericAPIView):
