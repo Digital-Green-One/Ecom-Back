@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -32,6 +33,71 @@ def test_boot_fails_without_secret_key():
 def test_boot_ok_with_only_secret_key_defaults_to_sqlite():
     r = _boot({"DJANGO_SECRET_KEY": "x"})
     assert r.returncode == 0, r.stderr
+
+
+def _database(env_extra):
+    code = (
+        "import json; from django.conf import settings as s; d = s.DATABASES['default']; "
+        "print(json.dumps({**d, 'NAME': str(d['NAME'])}))"
+    )
+    return _clean_run(
+        code,
+        {"DJANGO_SETTINGS_MODULE": "config.settings.base", **env_extra},
+    )
+
+
+PG_ENV = {
+    "DB_ENGINE": "postgres",
+    "DB_NAME": "shop",
+    "DB_USER": "app",
+    "DB_PASSWORD": "p@ss/w#rd",  # needs no URL-encoding, unlike DATABASE_URL
+    "DB_HOST": "db.invalid",
+}
+
+
+@pytest.mark.parametrize("engine", [{}, {"DB_ENGINE": ""}, {"DB_ENGINE": "sqlite"}])
+def test_database_is_sqlite_when_engine_is_unset_or_sqlite(engine):
+    # The other DB_* values are not needed, and are ignored when present.
+    for extra in ({}, {"DB_NAME": "shop", "DB_HOST": "db.invalid"}):
+        r = _database({**engine, **extra})
+        assert r.returncode == 0, r.stderr
+        db = json.loads(r.stdout)
+        assert db["ENGINE"] == "django.db.backends.sqlite3"
+        assert db["NAME"] == str(BACKEND_DIR / "db.sqlite3")
+
+
+def test_database_postgres_from_separate_variables():
+    r = _database({**PG_ENV, "DB_SSLMODE": "require", "DB_CHANNEL_BINDING": "require"})
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": "shop",
+        "USER": "app",
+        "PASSWORD": "p@ss/w#rd",
+        "HOST": "db.invalid",
+        "PORT": "5432",
+        "OPTIONS": {"sslmode": "require", "channel_binding": "require"},
+        "ATOMIC_REQUESTS": False,
+    }
+
+
+@pytest.mark.parametrize("missing", ["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST"])
+def test_database_postgres_names_the_missing_variable(missing):
+    r = _database({k: v for k, v in PG_ENV.items() if k != missing})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and missing in r.stderr
+
+
+def test_database_unknown_engine_fails_instead_of_using_sqlite():
+    r = _database({"DB_ENGINE": "mysql"})
+    assert r.returncode != 0
+    assert "ImproperlyConfigured" in r.stderr and "DB_ENGINE" in r.stderr
+
+
+def test_database_url_wins_over_separate_variables():
+    r = _database({**PG_ENV, "DATABASE_URL": "sqlite://:memory:"})
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout)["ENGINE"] == "django.db.backends.sqlite3"
 
 
 def test_atomic_requests_disabled_and_argon2_first(settings):

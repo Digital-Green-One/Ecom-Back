@@ -193,7 +193,8 @@ Production-style entry points (`config.wsgi`, `config.asgi`, `celery -A config`)
 | Variable | Needed in | Meaning |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | all | required, no default anywhere |
-| `DATABASE_URL` | optional | default `sqlite:///db.sqlite3`; e.g. `postgres://user:pass@127.0.0.1:55433/db` |
+| `DB_ENGINE` | optional | blank or `sqlite` = local `db.sqlite3`; `postgres` reads `DB_NAME`, `_USER`, `_PASSWORD`, `_HOST` (required) and `_PORT`, `_SSLMODE`, `_CHANNEL_BINDING` (optional) |
+| `DATABASE_URL` | optional | one URL instead; wins over `DB_ENGINE`; e.g. `postgres://user:pass@127.0.0.1:55433/db` |
 | `REDIS_URL` | prod (required) | Celery broker and shared cache; unset in dev = tasks run eagerly |
 | `TRUSTED_PROXY_COUNT` | prod (required) | trusted proxies that append to `X-Forwarded-For` |
 | `DJANGO_ALLOWED_HOSTS` | optional | comma separated |

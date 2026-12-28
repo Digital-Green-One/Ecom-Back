@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from kombu import Queue
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -64,11 +65,36 @@ ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# DATABASE_URL is optional; SQLite until the project moves to Postgres.
+# DATABASE_URL wins when set. Otherwise DB_ENGINE picks the database: blank or "sqlite" is the
+# local db.sqlite3 (no other variable needed), "postgres" reads the separate DB_* variables.
+DB_ENGINE = env("DB_ENGINE", default="").strip().lower() or "sqlite"
+if env("DATABASE_URL", default=""):
+    DATABASES = {"default": env.db("DATABASE_URL")}
+elif DB_ENGINE == "sqlite":
+    DATABASES = {"default": env.db_url_config(f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+elif DB_ENGINE in ("postgres", "postgresql"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DB_NAME"),
+            "USER": env("DB_USER"),
+            "PASSWORD": env("DB_PASSWORD"),
+            "HOST": env("DB_HOST"),
+            "PORT": env("DB_PORT", default="5432"),
+            "OPTIONS": {
+                option: value
+                for option, value in {
+                    "sslmode": env("DB_SSLMODE", default=""),
+                    "channel_binding": env("DB_CHANNEL_BINDING", default=""),
+                }.items()
+                if value
+            },
+        }
+    }
+else:
+    # Never fall back to SQLite on a typo: data would silently go to the wrong database.
+    raise ImproperlyConfigured("DB_ENGINE must be 'sqlite' or 'postgres'")
 # Transactions are owned by services (transaction.atomic), never by the request.
-DATABASES = {
-    "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-}
 DATABASES["default"]["ATOMIC_REQUESTS"] = False
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
