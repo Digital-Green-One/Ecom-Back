@@ -364,3 +364,46 @@ def test_prod_security_headers_and_no_cors():
     )
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "DENY same-origin nosniff True None []"
+
+
+# --- Vercel: what the platform guarantees need not be configured --------------------------------
+
+VERCEL_ENV = {
+    "VERCEL": "1",
+    "VERCEL_URL": "shop-abc123.vercel.app",
+    "VERCEL_PROJECT_PRODUCTION_URL": "shop.vercel.app",
+    "DATABASE_URL": "sqlite://:memory:",
+}
+VERCEL_CODE = (
+    "import json; from django.conf import settings as s; "
+    "print(json.dumps([s.TRUSTED_PROXY_COUNT, s.ALLOWED_HOSTS, s.SIMPLE_JWT['SIGNING_KEY']]))"
+)
+
+
+def test_vercel_boots_with_only_the_secret_key():
+    r = _boot_prod(VERCEL_ENV, VERCEL_CODE)
+    assert r.returncode == 0, r.stderr
+    proxies, hosts, signing_key = json.loads(r.stdout)
+    assert proxies == 1
+    assert hosts == ["shop.vercel.app", "shop-abc123.vercel.app"]
+    assert len(signing_key) == 64 and signing_key != "x"
+
+
+def test_vercel_serves_https_requests_without_a_redirect_loop():
+    code = HEALTH.format(
+        headers={"HTTP_HOST": "shop.vercel.app", "HTTP_X_FORWARDED_PROTO": "https"}
+    )
+    r = _boot_prod(VERCEL_ENV, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == ["200"]
+
+
+def test_values_set_on_vercel_win():
+    own = {
+        "TRUSTED_PROXY_COUNT": "2",
+        "DJANGO_ALLOWED_HOSTS": "shop.example.com",
+        "JWT_SIGNING_KEY": JWT_KEY,
+    }
+    r = _boot_prod({**VERCEL_ENV, **own}, VERCEL_CODE)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [2, ["shop.example.com"], JWT_KEY]

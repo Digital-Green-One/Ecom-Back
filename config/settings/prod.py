@@ -1,3 +1,4 @@
+import os
 import warnings
 
 from django.core.exceptions import ImproperlyConfigured
@@ -5,6 +6,19 @@ from django.core.exceptions import ImproperlyConfigured
 from .base import *  # noqa: F403
 
 DEBUG = False
+
+# Vercel sets VERCEL and overwrites the X-Forwarded-* headers itself, so these are known there and
+# need not be configured; a value set in the project still wins. Every other host must set them.
+if env("VERCEL", default=""):  # noqa: F405
+    os.environ.setdefault("TRUSTED_PROXY_COUNT", "1")
+    os.environ.setdefault("DJANGO_TRUST_X_FORWARDED_PROTO", "true")
+    # shortcut: derived from DJANGO_SECRET_KEY (see base), so a leak of that key also lets anyone
+    # mint access tokens; set JWT_SIGNING_KEY before real customers use the site.
+    os.environ.setdefault("JWT_SIGNING_KEY", SIMPLE_JWT["SIGNING_KEY"])  # noqa: F405
+    _vercel_hosts = ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL")
+    ALLOWED_HOSTS = ALLOWED_HOSTS or [  # noqa: F405
+        os.environ[name] for name in _vercel_hosts if os.environ.get(name)
+    ]
 
 # With REDIS_URL (read in base) tasks go to a worker. Without it there is no broker: tasks run
 # inside the request, because the in-process memory broker would silently swallow them.

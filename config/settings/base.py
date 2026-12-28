@@ -343,7 +343,7 @@ REST_FRAMEWORK = {
 }
 
 # Access tokens are signed with a key distinct from SECRET_KEY. dev/test derive it (HMAC-SHA256 of
-# SECRET_KEY with a constant message) so they need no new variable; prod REQUIRES JWT_SIGNING_KEY
+# SECRET_KEY with a constant message), and so does prod on Vercel; any other prod REQUIRES its own
 # (see prod.py).
 JWT_SIGNING_KEY = hmac.new(SECRET_KEY.encode(), b"jwt-signing-key", hashlib.sha256).hexdigest()
 
