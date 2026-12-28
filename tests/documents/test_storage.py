@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -131,3 +132,88 @@ def test_drive_errors_become_storage_errors(settings):
     settings.DOCUMENT_GDRIVE_SERVICE_ACCOUNT_JSON = "{not json"
     with pytest.raises(ApiError):
         storage.GoogleDriveStorage.from_settings()
+
+
+S3_ENV = {
+    "AWS_ENDPOINT_URL_S3": "https://s3.example.com/",
+    "AWS_STORAGE_BUCKET_NAME": "shop",
+    "AWS_REGION": "ap-southeast-1",
+    "AWS_ACCESS_KEY_ID": "AKIDEXAMPLE",
+    "AWS_SECRET_ACCESS_KEY": "secret/key+1",
+}
+
+
+@pytest.fixture
+def s3_env(settings):
+    for name, value in S3_ENV.items():
+        setattr(settings, name, value)
+    return settings
+
+
+class FakeS3:
+    def __init__(self, status=None):
+        self.calls, self.objects, self.status = [], {}, status
+
+    def __call__(self, method, url, headers, body, timeout):
+        self.calls.append((method, url, headers))
+        if self.status:
+            return self.status, b"<Error/>"
+        if method == "PUT":
+            self.objects[url] = body
+            return 200, b""
+        if method == "DELETE":
+            self.objects.pop(url, None)
+            return 204, b""
+        return (200, self.objects[url]) if url in self.objects else (404, b"")
+
+
+def test_s3_roundtrip_uses_path_style_urls_and_random_names(s3_env):
+    http = FakeS3()
+    s3 = storage.S3Storage.from_settings(http)
+    ref = s3.put("ab" * 16, b"PDFDATA")
+    assert ref == f"documents/{'ab' * 16}.bin"
+    assert http.calls[0][1] == f"https://s3.example.com/shop/{ref}"
+    assert s3.get(ref) == b"PDFDATA"
+    s3.delete(ref)
+    s3.delete(ref)  # idempotent
+    with pytest.raises(storage.StorageError):
+        s3.get(ref)
+    assert not any("secret/key+1" in str(call) for call in http.calls)
+    sent = len(http.calls)
+    for bad in ("../other/x.bin", "documents/../x.bin", "documents/x.bin?acl", "/etc/passwd"):
+        with pytest.raises(storage.StorageError):
+            s3.get(bad)
+    assert len(http.calls) == sent  # a bad reference never reaches the network
+
+
+@pytest.mark.parametrize(
+    ("method", "body", "signature"),  # expected values produced by botocore's S3SigV4Auth
+    [
+        ("PUT", b"PDFDATA", "dcaa23a4a715b9f5e231409079fd033f0accb55b800e1fd67c45ca653958c979"),
+        ("GET", b"", "6a9a0d04f05ecd055119a2a0ee145c8bb31e55695e5a66db5592c60a2d52dcfc"),
+        ("DELETE", b"", "9efb404e18b023db7d04847d3b1dd26a82827f19a357d039ed22b9131a0aac14"),
+    ],
+)
+def test_s3_signature_matches_botocore(s3_env, method, body, signature):
+    s3 = storage.S3Storage.from_settings(FakeS3())
+    url = f"{s3.bucket_url}/documents/{'ab' * 16}.bin"
+    headers = s3._signed_headers(method, url, body, datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC))
+    assert headers["Authorization"].endswith(f"Signature={signature}")
+
+
+@pytest.mark.parametrize("name", S3_ENV)
+def test_s3_names_the_missing_setting(s3_env, name):
+    setattr(s3_env, name, "")
+    with pytest.raises(ApiError) as exc:
+        storage.get_storage("s3")
+    assert exc.value.code == "DOCUMENT_STORAGE_NOT_CONFIGURED" and name in exc.value.detail
+
+
+def test_s3_refuses_plain_http_and_maps_errors(s3_env):
+    s3 = storage.S3Storage.from_settings(FakeS3(status=403))
+    ref = f"documents/{'ab' * 16}.bin"
+    for call in (lambda: s3.put("ab" * 16, b"x"), lambda: s3.get(ref), lambda: s3.delete(ref)):
+        with pytest.raises(storage.StorageError, match="403"):
+            call()
+    s3_env.AWS_ENDPOINT_URL_S3 = "http://s3.example.com"
+    assert storage.backend_configured("s3") is False

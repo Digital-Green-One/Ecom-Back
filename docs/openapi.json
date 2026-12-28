@@ -2275,7 +2275,7 @@
             "$ref": "#/components/schemas/OcrStateEnum"
           },
           "storage_backend": {
-            "description": "`local` or `google_drive`.",
+            "description": "`local`, `google_drive` or `s3`.",
             "type": "string"
           },
           "storage_configured": {

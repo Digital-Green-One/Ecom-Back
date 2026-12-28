@@ -206,11 +206,20 @@ GOOGLE_HTTP_TIMEOUT_SECONDS = int(env("GOOGLE_HTTP_TIMEOUT_SECONDS", default="15
 
 # Documents (supplier invoices, contracts, policies): upload, text extraction / OCR and search.
 # OFF by default: with DOCUMENT_ENABLED=false every /documents endpoint except /documents/status
-# answers 503 DOCUMENTS_DISABLED. Storage backends: `local` (MEDIA_ROOT/documents) or `google_drive`
-# (blank credentials/folder = 503 DOCUMENT_STORAGE_NOT_CONFIGURED). See docs/ops.md.
+# answers 503 DOCUMENTS_DISABLED. Storage backends: `local` (MEDIA_ROOT/documents), `google_drive`
+# or `s3`, the default once AWS_STORAGE_BUCKET_NAME is set (blank credentials/folder = 503
+# DOCUMENT_STORAGE_NOT_CONFIGURED). See docs/ops.md.
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 DOCUMENT_ENABLED = env.bool("DOCUMENT_ENABLED", default=False)
-DOCUMENT_STORAGE_BACKEND = env("DOCUMENT_STORAGE_BACKEND", default="local")
+# Any S3-compatible service; all five are needed.
+AWS_ENDPOINT_URL_S3 = env("AWS_ENDPOINT_URL_S3", default="")
+AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", default="")
+AWS_REGION = env("AWS_REGION", default="")
+AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", default="")
+AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", default="")
+DOCUMENT_STORAGE_BACKEND = env(
+    "DOCUMENT_STORAGE_BACKEND", default="s3" if AWS_STORAGE_BUCKET_NAME else "local"
+)
 DOCUMENT_MAX_UPLOAD_BYTES = int(env("DOCUMENT_MAX_UPLOAD_BYTES", default=str(10 * 1024 * 1024)))
 DOCUMENT_MAX_TEXT_CHARS = int(env("DOCUMENT_MAX_TEXT_CHARS", default="500000"))
 DOCUMENT_EXTRACT_MAX_ATTEMPTS = int(env("DOCUMENT_EXTRACT_MAX_ATTEMPTS", default="3"))

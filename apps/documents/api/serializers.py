@@ -8,7 +8,7 @@ STAFF_ROLES = ["admin", "manager", "finance", "support", "warehouse", "cashier"]
 
 class DocumentStatusSerializer(serializers.Serializer):
     enabled = serializers.BooleanField()
-    storage_backend = serializers.CharField(help_text="`local` or `google_drive`.")
+    storage_backend = serializers.CharField(help_text="`local`, `google_drive` or `s3`.")
     storage_configured = serializers.BooleanField()
     ocr_enabled = serializers.BooleanField()
     ocr_state = serializers.ChoiceField(choices=["disabled", "missing_binary", "ready"])

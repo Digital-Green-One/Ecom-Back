@@ -3,10 +3,14 @@ DOCUMENT_STORAGE_BACKEND never orphans old files.
 
 `local`: files under MEDIA_ROOT/documents, named by a random id (never by the client's file name).
 `google_drive`: files in one Drive folder, through the Drive v3 REST API over plain HTTPS. Auth is
-a service account (RS256 JWT bearer grant) or an OAuth refresh token. Blank configuration answers
-503 DOCUMENT_STORAGE_NOT_CONFIGURED. Tests replace `BACKENDS` entries with fakes / mock `http`.
+a service account (RS256 JWT bearer grant) or an OAuth refresh token.
+`s3`: objects in one bucket of any S3-compatible service (AWS_* settings), over plain HTTPS.
+Blank configuration answers 503 DOCUMENT_STORAGE_NOT_CONFIGURED. Tests replace `BACKENDS` entries
+with fakes / mock `http`.
 """
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -17,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -29,6 +34,7 @@ DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive"
 _DRIVE_ID = re.compile(r"^[A-Za-z0-9_-]{10,128}$")
+_S3_REF = re.compile(r"^documents/[0-9a-f]{32}\.bin$")
 _LOCAL_REF = re.compile(r"^[0-9a-f]{2}/[0-9a-f]{32}\.bin$")
 
 
@@ -97,7 +103,7 @@ Http = Callable[[str, str, dict, bytes | None, int], tuple[int, bytes]]
 
 
 def urllib_http(method: str, url: str, headers: dict, body: bytes | None, timeout: int):
-    """(status, body) over HTTPS. Only googleapis URLs are ever built by this module."""
+    """(status, body) over HTTPS. Only googleapis and AWS_ENDPOINT_URL_S3 URLs are built here."""
     if not url.startswith("https://"):
         raise StorageError("refusing a non-HTTPS URL")
     request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310
@@ -107,7 +113,7 @@ def urllib_http(method: str, url: str, headers: dict, body: bytes | None, timeou
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
     except (urllib.error.URLError, TimeoutError, OSError):
-        raise StorageError("could not reach Google") from None
+        raise StorageError("could not reach the storage service") from None
 
 
 _TOKENS: dict[str, tuple[str, float]] = {}
@@ -268,6 +274,87 @@ class GoogleDriveStorage:
             raise StorageError(f"Google Drive delete failed ({status})")
 
 
+class S3Storage:
+    code = "s3"
+
+    def __init__(self, bucket_url: str, region: str, key_id: str, secret: str, http: Http) -> None:
+        self.bucket_url = bucket_url
+        self.region = region
+        self.key_id = key_id
+        self.secret = secret
+        self.http = http
+        self.timeout = settings.DOCUMENT_HTTP_TIMEOUT_SECONDS
+
+    @classmethod
+    def from_settings(cls, http: Http = urllib_http) -> "S3Storage":
+        names = (
+            "AWS_ENDPOINT_URL_S3",
+            "AWS_STORAGE_BUCKET_NAME",
+            "AWS_REGION",
+            "AWS_ACCESS_KEY_ID",
+            "AWS_SECRET_ACCESS_KEY",
+        )
+        values = [getattr(settings, name).strip() for name in names]
+        missing = [name for name, value in zip(names, values, strict=True) if not value]
+        if missing:
+            raise not_configured(f"{', '.join(missing)} is not set.")
+        endpoint, bucket, region, key_id, secret = values
+        if not endpoint.startswith("https://"):
+            raise not_configured("AWS_ENDPOINT_URL_S3 must start with https://.")
+        # Path-style (host/bucket/key): the only form every S3-compatible service accepts.
+        bucket_url = f"{endpoint.rstrip('/')}/{urllib.parse.quote(bucket, safe='')}"
+        return cls(bucket_url, region, key_id, secret, http)
+
+    def _signed_headers(self, method: str, url: str, body: bytes, now: datetime) -> dict:
+        """AWS Signature Version 4 for a URL without a query string."""
+        parts = urllib.parse.urlsplit(url)
+        stamp = now.strftime("%Y%m%dT%H%M%SZ")
+        digest = hashlib.sha256(body).hexdigest()
+        headers = {"host": parts.netloc, "x-amz-content-sha256": digest, "x-amz-date": stamp}
+        names = ";".join(headers)
+        lines = "".join(f"{name}:{value}\n" for name, value in headers.items())
+        canonical = f"{method}\n{parts.path}\n\n{lines}\n{names}\n{digest}"
+        scope = f"{stamp[:8]}/{self.region}/s3/aws4_request"
+        to_sign = (
+            f"AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{hashlib.sha256(canonical.encode()).hexdigest()}"
+        )
+        key = f"AWS4{self.secret}".encode()
+        for part in (*scope.split("/"), to_sign):
+            key = hmac.new(key, part.encode(), hashlib.sha256).digest()
+        headers["Authorization"] = (
+            f"AWS4-HMAC-SHA256 Credential={self.key_id}/{scope},"
+            f"SignedHeaders={names},Signature={key.hex()}"
+        )
+        return headers
+
+    def _call(self, method: str, ref: str, body: bytes | None = None) -> tuple[int, bytes]:
+        if not _S3_REF.match(ref):
+            raise StorageError("invalid storage reference")
+        url = f"{self.bucket_url}/{ref}"
+        headers = self._signed_headers(method, url, body or b"", datetime.now(UTC))
+        if body is not None:
+            headers["Content-Type"] = "application/octet-stream"
+        return self.http(method, url, headers, body, self.timeout)
+
+    def put(self, key: str, data: bytes) -> str:
+        ref = f"documents/{key}.bin"
+        status, _ = self._call("PUT", ref, data)
+        if status != 200:
+            raise StorageError(f"S3 upload failed ({status})")
+        return ref
+
+    def get(self, ref: str) -> bytes:
+        status, raw = self._call("GET", ref)
+        if status != 200:
+            raise StorageError(f"S3 download failed ({status})")
+        return raw
+
+    def delete(self, ref: str) -> None:
+        status, _ = self._call("DELETE", ref)
+        if status not in (200, 204, 404):
+            raise StorageError(f"S3 delete failed ({status})")
+
+
 def _local() -> DocumentStorage:
     return LocalStorage(Path(settings.MEDIA_ROOT) / "documents")
 
@@ -275,6 +362,7 @@ def _local() -> DocumentStorage:
 BACKENDS: dict[str, Callable[[], DocumentStorage]] = {
     "local": _local,
     "google_drive": GoogleDriveStorage.from_settings,
+    "s3": S3Storage.from_settings,
 }
 
 

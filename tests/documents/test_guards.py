@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_feature_is_off_unless_the_environment_enables_it():
-    env = {k: v for k, v in os.environ.items() if not k.startswith("DOCUMENT_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("DOCUMENT_", "AWS_"))}
     env["DJANGO_SECRET_KEY"] = "x"
     code = (
         "import config.settings.base as b; "
@@ -26,6 +26,17 @@ def test_feature_is_off_unless_the_environment_enables_it():
         [sys.executable, "-c", code], cwd=APP.parents[1], env=env, capture_output=True, text=True
     )
     assert out.stdout.split() == ["False", "False", "local"], out.stderr
+    # A bucket name switches the default to S3; an explicit backend still wins.
+    env["AWS_STORAGE_BUCKET_NAME"] = "shop"
+    for extra, expected in (({}, "s3"), ({"DOCUMENT_STORAGE_BACKEND": "local"}, "local")):
+        out = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=APP.parents[1],
+            env={**env, **extra},
+            capture_output=True,
+            text=True,
+        )
+        assert out.stdout.split() == ["False", "False", expected], out.stderr
 
 
 def test_no_dangerous_calls_in_the_module():
