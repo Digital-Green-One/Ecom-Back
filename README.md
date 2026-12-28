@@ -195,7 +195,7 @@ Production-style entry points (`config.wsgi`, `config.asgi`, `celery -A config`)
 | `DJANGO_SECRET_KEY` | all | required, no default anywhere |
 | `DB_ENGINE` | optional | blank or `sqlite` = local `db.sqlite3`; `postgres` reads `DB_NAME`, `_USER`, `_PASSWORD`, `_HOST` (required) and `_PORT`, `_SSLMODE`, `_CHANNEL_BINDING` (optional) |
 | `DATABASE_URL` | optional | one URL instead; wins over `DB_ENGINE`; e.g. `postgres://user:pass@127.0.0.1:55433/db` |
-| `REDIS_URL` | prod (required) | Celery broker and shared cache; unset in dev = tasks run eagerly |
+| `REDIS_URL` | optional | Celery broker and shared cache; unset = tasks run inside the request and the periodic (beat) tasks do not run; prod then keeps its cache in the `shared_cache` table (created by `migrate`) |
 | `TRUSTED_PROXY_COUNT` | prod (required) | trusted proxies that append to `X-Forwarded-For` |
 | `DJANGO_ALLOWED_HOSTS` | optional | comma separated |
 | `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_TRUST_X_FORWARDED_PROTO` | prod, optional | see the root README, "Operations notes" |
@@ -280,7 +280,7 @@ import-linter (`make imports`). To add a module, follow the checklist in the roo
 - `ImproperlyConfigured: Set the DJANGO_SECRET_KEY environment variable` -> you skipped
   `cp .env.example .env`.
 - Seeding says `Refusing to run` -> you are not on dev settings (`DJANGO_SETTINGS_MODULE`).
-- `ImproperlyConfigured ... REDIS_URL` when importing `config.wsgi`/`config.celery` -> those default
+- `ImproperlyConfigured ... TRUSTED_PROXY_COUNT` when importing `config.wsgi`/`config.celery` -> those default
   to production settings; for local use `manage.py` or set
   `DJANGO_SETTINGS_MODULE=config.settings.dev`.
 - Port 8000 busy -> `uv run python manage.py runserver 8001` (and set `BACKEND_URL` in the frontend).

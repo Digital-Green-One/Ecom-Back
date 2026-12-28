@@ -1,16 +1,19 @@
+import warnings
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
 
 DEBUG = False
 
-# Prod has a real broker or fails to boot: an in-process memory broker would silently swallow
-# every task (including the outbox relay). Read first (before the other required vars): a bare
-# `import config.wsgi` with nothing configured must fail naming REDIS_URL.
-REDIS_URL = env("REDIS_URL")  # noqa: F405  # no default, by design
-CELERY_BROKER_URL = REDIS_URL
-CELERY_RESULT_BACKEND = REDIS_URL
-CELERY_TASK_ALWAYS_EAGER = False
+# With REDIS_URL (read in base) tasks go to a worker. Without it there is no broker: tasks run
+# inside the request, because the in-process memory broker would silently swallow them.
+CELERY_TASK_ALWAYS_EAGER = not REDIS_URL  # noqa: F405
+if not REDIS_URL:  # noqa: F405
+    warnings.warn(
+        "REDIS_URL is not set: tasks run inside the request, periodic (beat) tasks do not run.",
+        stacklevel=2,
+    )
 
 # Number of trusted proxies that APPEND to X-Forwarded-For before a request reaches Django (see the
 # README "Client IP / throttling"). No default: a silently wrong count either collapses every
@@ -27,11 +30,18 @@ if JWT_SIGNING_KEY == SECRET_KEY:  # noqa: F405
 SIMPLE_JWT = {**SIMPLE_JWT, "SIGNING_KEY": JWT_SIGNING_KEY}  # noqa: F405
 
 # Throttle counters (and any future cache use) must be shared by every web process, so the default
-# cache is Django's built-in Redis cache on the same REDIS_URL, never per-process LocMem.
+# cache is Redis or, without REDIS_URL, a database table (kernel migration 0004), never LocMem.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": REDIS_URL,
+        "LOCATION": REDIS_URL,  # noqa: F405
+    }
+    if REDIS_URL  # noqa: F405
+    else {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "shared_cache",
+        # The default 300 would let an attacker push out other clients' throttle counters.
+        "OPTIONS": {"MAX_ENTRIES": 100_000},
     }
 }
 

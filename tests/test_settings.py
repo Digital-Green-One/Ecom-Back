@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from django.core.cache.backends.db import DatabaseCache
 
 pytestmark = pytest.mark.unit
 
@@ -120,10 +121,27 @@ JWT_KEY = "prod-jwt-signing-key-for-tests-0123456789"
 PROD_ENV = {"REDIS_URL": REDIS, "TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY}
 
 
-def test_prod_boot_fails_without_redis_url():
-    r = _boot_prod({"TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY})
-    assert r.returncode != 0
-    assert "ImproperlyConfigured" in r.stderr and "REDIS_URL" in r.stderr
+@pytest.mark.parametrize("redis", [{}, {"REDIS_URL": ""}])
+def test_prod_without_redis_runs_tasks_inline_and_shares_the_cache_in_the_database(redis):
+    code = (
+        "from django.conf import settings as s; c = s.CACHES['default']; "
+        "print(s.CELERY_TASK_ALWAYS_EAGER, c['BACKEND'], c['LOCATION'])"
+    )
+    r = _boot_prod({"TRUSTED_PROXY_COUNT": "1", "JWT_SIGNING_KEY": JWT_KEY, **redis}, code)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == [
+        "True",
+        "django.core.cache.backends.db.DatabaseCache",
+        "shared_cache",
+    ]
+    assert "REDIS_URL is not set" in r.stderr  # visible in the host's logs
+
+
+@pytest.mark.django_db
+def test_migrate_creates_the_shared_cache_table():
+    cache = DatabaseCache("shared_cache", {})  # test settings configure no database cache
+    cache.set("throttle", [1.5], 60)
+    assert cache.get("throttle") == [1.5]
 
 
 def test_prod_uses_redis_for_celery_and_never_runs_eagerly():
@@ -169,10 +187,10 @@ DEV_PINS = {
 
 
 @pytest.mark.parametrize("entry", ENTRY_POINTS)
-def test_entry_points_default_to_prod_and_fail_without_redis_url(entry):
+def test_entry_points_default_to_prod_and_fail_without_its_required_settings(entry):
     r = _clean_run(ENTRY_POINTS[entry])
     assert r.returncode != 0
-    assert "ImproperlyConfigured" in r.stderr and "REDIS_URL" in r.stderr
+    assert "ImproperlyConfigured" in r.stderr and "TRUSTED_PROXY_COUNT" in r.stderr
 
 
 @pytest.mark.parametrize("entry", ENTRY_POINTS)
@@ -192,7 +210,7 @@ def test_manage_py_keeps_its_dev_default():
     assert 'setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")' in source
 
 
-# --- I3: proxy count is mandatory in prod; throttles and the cache are shared via Redis -------
+# --- I3: proxy count is mandatory in prod; throttles and the cache are shared ----------------
 
 
 def test_prod_requires_trusted_proxy_count_without_a_default():

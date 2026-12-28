@@ -101,8 +101,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Number of trusted reverse proxies in front of the app; 0 means X-Forwarded-For is ignored.
 TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", default=0)
 
-# REDIS_URL is optional in base; when absent Celery uses memory://. dev/test then run tasks
-# eagerly; prod requires REDIS_URL (see prod.py).
+# REDIS_URL is optional; when absent Celery uses memory:// and dev/test/prod run tasks eagerly.
 # Ordering (COD checkout): delivery fee in BDT, free above the threshold (0 = never free by amount),
 # and how long a pending order holds its stock reservation.
 ORDERING_DELIVERY_FEE = env("ORDERING_DELIVERY_FEE", default="100.00")
